@@ -682,11 +682,14 @@ html.touch .kd::before{content:'';position:absolute;inset:-6px}
 /* クリップの再生速度の表示 */
 .ci .spdt{margin-left:6px;padding:0 4px;border-radius:3px;background:rgba(0,0,0,.35);color:#fff;font-size:10px;font-weight:500}
 /* ---- オーディオページのミキサー（mixer.ts） ---- */
-.mxwrap{height:372px;flex:none;border-top:1px solid var(--ln);background:var(--bg0);overflow-x:auto;overflow-y:hidden}
+.mxtl{flex:1;display:flex;flex-direction:column;min-height:0}
+.atabs{align-items:center}.atabs>button[role=tab]{flex:none;padding:0 16px}
+.mxauto{width:auto;height:26px;font-size:12px}
+.mxwrap{flex:none;height:54%;min-height:280px;max-height:460px;border-top:1px solid var(--ln);background:var(--bg0);overflow-x:auto;overflow-y:hidden}
 .mxrow{display:flex;height:100%;min-width:100%}
-.mxs{width:104px;flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 6px;background:var(--bg1);border-right:1px solid var(--ln);cursor:default}
-.mxs.sel{background:color-mix(in srgb,var(--ac) 14%,var(--bg1));box-shadow:inset 0 0 0 1px var(--ac)}
-.mxs.master{border-left:1px solid var(--ln);background:var(--bg2)}
+.mxs{width:112px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 6px;background:var(--bg1);border-right:1px solid var(--ln);cursor:default}
+.mxs.sel{background:color-mix(in srgb,var(--ac) 16%,var(--bg1));box-shadow:inset 0 0 0 1px var(--ac)}
+.mxs.master{border-left:1px solid var(--ln);background:var(--bg2)}.mxs.master .mxn{background:var(--bg4)}
 .mxs.master.sel{background:color-mix(in srgb,var(--ac) 14%,var(--bg2))}
 .mxn{width:100%;text-align:center;padding:3px 0;border-radius:4px;background:var(--bg3);line-height:1.25}
 .mxn b{display:block;font-weight:500}.mxn span{display:block;font-size:10px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
@@ -698,9 +701,9 @@ html.touch .kd::before{content:'';position:absolute;inset:-6px}
 .mxknob{width:28px;height:28px;border-radius:50%;background:var(--bg3);border:2px solid var(--bd);position:relative;cursor:ns-resize;touch-action:none}
 .mxknob i{position:absolute;left:11px;top:1px;width:2px;height:10px;border-radius:1px;background:var(--ac);transform-origin:1px 11px}
 .mxpv{font-size:10px;color:var(--tx2);width:26px;font-variant-numeric:tabular-nums}
-.mxfm{height:132px;flex:none;display:flex;gap:6px;justify-content:center;margin:4px 0 6px}
+.mxfm{flex:1;min-height:80px;display:flex;gap:8px;justify-content:center;margin:2px 0}
 .mxsp{flex:1}
-.mxsc{width:20px;position:relative;font-size:9px;color:var(--mu)}.mxsc span{position:absolute;right:0;transform:translateY(-50%)}
+.mxsc{width:18px;position:relative;font-size:9px;color:var(--mu)}.mxsc span{position:absolute;right:0;transform:translateY(-50%)}
 .mxfd{width:22px;position:relative;cursor:ns-resize;touch-action:none}
 .mxfd::before{content:'';position:absolute;left:9px;top:0;bottom:0;width:4px;border-radius:2px;background:var(--bg4)}
 .mxfd i{position:absolute;left:0;width:22px;height:28px;margin-top:-14px;border-radius:3px;background:linear-gradient(#666,#3c3c3c);border:1px solid #888;pointer-events:none}
@@ -709,8 +712,13 @@ html.touch .kd::before{content:'';position:absolute;inset:-6px}
 .mxmt i{position:absolute;left:0;right:0;top:0;height:100%;background:#1a1a1a}
 .mxdb{font-size:11px;font-variant-numeric:tabular-nums}
 .mxat{font-size:9px;margin-left:4px;padding:0 4px;vertical-align:1px;border-radius:3px;background:#f0a43b;color:#222}
-.mxout{width:100%;height:24px;font-size:11px;padding:0 4px}
-.mxadd{width:56px;flex:none;margin:8px 6px;border:1px dashed var(--bd);border-radius:6px;background:transparent;color:var(--mu);line-height:1.4}
+.mxpan{height:30px;flex:none}
+.mxslot.dis{cursor:default;opacity:.6}
+.mxdbr{white-space:nowrap}
+.mxs .ms{display:flex;gap:3px}.mxs .ms button{width:20px;height:18px;padding:0;border:0;border-radius:3px;background:var(--bg4);color:var(--tx2);font-size:10px}
+.mxs .ms button[aria-pressed=true]{background:var(--ac);color:#fff}.mxs .ms button.solo[aria-pressed=true]{background:var(--wn);color:#222}
+.mxaddw{width:72px;flex:none;display:flex;align-items:center;justify-content:center}
+.mxadd{width:56px;height:60px;border:1px dashed var(--bd);border-radius:4px;background:transparent;color:var(--mu);line-height:1.4}
 .mxadd:hover{color:var(--tx);border-color:var(--bdh)}
 .mxlu{color:var(--tx2)}.mxlu b{color:var(--wt);font-weight:500;margin:0 4px;font-variant-numeric:tabular-nums}.mxlu b.t-ok{color:var(--ok)}.mxlu b.t-wn{color:var(--wn)}
 .mxh2{margin-top:8px;padding:6px 16px;font-weight:500;border-top:1px solid var(--dv)}

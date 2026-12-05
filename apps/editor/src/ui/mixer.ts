@@ -6,12 +6,12 @@
    音の計算は core/mix.ts（ブラウザ版は webMix.ts、デスクトップ版は音声エンジン） */
 import { P, T } from './project';
 import { S } from './state';
-import { A, btn, h, ic, ph, tc } from './util';
+import { A, btn, h, ibtn, ic, playBtn, tc } from './util';
 import { changed, mark, HIST } from './store';
 import { draw } from './render';
 import { E, audible } from './engine';
 import { ACT } from './actions';
-import { ROWS, drawTL, tlPanel } from './pages/edit';
+import { ROWS, drawTL, tlInner } from './pages/edit';
 import { SCALE } from './fit';
 import { frameSec } from './projectSettings';
 import { naMeters, naOn } from './nativeAudio';
@@ -47,30 +47,29 @@ function fader(id, v) {
     '<div class="mxfd" data-fader="' + h(id) + '" role="slider" tabindex="0" aria-label="' + h(id) + ' 音量" aria-valuemin="' + FADER_MIN + '" aria-valuemax="' + FADER_MAX + '" aria-valuenow="' + v.toFixed(1) + '"><i style="top:' + ((1 - faderPos(v)) * 100).toFixed(2) + '%"></i></div>' +
     '<div class="mxmt" data-meter="' + h(id) + '"><span><i></i></span><span><i></i></span></div></div>';
 }
+function msBtns(id, s, kind) {
+  return '<span class="ms"><button aria-pressed="' + !!s.mute + '" aria-label="' + h(id) + ' ミュート"' + A(kind === 'bus' ? 'bmute' : 'tmute', id) + '>M</button>' +
+    (kind === 'track' ? '<button class="solo" aria-pressed="' + !!s.solo + '" aria-label="' + h(id) + ' ソロ"' + A('tsolo', id) + '>S</button>' : '') + '</span>';
+}
 function stripHtml(id, kind) {
   var s = stripOf(id), on = selId() === id, v = nowVal(s, 'vol'), p = kind === 'master' ? 0 : nowVal(s, 'pan');
   var name = kind === 'master' ? 'マスター' : (s.name || (kind === 'bus' ? 'バス' : ''));
   var o = '<div class="mxs ' + kind + (on ? ' sel' : '') + '" data-mxs="' + h(id) + '"' + A('mxSel', id) + '>' +
-    '<div class="mxn"><b>' + (kind === 'master' ? 'M' : h(id)) + '</b><span>' + h(name) + '</span></div>';
+    '<div class="mxn"><b>' + (kind === 'master' ? 'M' : h(id)) + '</b><span>' + h(name) + '</span></div>' +
+    '<span class="mxl">エフェクト</span><div class="mxslot e dis" aria-disabled="true">＋</div>';
   if (kind === 'track') {
     var sd = s.sends || [];
-    o += '<span class="mxl">センド</span>' + (sd.length ? sd.map(function (x) { var b = stripOf(x.b); return '<div class="mxslot"><span>' + h(b ? (b.name || b.id) : x.b) + '</span><em>' + dbText(x.v) + '</em></div>'; }).join('') : '<div class="mxslot e"' + A('sendAdd', id) + (buses().length ? '' : ' hidden') + '>＋</div>');
+    o += '<span class="mxl">センド</span>' + (sd.length ? sd.map(function (x) { var b = stripOf(x.b); return '<div class="mxslot"><span>' + h(b ? (b.name || b.id) : x.b) + '</span><em>' + dbText(x.v) + '</em></div>'; }).join('') : '<div class="mxslot e"' + (buses().length ? A('sendAdd', id) : ' aria-disabled="true"') + '>＋</div>');
   }
-  o += '<span class="mxsp"></span>';
-  if (kind !== 'master') o += '<div class="mxpan">' + knob(id, p) + '</div>';
-  o += fader(id, v) + '<span><span class="mxdb" data-dbv="' + h(id) + '">' + dbText(v) + ' dB</span>' + (autoList(s, 'vol') || autoList(s, 'pan') ? '<span class="mxat">自動</span>' : '') + '</span>';
-  if (kind === 'track') o += '<span class="ms"><button aria-pressed="' + !!s.mute + '" aria-label="' + h(id) + ' ミュート"' + A('tmute', id) + '>M</button><button aria-pressed="' + !!s.solo + '" aria-label="' + h(id) + ' ソロ"' + A('tsolo', id) + '>S</button></span>';
-  else if (kind === 'bus') o += '<span class="ms"><button aria-pressed="' + !!s.mute + '" aria-label="' + h(id) + ' ミュート"' + A('bmute', id) + '>M</button></span>';
-  /* フェーダーの高さをそろえる（バス・マスターには、出力先などの欄がない） */
-  if (kind === 'bus') o += '<span style="height:24px;flex:none"></span>';
-  if (kind === 'master') o += '<span style="height:49px;flex:none"></span>';
-  if (kind === 'track') o += '<select class="inp mxout" data-in="mxOut" data-id="' + h(id) + '" aria-label="' + h(id) + ' の出力先"><option value="">マスター</option>' + buses().map(function (b) { return '<option value="' + h(b.id) + '"' + (s.out === b.id ? ' selected' : '') + '>' + h(b.name || b.id) + '</option>'; }).join('') + '</select>';
+  o += '<div class="mxpan">' + (kind === 'master' ? '' : knob(id, p)) + '</div>';
+  o += fader(id, v) + '<span class="mxdbr"><span class="mxdb" data-dbv="' + h(id) + '">' + dbText(v) + ' dB</span>' + (autoList(s, 'vol') || autoList(s, 'pan') ? '<span class="mxat">自動</span>' : '') + '</span>';
+  if (kind !== 'master') o += msBtns(id, s, kind);
   return o + '</div>';
 }
 function strips() {
   return '<div class="mxrow">' + aTracks().map(function (t) { return stripHtml(t.id, 'track'); }).join('') +
     buses().map(function (b) { return stripHtml(b.id, 'bus'); }).join('') +
-    '<button class="mxadd"' + A('busAdd') + ' aria-label="バスを追加">＋<br>バス</button><span class="grow"></span>' + stripHtml('master', 'master') + '</div>';
+    '<div class="mxaddw"><button class="mxadd"' + A('busAdd') + ' aria-label="バスを追加">＋<br>バス</button></div><span class="grow"></span>' + stripHtml('master', 'master') + '</div>';
 }
 
 /* ---------------- 右：選んだチャンネルの設定 ---------------- */
@@ -78,8 +77,9 @@ function numIn(key, id, v, min, max, step) { return '<input class="inp mxnum" ty
 function row(label, body) { return '<div class="mxf"><span>' + label + '</span>' + body + '</div>'; }
 function inspector() {
   var id = selId(), s = stripOf(id), kind = id === 'master' ? 'master' : isBus(id) ? 'bus' : 'track', o = '';
-  var title = kind === 'master' ? 'マスター' : h(id) + (s.name ? '　' + h(s.name) : '');
+  var title = kind === 'master' ? 'マスター' : kind === 'bus' ? 'バス' : 'トラック', sub = kind === 'master' ? '' : h(id) + (s.name ? ' ' + h(s.name) : '');
   if (kind !== 'master') o += row('名前', '<input class="inp" data-in="mxName" data-id="' + h(id) + '" value="' + h(s.name || '') + '">');
+  if (kind === 'track') o += row('出力先', '<select class="inp" data-in="mxOut" data-id="' + h(id) + '" aria-label="' + h(id) + ' の出力先"><option value="">マスター</option>' + buses().map(function (b) { return '<option value="' + h(b.id) + '"' + (s.out === b.id ? ' selected' : '') + '>' + h(b.name || b.id) + '</option>'; }).join('') + '</select>');
   o += row('音量（dB）', numIn('mxVol', id, nowVal(s, 'vol').toFixed(1), FADER_MIN, FADER_MAX, 0.1));
   if (kind !== 'master') o += row('パン', numIn('mxPan', id, Math.round(nowVal(s, 'pan')), -100, 100, 1));
   if (kind === 'track') {
@@ -96,7 +96,7 @@ function inspector() {
     });
   }
   if (kind === 'bus') o += '<div style="padding:12px 16px">' + btn('バスを削除', 'busDel', id, 's') + '</div>';
-  return '<div class="pn r" style="width:300px">' + ph(title) + '<div class="scroll">' + o + '</div></div>';
+  return '<div class="pn r" style="width:300px"><div class="ph"><span class="t">' + title + '</span><span class="x">' + sub + '</span></div><div class="scroll" style="padding-top:6px">' + o + '</div></div>';
 }
 
 /* ---------------- 上の帯・タイムライン ---------------- */
@@ -105,16 +105,19 @@ function lufsBox() {
   return '<span class="mxlu">マスター <b data-lufs title="ショートターム">— LUFS</b><span class="mu" data-lufsi></span></span>' +
     '<select class="inp" data-in="mxLufs" aria-label="ラウドネスの目標" style="width:auto">' + LUFS_TARGETS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === tg ? ' selected' : '') + '>目標 ' + h(x[1]) + '</option>'; }).join('') + '</select>';
 }
-export function audioTabs() { return '<span class="seg">' + btn('ミキサー', 'audTab', 'mix', S.audTab !== 'rec' ? 'on' : '') + btn('録音', 'audTab', 'rec', S.audTab === 'rec' ? 'on' : '') + '</span>'; }
+/** ミキサー・録音のタブの帯（右側に end を置く） */
+export function audioTabs(end) {
+  return '<div class="tabs atabs" role="tablist" aria-label="オーディオ">' + [['mix', 'ミキサー'], ['rec', '録音']].map(function (t) { var on = (S.audTab === 'rec') === (t[0] === 'rec'); return '<button role="tab" aria-selected="' + on + '"' + A('audTab', t[0]) + '>' + t[1] + '</button>'; }).join('') +
+    '<span class="grow"></span><span class="row" style="gap:10px;padding-right:12px">' + (end || '') + '</span></div>';
+}
 export function mixerPage() {
   var au = S.auto || '';
-  return '<div class="pc" style="display:flex;flex-direction:column;min-width:0">' +
-    '<div class="row" style="height:42px;flex:none;padding:0 16px;gap:10px;border-bottom:1px solid var(--dv);background:var(--bg1)">' + audioTabs() + '<span class="grow"></span>' + lufsBox() + '</div>' +
-    '<div class="row" style="height:38px;flex:none;padding:0 12px;gap:10px;border-bottom:1px solid var(--dv);background:var(--bg1)">' +
-    '<button class="b" style="width:40px;height:28px" aria-label="' + (E.playing ? '停止' : '再生') + '"' + A('play') + '>' + ic(E.playing ? 'pause' : 'play', 14) + '</button>' +
-    '<span class="t-ac" data-time="edit" style="font-size:14px;font-variant-numeric:tabular-nums">' + tc(S.t.edit) + '</span><span class="grow"></span>' +
-    '<span class="mu">オートメーション</span><span class="seg">' + btn('なし', 'autoMode', '', au ? '' : 'on') + btn('音量', 'autoMode', 'vol', au === 'vol' ? 'on' : '') + btn('パン', 'autoMode', 'pan', au === 'pan' ? 'on' : '') + '</span></div>' +
-    '<div style="flex:1;min-height:160px;display:flex;flex-direction:column">' + tlPanel(true) + '</div>' +
+  return '<div class="pc" style="display:flex;flex-direction:column;min-width:0">' + audioTabs(lufsBox()) +
+    '<div class="tp"><span class="tc" data-time="edit">' + tc(S.t.edit) + '</span><span class="mid">' + ibtn('inPt', 'イン点を設定（I キー）', 'pin') + ibtn('outPt', 'アウト点を設定（O キー）', 'pout') + '<span class="vsep"></span>' +
+    ibtn('toStart', '先頭へ（Home）', 'top') + ibtn('back', '1フレーム戻る（←）', 'fb') + playBtn(E.playing) + ibtn('fwd', '1フレーム進む（→）', 'ff') + ibtn('nextCut', '最後へ（End）', 'end') + '</span>' +
+    '<span class="end row" style="justify-content:flex-end;gap:8px;width:auto"><button class="b s' + (S.snap ? ' on' : '') + '" aria-pressed="' + !!S.snap + '"' + A('snapT') + ' title="スナップ（N キー）">スナップ</button>' +
+    '<select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + [['', 'なし'], ['vol', '音量'], ['pan', 'パン']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === au ? ' selected' : '') + '>オートメーション：' + x[1] + '</option>'; }).join('') + '</select></span></div>' +
+    '<div class="mxtl"><div class="tl tl2" data-tlwrap>' + tlInner() + '</div></div>' +
     '<div class="mxwrap">' + strips() + '</div></div>' + inspector();
 }
 
@@ -244,6 +247,7 @@ function onChange(e) {
   var d = e.target.dataset, k = d && d.in; if (!k || k.indexOf('mx') !== 0) return;
   var id = d.id, s = id ? stripOf(id) : null, v = e.target.value;
   if (k === 'mxLufs') { mark(); P.lufs = +v; changed(); return; }
+  if (k === 'mxAuto') { S.auto = v || null; S.apSel = null; draw(); return; }
   if (!s) return;
   mark();
   if (k === 'mxOut') { if (v) s.out = v; else delete s.out; }

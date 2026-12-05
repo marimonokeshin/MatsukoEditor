@@ -694,11 +694,14 @@ html.touch .kd::before{content:'';position:absolute;inset:-6px}
 /* クリップの再生速度の表示 */
 .ci .spdt{margin-left:6px;padding:0 4px;border-radius:3px;background:rgba(0,0,0,.35);color:#fff;font-size:10px;font-weight:500}
 /* ---- オーディオページのミキサー（mixer.ts） ---- */
-.mxwrap{height:372px;flex:none;border-top:1px solid var(--ln);background:var(--bg0);overflow-x:auto;overflow-y:hidden}
+.mxtl{flex:1;display:flex;flex-direction:column;min-height:0}
+.atabs{align-items:center}.atabs>button[role=tab]{flex:none;padding:0 16px}
+.mxauto{width:auto;height:26px;font-size:12px}
+.mxwrap{flex:none;height:54%;min-height:280px;max-height:460px;border-top:1px solid var(--ln);background:var(--bg0);overflow-x:auto;overflow-y:hidden}
 .mxrow{display:flex;height:100%;min-width:100%}
-.mxs{width:104px;flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 6px;background:var(--bg1);border-right:1px solid var(--ln);cursor:default}
-.mxs.sel{background:color-mix(in srgb,var(--ac) 14%,var(--bg1));box-shadow:inset 0 0 0 1px var(--ac)}
-.mxs.master{border-left:1px solid var(--ln);background:var(--bg2)}
+.mxs{width:112px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 6px;background:var(--bg1);border-right:1px solid var(--ln);cursor:default}
+.mxs.sel{background:color-mix(in srgb,var(--ac) 16%,var(--bg1));box-shadow:inset 0 0 0 1px var(--ac)}
+.mxs.master{border-left:1px solid var(--ln);background:var(--bg2)}.mxs.master .mxn{background:var(--bg4)}
 .mxs.master.sel{background:color-mix(in srgb,var(--ac) 14%,var(--bg2))}
 .mxn{width:100%;text-align:center;padding:3px 0;border-radius:4px;background:var(--bg3);line-height:1.25}
 .mxn b{display:block;font-weight:500}.mxn span{display:block;font-size:10px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
@@ -710,9 +713,9 @@ html.touch .kd::before{content:'';position:absolute;inset:-6px}
 .mxknob{width:28px;height:28px;border-radius:50%;background:var(--bg3);border:2px solid var(--bd);position:relative;cursor:ns-resize;touch-action:none}
 .mxknob i{position:absolute;left:11px;top:1px;width:2px;height:10px;border-radius:1px;background:var(--ac);transform-origin:1px 11px}
 .mxpv{font-size:10px;color:var(--tx2);width:26px;font-variant-numeric:tabular-nums}
-.mxfm{height:132px;flex:none;display:flex;gap:6px;justify-content:center;margin:4px 0 6px}
+.mxfm{flex:1;min-height:80px;display:flex;gap:8px;justify-content:center;margin:2px 0}
 .mxsp{flex:1}
-.mxsc{width:20px;position:relative;font-size:9px;color:var(--mu)}.mxsc span{position:absolute;right:0;transform:translateY(-50%)}
+.mxsc{width:18px;position:relative;font-size:9px;color:var(--mu)}.mxsc span{position:absolute;right:0;transform:translateY(-50%)}
 .mxfd{width:22px;position:relative;cursor:ns-resize;touch-action:none}
 .mxfd::before{content:'';position:absolute;left:9px;top:0;bottom:0;width:4px;border-radius:2px;background:var(--bg4)}
 .mxfd i{position:absolute;left:0;width:22px;height:28px;margin-top:-14px;border-radius:3px;background:linear-gradient(#666,#3c3c3c);border:1px solid #888;pointer-events:none}
@@ -721,8 +724,13 @@ html.touch .kd::before{content:'';position:absolute;inset:-6px}
 .mxmt i{position:absolute;left:0;right:0;top:0;height:100%;background:#1a1a1a}
 .mxdb{font-size:11px;font-variant-numeric:tabular-nums}
 .mxat{font-size:9px;margin-left:4px;padding:0 4px;vertical-align:1px;border-radius:3px;background:#f0a43b;color:#222}
-.mxout{width:100%;height:24px;font-size:11px;padding:0 4px}
-.mxadd{width:56px;flex:none;margin:8px 6px;border:1px dashed var(--bd);border-radius:6px;background:transparent;color:var(--mu);line-height:1.4}
+.mxpan{height:30px;flex:none}
+.mxslot.dis{cursor:default;opacity:.6}
+.mxdbr{white-space:nowrap}
+.mxs .ms{display:flex;gap:3px}.mxs .ms button{width:20px;height:18px;padding:0;border:0;border-radius:3px;background:var(--bg4);color:var(--tx2);font-size:10px}
+.mxs .ms button[aria-pressed=true]{background:var(--ac);color:#fff}.mxs .ms button.solo[aria-pressed=true]{background:var(--wn);color:#222}
+.mxaddw{width:72px;flex:none;display:flex;align-items:center;justify-content:center}
+.mxadd{width:56px;height:60px;border:1px dashed var(--bd);border-radius:4px;background:transparent;color:var(--mu);line-height:1.4}
 .mxadd:hover{color:var(--tx);border-color:var(--bdh)}
 .mxlu{color:var(--tx2)}.mxlu b{color:var(--wt);font-weight:500;margin:0 4px;font-variant-numeric:tabular-nums}.mxlu b.t-ok{color:var(--ok)}.mxlu b.t-wn{color:var(--wn)}
 .mxh2{margin-top:8px;padding:6px 16px;font-weight:500;border-top:1px solid var(--dv)}
@@ -13040,7 +13048,7 @@ function init$l() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.22.0（ブラウザ版）"], ["更新日時", "2026/12/06 08:38"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.22.0（ブラウザ版）"], ["更新日時", "2026/12/06 08:44"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -13396,27 +13404,23 @@ function fader(id, v) {
     return '<span style="top:' + ((1 - faderPos(d)) * 100).toFixed(2) + '%">' + (d > 0 ? "+" + d : d < 0 ? "−" + -d : "0") + "</span>";
   }).join("") + '</div><div class="mxfd" data-fader="' + h(id) + '" role="slider" tabindex="0" aria-label="' + h(id) + ' 音量" aria-valuemin="' + FADER_MIN + '" aria-valuemax="' + FADER_MAX + '" aria-valuenow="' + v.toFixed(1) + '"><i style="top:' + ((1 - faderPos(v)) * 100).toFixed(2) + '%"></i></div><div class="mxmt" data-meter="' + h(id) + '"><span><i></i></span><span><i></i></span></div></div>';
 }
+function msBtns(id, s, kind) {
+  return '<span class="ms"><button aria-pressed="' + !!s.mute + '" aria-label="' + h(id) + ' ミュート"' + A(kind === "bus" ? "bmute" : "tmute", id) + ">M</button>" + (kind === "track" ? '<button class="solo" aria-pressed="' + !!s.solo + '" aria-label="' + h(id) + ' ソロ"' + A("tsolo", id) + ">S</button>" : "") + "</span>";
+}
 function stripHtml(id, kind) {
   var s = stripOf(id), on = selId() === id, v = nowVal(s, "vol"), p = kind === "master" ? 0 : nowVal(s, "pan");
   var name = kind === "master" ? "マスター" : s.name || (kind === "bus" ? "バス" : "");
-  var o = '<div class="mxs ' + kind + (on ? " sel" : "") + '" data-mxs="' + h(id) + '"' + A("mxSel", id) + '><div class="mxn"><b>' + (kind === "master" ? "M" : h(id)) + "</b><span>" + h(name) + "</span></div>";
+  var o = '<div class="mxs ' + kind + (on ? " sel" : "") + '" data-mxs="' + h(id) + '"' + A("mxSel", id) + '><div class="mxn"><b>' + (kind === "master" ? "M" : h(id)) + "</b><span>" + h(name) + '</span></div><span class="mxl">エフェクト</span><div class="mxslot e dis" aria-disabled="true">＋</div>';
   if (kind === "track") {
     var sd = s.sends || [];
     o += '<span class="mxl">センド</span>' + (sd.length ? sd.map(function(x) {
       var b = stripOf(x.b);
       return '<div class="mxslot"><span>' + h(b ? b.name || b.id : x.b) + "</span><em>" + dbText(x.v) + "</em></div>";
-    }).join("") : '<div class="mxslot e"' + A("sendAdd", id) + (buses().length ? "" : " hidden") + ">＋</div>");
+    }).join("") : '<div class="mxslot e"' + (buses().length ? A("sendAdd", id) : ' aria-disabled="true"') + ">＋</div>");
   }
-  o += '<span class="mxsp"></span>';
-  if (kind !== "master") o += '<div class="mxpan">' + knob(id, p) + "</div>";
-  o += fader(id, v) + '<span><span class="mxdb" data-dbv="' + h(id) + '">' + dbText(v) + " dB</span>" + (autoList(s, "vol") || autoList(s, "pan") ? '<span class="mxat">自動</span>' : "") + "</span>";
-  if (kind === "track") o += '<span class="ms"><button aria-pressed="' + !!s.mute + '" aria-label="' + h(id) + ' ミュート"' + A("tmute", id) + '>M</button><button aria-pressed="' + !!s.solo + '" aria-label="' + h(id) + ' ソロ"' + A("tsolo", id) + ">S</button></span>";
-  else if (kind === "bus") o += '<span class="ms"><button aria-pressed="' + !!s.mute + '" aria-label="' + h(id) + ' ミュート"' + A("bmute", id) + ">M</button></span>";
-  if (kind === "bus") o += '<span style="height:24px;flex:none"></span>';
-  if (kind === "master") o += '<span style="height:49px;flex:none"></span>';
-  if (kind === "track") o += '<select class="inp mxout" data-in="mxOut" data-id="' + h(id) + '" aria-label="' + h(id) + ' の出力先"><option value="">マスター</option>' + buses().map(function(b) {
-    return '<option value="' + h(b.id) + '"' + (s.out === b.id ? " selected" : "") + ">" + h(b.name || b.id) + "</option>";
-  }).join("") + "</select>";
+  o += '<div class="mxpan">' + (kind === "master" ? "" : knob(id, p)) + "</div>";
+  o += fader(id, v) + '<span class="mxdbr"><span class="mxdb" data-dbv="' + h(id) + '">' + dbText(v) + " dB</span>" + (autoList(s, "vol") || autoList(s, "pan") ? '<span class="mxat">自動</span>' : "") + "</span>";
+  if (kind !== "master") o += msBtns(id, s, kind);
   return o + "</div>";
 }
 function strips() {
@@ -13424,7 +13428,7 @@ function strips() {
     return stripHtml(t.id, "track");
   }).join("") + buses().map(function(b) {
     return stripHtml(b.id, "bus");
-  }).join("") + '<button class="mxadd"' + A("busAdd") + ' aria-label="バスを追加">＋<br>バス</button><span class="grow"></span>' + stripHtml("master", "master") + "</div>";
+  }).join("") + '<div class="mxaddw"><button class="mxadd"' + A("busAdd") + ' aria-label="バスを追加">＋<br>バス</button></div><span class="grow"></span>' + stripHtml("master", "master") + "</div>";
 }
 function numIn(key, id, v, min, max, step) {
   return '<input class="inp mxnum" type="number" data-in="' + key + '" data-id="' + h(id) + '" value="' + v + '" min="' + min + '" max="' + max + '" step="' + step + '">';
@@ -13434,8 +13438,11 @@ function row(label, body) {
 }
 function inspector$1() {
   var id = selId(), s = stripOf(id), kind = id === "master" ? "master" : isBus(id) ? "bus" : "track", o = "";
-  var title = kind === "master" ? "マスター" : h(id) + (s.name ? "　" + h(s.name) : "");
+  var title = kind === "master" ? "マスター" : kind === "bus" ? "バス" : "トラック", sub = kind === "master" ? "" : h(id) + (s.name ? " " + h(s.name) : "");
   if (kind !== "master") o += row("名前", '<input class="inp" data-in="mxName" data-id="' + h(id) + '" value="' + h(s.name || "") + '">');
+  if (kind === "track") o += row("出力先", '<select class="inp" data-in="mxOut" data-id="' + h(id) + '" aria-label="' + h(id) + ' の出力先"><option value="">マスター</option>' + buses().map(function(b) {
+    return '<option value="' + h(b.id) + '"' + (s.out === b.id ? " selected" : "") + ">" + h(b.name || b.id) + "</option>";
+  }).join("") + "</select>");
   o += row("音量（dB）", numIn("mxVol", id, nowVal(s, "vol").toFixed(1), FADER_MIN, FADER_MAX, 0.1));
   if (kind !== "master") o += row("パン", numIn("mxPan", id, Math.round(nowVal(s, "pan")), -100, 100, 1));
   if (kind === "track") {
@@ -13453,7 +13460,7 @@ function inspector$1() {
     });
   }
   if (kind === "bus") o += '<div style="padding:12px 16px">' + btn("バスを削除", "busDel", id, "s") + "</div>";
-  return '<div class="pn r" style="width:300px">' + ph(title) + '<div class="scroll">' + o + "</div></div>";
+  return '<div class="pn r" style="width:300px"><div class="ph"><span class="t">' + title + '</span><span class="x">' + sub + '</span></div><div class="scroll" style="padding-top:6px">' + o + "</div></div>";
 }
 function lufsBox() {
   var tg = P.lufs != null ? P.lufs : -14;
@@ -13461,12 +13468,17 @@ function lufsBox() {
     return '<option value="' + x[0] + '"' + (x[0] === tg ? " selected" : "") + ">目標 " + h(x[1]) + "</option>";
   }).join("") + "</select>";
 }
-function audioTabs() {
-  return '<span class="seg">' + btn("ミキサー", "audTab", "mix", S.audTab !== "rec" ? "on" : "") + btn("録音", "audTab", "rec", S.audTab === "rec" ? "on" : "") + "</span>";
+function audioTabs(end2) {
+  return '<div class="tabs atabs" role="tablist" aria-label="オーディオ">' + [["mix", "ミキサー"], ["rec", "録音"]].map(function(t) {
+    var on = S.audTab === "rec" === (t[0] === "rec");
+    return '<button role="tab" aria-selected="' + on + '"' + A("audTab", t[0]) + ">" + t[1] + "</button>";
+  }).join("") + '<span class="grow"></span><span class="row" style="gap:10px;padding-right:12px">' + (end2 || "") + "</span></div>";
 }
 function mixerPage() {
   var au = S.auto || "";
-  return '<div class="pc" style="display:flex;flex-direction:column;min-width:0"><div class="row" style="height:42px;flex:none;padding:0 16px;gap:10px;border-bottom:1px solid var(--dv);background:var(--bg1)">' + audioTabs() + '<span class="grow"></span>' + lufsBox() + '</div><div class="row" style="height:38px;flex:none;padding:0 12px;gap:10px;border-bottom:1px solid var(--dv);background:var(--bg1)"><button class="b" style="width:40px;height:28px" aria-label="' + (E.playing ? "停止" : "再生") + '"' + A("play") + ">" + ic(E.playing ? "pause" : "play", 14) + '</button><span class="t-ac" data-time="edit" style="font-size:14px;font-variant-numeric:tabular-nums">' + tc(S.t.edit) + '</span><span class="grow"></span><span class="mu">オートメーション</span><span class="seg">' + btn("なし", "autoMode", "", au ? "" : "on") + btn("音量", "autoMode", "vol", au === "vol" ? "on" : "") + btn("パン", "autoMode", "pan", au === "pan" ? "on" : "") + '</span></div><div style="flex:1;min-height:160px;display:flex;flex-direction:column">' + tlPanel(true) + '</div><div class="mxwrap">' + strips() + "</div></div>" + inspector$1();
+  return '<div class="pc" style="display:flex;flex-direction:column;min-width:0">' + audioTabs(lufsBox()) + '<div class="tp"><span class="tc" data-time="edit">' + tc(S.t.edit) + '</span><span class="mid">' + ibtn("inPt", "イン点を設定（I キー）", "pin") + ibtn("outPt", "アウト点を設定（O キー）", "pout") + '<span class="vsep"></span>' + ibtn("toStart", "先頭へ（Home）", "top") + ibtn("back", "1フレーム戻る（←）", "fb") + playBtn(E.playing) + ibtn("fwd", "1フレーム進む（→）", "ff") + ibtn("nextCut", "最後へ（End）", "end") + '</span><span class="end row" style="justify-content:flex-end;gap:8px;width:auto"><button class="b s' + (S.snap ? " on" : "") + '" aria-pressed="' + !!S.snap + '"' + A("snapT") + ' title="スナップ（N キー）">スナップ</button><select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + [["", "なし"], ["vol", "音量"], ["pan", "パン"]].map(function(x) {
+    return '<option value="' + x[0] + '"' + (x[0] === au ? " selected" : "") + ">オートメーション：" + x[1] + "</option>";
+  }).join("") + '</select></span></div><div class="mxtl"><div class="tl tl2" data-tlwrap>' + tlInner() + '</div></div><div class="mxwrap">' + strips() + "</div></div>" + inspector$1();
 }
 function autoHtml(W2, pps) {
   var p = S.auto;
@@ -13729,6 +13741,12 @@ function onChange(e) {
     mark();
     P.lufs = +v;
     changed();
+    return;
+  }
+  if (k === "mxAuto") {
+    S.auto = v || null;
+    S.apSel = null;
+    draw();
     return;
   }
   if (!s) return;
@@ -18226,7 +18244,7 @@ function init$8() {
     })[0] || L[L.length - 1];
     var sync2 = S.rmode !== "free", nn = nums();
     var dest = row2 ? nn[row2.id] || "" : "台本行なし";
-    return '<div class="pn l" style="width:330px">' + ph("台本") + '<div class="scroll">' + scriptList() + "</div>" + (P.script ? '<div style="padding:10px 16px;border-top:1px solid var(--dv)">' + btn("行を選ばずに録音", "recRow", "", "s" + (S.recRow ? "" : " on")) + "</div>" : "") + '</div><div class="pc"><div class="row" style="height:42px;flex:none;padding:0 16px;gap:10px;border-bottom:1px solid var(--dv);background:var(--bg1)">' + audioTabs() + '<span class="seg">' + btn("動画に合わせて録音", "rmode", "sync", sync2 ? "on" : "") + btn("自由に録音", "rmode", "free", sync2 ? "" : "on") + '</span><span class="grow"></span><span class="mu">録音先：' + h(dest) + '</span></div><div class="row" style="height:200px;flex:none;gap:12px;padding:14px;align-items:flex-start;background:var(--bg0)"><div style="width:290px;height:172px;flex:none;background:#000;position:relative;display:flex;align-items:center;justify-content:center">' + (sync2 ? '<canvas data-prog width="640" height="360" style="width:290px;height:163px"></canvas><span style="position:absolute;left:6px;bottom:2px;color:#9a9a9a;font-size:11px" data-time="edit">' + tc(S.t.edit) + "</span>" : '<span style="color:#9a9a9a">自由録音（映像なし）</span>') + "</div>" + recPanel() + "</div>" + ph(sel2 ? h(sel2.n) + " の波形" : "波形", sel2 ? '<span class="x">' + tc(sel2.d || 0) + "</span>" : "") + '<div style="height:116px;flex:none;padding:8px 10px;background:var(--bg1);border-bottom:1px solid var(--dv)"><div style="height:100%;background:#2f78b7;border:1px solid #8cc4ee">' + (sel2 ? waveOf(sel2, 0, sel2.d || 1, 1600) : "") + "</div></div>" + ph("テイク一覧") + '<div class="scroll" style="flex:1">' + takeList(L) + '</div><div class="row" style="gap:8px;padding:12px 16px;border-top:1px solid var(--dv)">' + btn("タイムラインに配置", "takePlace", sel2 ? sel2.id : "") + '<span class="grow"></span>' + (sel2 && sel2.take && sel2.take.at != null ? '<span class="mu">録音した位置：' + tc(sel2.take.at) + "</span>" : "") + '</div></div><div class="pn r" style="width:300px">' + ph("トラック") + mixer() + "</div>";
+    return '<div class="pn l" style="width:330px">' + ph("台本") + '<div class="scroll">' + scriptList() + "</div>" + (P.script ? '<div style="padding:10px 16px;border-top:1px solid var(--dv)">' + btn("行を選ばずに録音", "recRow", "", "s" + (S.recRow ? "" : " on")) + "</div>" : "") + '</div><div class="pc">' + audioTabs('<span class="mu">録音先：' + h(dest) + '</span><span class="seg">' + btn("動画に合わせて録音", "rmode", "sync", sync2 ? "on" : "") + btn("自由に録音", "rmode", "free", sync2 ? "" : "on") + "</span>") + '<div class="row" style="height:200px;flex:none;gap:12px;padding:14px;align-items:flex-start;background:var(--bg0)"><div style="width:290px;height:172px;flex:none;background:#000;position:relative;display:flex;align-items:center;justify-content:center">' + (sync2 ? '<canvas data-prog width="640" height="360" style="width:290px;height:163px"></canvas><span style="position:absolute;left:6px;bottom:2px;color:#9a9a9a;font-size:11px" data-time="edit">' + tc(S.t.edit) + "</span>" : '<span style="color:#9a9a9a">自由録音（映像なし）</span>') + "</div>" + recPanel() + "</div>" + ph(sel2 ? h(sel2.n) + " の波形" : "波形", sel2 ? '<span class="x">' + tc(sel2.d || 0) + "</span>" : "") + '<div style="height:116px;flex:none;padding:8px 10px;background:var(--bg1);border-bottom:1px solid var(--dv)"><div style="height:100%;background:#2f78b7;border:1px solid #8cc4ee">' + (sel2 ? waveOf(sel2, 0, sel2.d || 1, 1600) : "") + "</div></div>" + ph("テイク一覧") + '<div class="scroll" style="flex:1">' + takeList(L) + '</div><div class="row" style="gap:8px;padding:12px 16px;border-top:1px solid var(--dv)">' + btn("タイムラインに配置", "takePlace", sel2 ? sel2.id : "") + '<span class="grow"></span>' + (sel2 && sel2.take && sel2.take.at != null ? '<span class="mu">録音した位置：' + tc(sel2.take.at) + "</span>" : "") + '</div></div><div class="pn r" style="width:300px">' + ph("トラック") + mixer() + "</div>";
   };
 }
 var DRAG;

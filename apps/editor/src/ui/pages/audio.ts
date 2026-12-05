@@ -73,7 +73,7 @@ export function init() {
     return '<div class="pn l" style="width:330px">' + ph('台本') + '<div class="scroll">' + scriptList() + '</div>' +
       (P.script ? '<div style="padding:10px 16px;border-top:1px solid var(--dv)">' + btn('行を選ばずに録音', 'recRow', '', 's' + (S.recRow ? '' : ' on')) + '</div>' : '') + '</div>' +
       '<div class="pc">' +
-      '<div class="row" style="height:42px;flex:none;padding:0 16px;gap:10px;border-bottom:1px solid var(--dv);background:var(--bg1)">' + audioTabs() + '<span class="seg">' + btn('動画に合わせて録音', 'rmode', 'sync', sync ? 'on' : '') + btn('自由に録音', 'rmode', 'free', sync ? '' : 'on') + '</span><span class="grow"></span><span class="mu">録音先：' + h(dest) + '</span></div>' +
+      audioTabs('<span class="mu">録音先：' + h(dest) + '</span><span class="seg">' + btn('動画に合わせて録音', 'rmode', 'sync', sync ? 'on' : '') + btn('自由に録音', 'rmode', 'free', sync ? '' : 'on') + '</span>') +
       '<div class="row" style="height:200px;flex:none;gap:12px;padding:14px;align-items:flex-start;background:var(--bg0)">' +
       '<div style="width:290px;height:172px;flex:none;background:#000;position:relative;display:flex;align-items:center;justify-content:center">' +
       (sync ? '<canvas data-prog width="640" height="360" style="width:290px;height:163px"></canvas><span style="position:absolute;left:6px;bottom:2px;color:#9a9a9a;font-size:11px" data-time="edit">' + tc(S.t.edit) + '</span>' : '<span style="color:#9a9a9a">自由録音（映像なし）</span>') + '</div>' +
