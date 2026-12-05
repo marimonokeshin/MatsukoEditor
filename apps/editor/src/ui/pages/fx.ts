@@ -8,7 +8,7 @@
    キーフレームの計算は core/keyframes.ts、プレビューの色補正・エフェクトは colorGL.ts、書き出しは matsuko-core の export.rs
    ================================================================ */
 import { aiHas, aiRecord } from '../aiParts';
-import { tlInner, tlPanel } from './edit';
+import { tlFoot, tlInner, tlPanel } from './edit';
 import { IC_MODES } from '../fxExtra';
 import { pvh, pw, splitter, vsplitter } from '../panels';
 import { C, M, P, T, cEnd, cLen, vTracks } from '../project';
@@ -269,7 +269,7 @@ function lowerArea(c) {
   if (m === 'tl') return tl;
   /* 両方：上に通常のタイムライン、下にキーフレーム。時刻と目盛りは上のタイムラインのものだけにする */
   /* 上下の境目をドラッグして、タイムラインとキーフレームの高さの割合を変えられる（panels.ts の fxS） */
-  return '<div ' + pvh('fxS', 260, true) + ';flex:none;position:relative;display:flex;flex-direction:column;border-bottom:1px solid var(--ln)">' + tl + vsplitter('fxS') + '</div>' + kf;
+  return '<div ' + pvh('fxS', 260, true) + ';flex:none;position:relative;display:flex;flex-direction:column;border-bottom:1px solid var(--ln)">' + tl + vsplitter('fxS') + '</div>' + kf + tlFoot();
 }
 
 /* エフェクトの欄（見出しに ×。drag なら見出しをドラッグして順を変えられる） */

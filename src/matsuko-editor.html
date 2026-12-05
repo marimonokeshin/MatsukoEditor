@@ -7188,7 +7188,7 @@ function lowerArea(c) {
   var kf = '<div style="flex:1;min-height:0;display:flex">' + kfRail(c) + '<div class="kfwrap' + (m === "split" ? " kfnoru" : "") + '" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden"><div class="kfttl"><span>キーフレーム</span><span class="x">' + h(clipName$1(c)) + "</span>" + (c ? kfTitleTools(c) : "") + "</div>" + kfTimeline(c) + "</div></div>";
   if (m === "kf") return kf;
   if (m === "tl") return tl;
-  return "<div " + pvh("fxS", 260, true) + ';flex:none;position:relative;display:flex;flex-direction:column;border-bottom:1px solid var(--ln)">' + tl + vsplitter("fxS") + "</div>" + kf;
+  return "<div " + pvh("fxS", 260, true) + ';flex:none;position:relative;display:flex;flex-direction:column;border-bottom:1px solid var(--ln)">' + tl + vsplitter("fxS") + "</div>" + kf + tlFoot();
 }
 var UNIT_TITLE = { glow: "発光", flash: "閃光", dclip: "斜めクリッピング", sharp: "シャープ", mono: "単色化", icomp: "画像・動画合成", seg: "人物の切り抜き", face: "顔を隠す", fade: "フェード", chroma: "クロマキー", rsz: "リサイズ", flip: "左右反転", loop: "画像ループ", color: "色補正", fxblur: "ぼかし・モザイク", rblur: "放射ブラー", lblur: "レンズブラー", mblur: "モーションブラー", vig: "周辺を暗く", stBorder: "縁取り", stGrad: "グラデーション", stBevel: "凸エッジ", stCrop: "クリッピング", stMask: "マスク", stShadow: "シャドー" };
 var UNIT_KEYS = {
@@ -12075,7 +12075,7 @@ function init$o() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.20.1（ブラウザ版）"], ["更新日時", "2026/12/06 06:50"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.20.1（ブラウザ版）"], ["更新日時", "2026/12/06 06:52"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -13052,7 +13052,10 @@ function tlPanel(compact) {
   return '<div style="flex:1;min-height:0;display:flex"><div style="width:' + (compact ? "36px" : "44px") + ";flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:" + (compact ? "4px" : "6px") + ';background:var(--bg1);border-right:1px solid var(--ln)">' + tools.map(function(t) {
     var on = S.tool === t[0];
     return '<button aria-label="' + t[1] + '" title="' + t[1] + (t[2] ? "（" + t[2] + " キー）" : "") + '" aria-pressed="' + on + '"' + A("tool", t[0]) + ' style="width:' + (compact ? "30px;height:28px;" : "38px;height:44px;") + "padding:0;border:0;border-radius:4px;background:" + (on ? "var(--bg4)" : "transparent") + ";color:" + (on ? "var(--ac)" : "var(--tx2)") + ';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px">' + ic(t[0], 16) + (compact ? "" : '<span style="font-size:10px;color:var(--tx2)">' + t[1] + "</span>") + "</button>";
-  }).join("") + '</div><div style="flex:1;min-width:0;display:flex;flex-direction:column"><div class="row tlbar"><button class="b s' + (S.snap ? " on" : "") + '" aria-pressed="' + S.snap + '"' + A("snapT") + ' title="スナップ（N キー）">スナップ</button>' + btn("＋ トラック", "addTrk", "", "s", "トラックを追加") + (rngOn ? '<span class="t-ac" style="margin-left:6px">書き出し範囲 ' + tc(P.pin || 0) + " – " + tc(P.pout != null ? P.pout : progDur()) + "</span>" + btn("範囲を消去", "pclear", "", "s") : "") + '</div><div class="tl tl2" data-tlwrap>' + tlInner() + '</div><div class="tlfoot"><button aria-label="縮小" title="縮小（' + keyOf("zout") + '）"' + A("zout") + '>−</button><input type="range" min="0" max="100" value="' + zoomVal() + '" data-in="zoom" aria-label="タイムラインの拡大率"><button aria-label="拡大" title="拡大（' + keyOf("zin") + '）"' + A("zin") + ">＋</button></div></div></div>";
+  }).join("") + '</div><div style="flex:1;min-width:0;display:flex;flex-direction:column"><div class="row tlbar"><button class="b s' + (S.snap ? " on" : "") + '" aria-pressed="' + S.snap + '"' + A("snapT") + ' title="スナップ（N キー）">スナップ</button>' + btn("＋ トラック", "addTrk", "", "s", "トラックを追加") + (rngOn ? '<span class="t-ac" style="margin-left:6px">書き出し範囲 ' + tc(P.pin || 0) + " – " + tc(P.pout != null ? P.pout : progDur()) + "</span>" + btn("範囲を消去", "pclear", "", "s") : "") + '</div><div class="tl tl2" data-tlwrap>' + tlInner() + "</div>" + (compact ? "" : tlFoot()) + "</div></div>";
+}
+function tlFoot() {
+  return '<div class="tlfoot"><button aria-label="縮小" title="縮小（' + keyOf("zout") + '）"' + A("zout") + '>−</button><input type="range" min="0" max="100" value="' + zoomVal() + '" data-in="zoom" aria-label="タイムラインの拡大率"><button aria-label="拡大" title="拡大（' + keyOf("zin") + '）"' + A("zin") + ">＋</button></div>";
 }
 function inspectorSecs(c) {
   var keep = S.sel;

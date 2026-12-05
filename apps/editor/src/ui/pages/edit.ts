@@ -226,7 +226,9 @@ export function tlPanel(compact){var tools=[['select','選択',keyOf('tSel')],['
         btn('＋ トラック','addTrk','','s','トラックを追加')+
         (rngOn?'<span class="t-ac" style="margin-left:6px">書き出し範囲 '+tc(P.pin||0)+' – '+tc(P.pout!=null?P.pout:progDur())+'</span>'+btn('範囲を消去','pclear','','s'):'')+
         '</div><div class="tl tl2" data-tlwrap>'+tlInner()+'</div>'+
-      '<div class="tlfoot"><button aria-label="縮小" title="縮小（'+keyOf('zout')+'）"'+A('zout')+'>−</button><input type="range" min="0" max="100" value="'+zoomVal()+'" data-in="zoom" aria-label="タイムラインの拡大率"><button aria-label="拡大" title="拡大（'+keyOf('zin')+'）"'+A('zin')+'>＋</button></div></div></div>';}
+      (compact?'':tlFoot())+'</div></div>';}
+/* タイムラインの拡大率の段（エフェクトページの両方の表示では、いちばん下に置く） */
+export function tlFoot(){return '<div class="tlfoot"><button aria-label="縮小" title="縮小（'+keyOf('zout')+'）"'+A('zout')+'>−</button><input type="range" min="0" max="100" value="'+zoomVal()+'" data-in="zoom" aria-label="タイムラインの拡大率"><button aria-label="拡大" title="拡大（'+keyOf('zin')+'）"'+A('zin')+'>＋</button></div>';}
 export function inspectorSecs(c){var keep=S.sel;if(c&&primary()!==c)S.sel=[c.id];var r;try{r=inspector();}finally{S.sel=keep;}
   return r.html.split('<div class="fs">').slice(1).map(function(x){var m=/data-a="sec" data-v="([^"]*)"/.exec(x);return {key:m?m[1]:'',html:'<div class="fs">'+x};});}
 export function inspector(){var r=inspector0(),c=primary();if(c)r.html+=fsec('clipclr','クリップの色',null,colorChips(c),1);return r;}
