@@ -109,6 +109,12 @@ document.addEventListener('pointermove',function(e){if(!DRAG)return;var d=DRAG;
     var mn=Math.min.apply(null,L.map(function(c){return c.start;}));if(mn+dt<0)dt=-mn;
     var sb=snapBy([].concat.apply([],L.map(function(c){return [c.start+dt,cEnd(c)+dt];})),snapPts(skip));if(sb&&mn+dt+sb.d>=0){dt+=sb.d;sp=sb.p;}
     else{dt=toFrame(mn+dt)-mn;if(mn+dt<0)dt=-mn;}
+    /* 重なる位置には置かない：動かす先のトラックのクリップと重なるときは、いちばん近い空いている位置に寄せる（どこにも入らなければ元の位置） */
+    var dest=function(c,j){return T(c.tr).kind===pk?kr[kr.indexOf(T(c.tr))+j].id:c.tr;};
+    var free=function(t2,j){return L.every(function(c){var tr=dest(c,j),a=c.start+t2,b=cEnd(c)+t2;if(a<-1e-6)return false;return !P.clips.some(function(x){return !skip[x.id]&&x.tr===tr&&x.start<b-1e-6&&cEnd(x)>a+1e-6;});});};
+    if(!(e.ctrlKey||e.metaKey)&&!free(dt,dj)){var cands=[];L.forEach(function(c){var tr=dest(c,dj);P.clips.forEach(function(x){if(skip[x.id]||x.tr!==tr)return;cands.push(x.start-cEnd(c),cEnd(x)-c.start);});});
+      var best=null;cands.forEach(function(t2){if(free(t2,dj)&&(best==null||Math.abs(t2-dt)<Math.abs(best-dt)))best=t2;});
+      if(best!=null)dt=best;else{dt=0;dj=0;}sp=null;}
     L.forEach(function(c){c.start+=dt;if(T(c.tr).kind===pk)c.tr=kr[kr.indexOf(T(c.tr))+dj].id;});d.dt=dt;d.dj=dj;}
   else{var c0=L[0],lo=-1e9,hi=1e9;
     L.forEach(function(c){if(d.side==='l'){if(d.ripple){lo=Math.max(lo,srcMin(c)-c.in);hi=Math.min(hi,cLen(c)-0.1);}else{lo=Math.max(lo,-c.start,srcMin(c)-c.in,prevEnd(c)-c.start);hi=Math.min(hi,cLen(c)-0.1);}}
