@@ -128,12 +128,14 @@ export function setProp(cid,key,v){var c=hostById(cid),p=PROPS[key];if(!c||!p||i
     ['spSz','spW','spH'].forEach(function(k2){var v2=propVal(c,k2);[].forEach.call(document.querySelectorAll('[data-k="'+k2+'"][data-cid="'+cid+'"]'),function(x){if(x.tagName==='INPUT'&&x.type==='range'){x.value=v2;x.style.setProperty('--p',propPct(k2,v2)+'%');}else if(x.hasAttribute('data-hot')){x.firstChild.nodeValue=propTxt(k2,v2);x.setAttribute('aria-valuenow',v2);}});});
     redrawProg();saveP();return;}
   /* 再生速度：長さも変わるので、タイムラインも描き直す */
-  if(key==='spd'){setSpeed(c,v);[].forEach.call(document.querySelectorAll('[data-k="spd"][data-cid="'+cid+'"]'),function(x){if(x.tagName==='INPUT'&&x.type==='range'){x.value=v;x.style.setProperty('--p',propPct(key,v)+'%');}else if(x.hasAttribute('data-hot')){x.firstChild.nodeValue=propTxt(key,v);x.setAttribute('aria-valuenow',v);}});drawTL();sync(S.t.edit,E.playing);redrawProg();saveP();return;}
+  if(key==='spd'){setSpeed(c,v);[].forEach.call(document.querySelectorAll('[data-k="spd"][data-cid="'+cid+'"]'),function(x){if(x.tagName==='INPUT'&&x.type==='range'){x.value=v;x.style.setProperty('--p',propPct(key,v)+'%');}else if(x.hasAttribute('data-hot')){x.firstChild.nodeValue=propTxt(key,v);x.setAttribute('aria-valuenow',v);}});clipInfo(c);drawTL();sync(S.t.edit,E.playing);redrawProg();saveP();return;}
   /* モーションにキーフレームがあれば、再生ヘッドの位置のキーフレームの値にする */
   var tgs=String(cid).indexOf('::')>0?kfTarget({id:cid},key):null;
   if(tgs&&tgs.clip&&tgs.clip.kf&&tgs.clip.kf[tgs.k])setValue(tgs.clip,tgs.k,S.t.edit,v);else if(KF_PROPS.indexOf(key)>=0||(c.kf&&c.kf[key]))setValue(c,key,S.t.edit,v);else c[key]=v;
   [].forEach.call(document.querySelectorAll('[data-k="'+key+'"][data-cid="'+cid+'"]'),function(x){if(x.tagName==='INPUT'&&x.type==='range'){x.value=v;x.style.setProperty('--p',propPct(key,v)+'%');}else if(x.hasAttribute('data-hot')){x.firstChild.nodeValue=propTxt(key,v);x.setAttribute('aria-valuenow',v);}});
   redrawProg();saveP();if(key==='vol'||key==='fin'||key==='fout'){sync(S.t.edit,E.playing);drawTL();}}
+/* インスペクタのクリップの欄（イン・アウト・長さ）を、描き直さずに今の値にする */
+function clipInfo(c){var set=function(k,v){[].forEach.call(document.querySelectorAll('.cinf-'+k),function(e){e.textContent=v;});};set('in',tc(mediaAt(c,c.in)));set('out',tc(mediaAt(c,c.out)));set('len',mmss(cLen(c)));}
 /* 数値をクリックしたときの入力欄 */
 export function hotEdit(el){var cid=el.dataset.cid,key=el.dataset.k,c=hostById(cid);if(!c)return;var inp=document.createElement('input');inp.className='inp hotin';inp.type='number';inp.step=PROPS[key].step;inp.value=propVal(c,key);inp.setAttribute('aria-label',el.getAttribute('aria-label'));
   el.replaceWith(inp);inp.focus();inp.select();var done=false;
@@ -249,7 +251,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
     '<div class="row" style="gap:8px;padding-top:8px">'+btn('再生ヘッドへ移動','tToHead','','s')+btn('削除','delSel','','s')+'</div>')};
   if(c.type==='title')return {name:'テロップ',html:fsec('motion','モーション・不透明度',null,titleMotion(c),1)+(c.st!=='credit'?fsec('tanim','アニメーション',null,titleAnimForm(c),1):'')+fsec('clip','テロップ',null,titleForm(c))+(c.st!=='credit'&&c.st!=='shape'?fsec('tbg','背景',null,titleBgForm(c),1):'')};
   var m=c.m?M(c.m):null,a=pair?L.filter(function(x){return T(x.tr).kind==='a';})[0]:T(c.tr).kind==='a'?c:null,v=T(c.tr).kind==='v'?c:null;
-  var info=kv('素材',h(m?m.n:c.label||'—'))+kv('トラック',c.tr+(a&&v?' / '+a.tr:''))+kv('開始',tc(c.start))+(c.type==='media'?kv('イン',tc(mediaAt(c,c.in)))+kv('アウト',tc(mediaAt(c,c.out))):'')+kv('長さ',mmss(cLen(c)))+
+  var info=kv('素材',h(m?m.n:c.label||'—'))+kv('トラック',c.tr+(a&&v?' / '+a.tr:''))+kv('開始',tc(c.start))+(c.type==='media'?kv('イン',tc(mediaAt(c,c.in)),'cinf-in')+kv('アウト',tc(mediaAt(c,c.out)),'cinf-out'):'')+kv('長さ',mmss(cLen(c)),'cinf-len')+
     '<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+btn('再生ヘッドで分割','split','','s')+btn('削除','delSel','','s')+btn('リップル削除','rdel','','s')+(c.link||pair?btn('リンク解除','lnk','','s'):'')+'</div>';
   var h2=fsec('clip','クリップ',null,info);
   if(speedable(c)&&!(v&&v.type==='media'&&m&&m.k==='映像'))h2+=fsec('speed','再生速度',null,numRow('再生速度',c,'spd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','spdReset',c.id,'s')+'</div>',1);
