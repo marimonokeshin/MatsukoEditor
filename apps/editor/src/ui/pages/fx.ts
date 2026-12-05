@@ -158,20 +158,6 @@ function kfTimeline(c) {
 }
 
 /* キーフレームの操作の列 */
-function kfBar(c) {
-  var ok = canKf(c), p = curProp(c), i = ok ? kfIndex(c, p, srcTime(c, S.t.edit)) : -1, k = i >= 0 ? kfList(c, p)[i] : null, e = k ? k.e || 'linear' : null;
-  var dis = ok ? '' : ' disabled';
-  var mode = function (v, l, aria) { return '<button class="b s' + (e === v ? ' on' : '') + '"' + A('kfEase', v) + (k ? '' : ' disabled') + ' aria-label="' + aria + '" title="' + aria + '">' + l + '</button>'; };
-  return '<div class="row kfbar" style="height:40px;flex:none;gap:6px;padding:0 12px;border-bottom:1px solid var(--dv)"><span style="font-weight:500;margin-right:4px;white-space:nowrap">キーフレーム</span>' +
-    '<button class="b s" aria-label="前のキーフレーム" title="前のキーフレーム"' + A('kfPrev') + dis + '>' + TRI.l + '</button>' +
-    '<button class="b s' + (k ? ' on' : '') + '" aria-label="キーフレームを追加／削除" title="キーフレームを追加／削除"' + A('kfToggle') + dis + '>' + diamond(!!k) + '追加／削除</button>' +
-    '<button class="b s" aria-label="次のキーフレーム" title="次のキーフレーム"' + A('kfNext') + dis + '>' + TRI.r + '</button><span class="vsep"></span>' +
-    mode('linear', 'リニア', '一定の速さで変える') + mode('ease', 'ベジェ', '始めと終わりをゆっくり') + mode('hold', '停止', '次のキーフレームまで変えない') + '<span class="vsep"></span>' +
-    mode('in', 'イン', 'だんだん速く') + mode('out', 'アウト', 'だんだん遅く') +
-    '<span class="vsep"></span><label class="row" style="gap:6px;white-space:nowrap"><span>繰り返し</span><input class="inp" type="number" min="0" step="0.1" data-in="kfRep" value="' + (c && +c.kfRep > 0 ? +c.kfRep : '') + '" placeholder="なし" aria-label="繰り返しの周期（秒）" style="width:64px;height:26px"' + dis + '><span class="mu">秒</span></label>' +
-    '<span class="grow"></span><select class="inp" data-in="kfProp" aria-label="対象プロパティ" style="height:26px"' + dis + '>' + kfPropsOf(c).map(function (q) { return '<option value="' + q + '"' + (q === p ? ' selected' : '') + '>' + KF_LABEL[q] + '</option>'; }).join('') + '</select>' +
-    btn('すべて外す', 'kfClear', '', 's', 'このプロパティのキーフレームをすべて外す') + '</div>';
-}
 /* 両方を表示のとき：キーフレームの操作は、キーフレーム欄の左の縦の帯（アイコン）と、見出しの右に置く */
 function kfRail(c) {
   var ok = canKf(c), p = curProp(c), i = ok ? kfIndex(c, p, srcTime(c, S.t.edit)) : -1, k = i >= 0 ? kfList(c, p)[i] : null, e = k ? k.e || 'linear' : null;
@@ -264,7 +250,7 @@ export function kfFocus() { var m = tlMode(); return S.page === 'fx' && m !== 't
 function onFocusDown(e) {
   if (S.page !== 'fx' || !e.target.closest) return;
   if (e.target.closest('[data-tlwrap],.tlbar,.tlfoot')) S.fxFoc = 'tl';
-  else if (e.target.closest('.kfnoru,.kfbar,.kfrail,[data-fxtl]')) S.fxFoc = 'kf';
+  else if (e.target.closest('.kfwrap,.kfrail,[data-fxtl]')) S.fxFoc = 'kf';
 }
 function tlMode() { return S.fxTl === 'tl' || S.fxTl === 'split' ? S.fxTl : 'kf'; }
 function tlModeBtns() {
@@ -277,13 +263,13 @@ function tlModeBtns() {
     b('split', '両方を表示', sv('<rect x="2" y="2" width="12" height="12"/><path d="M2 8h12"/>')) + '</span>';
 }
 function lowerArea(c) {
-  var m = tlMode(), kf = kfBar(c) + kfTimeline(c), tl = tlPanel(m === 'split');
+  var m = tlMode(), tl = tlPanel(m === 'split');
+  var kf = '<div style="flex:1;min-height:0;display:flex">' + kfRail(c) + '<div class="kfwrap' + (m === 'split' ? ' kfnoru' : '') + '" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden"><div class="kfttl"><span>キーフレーム</span><span class="x">' + h(clipName(c)) + '</span>' + (c ? kfTitleTools(c) : '') + '</div>' + kfTimeline(c) + '</div></div>';
   if (m === 'kf') return kf;
   if (m === 'tl') return tl;
   /* 両方：上に通常のタイムライン、下にキーフレーム。時刻と目盛りは上のタイムラインのものだけにする */
-  /* キーフレームの操作の段は、いちばん上（タイムラインの時刻・目盛りの上） */
   /* 上下の境目をドラッグして、タイムラインとキーフレームの高さの割合を変えられる（panels.ts の fxS） */
-  return '<div ' + pvh('fxS', 260, true) + ';flex:none;position:relative;display:flex;flex-direction:column;border-bottom:1px solid var(--ln)">' + tl + vsplitter('fxS') + '</div><div style="flex:1;min-height:0;display:flex">' + kfRail(c) + '<div class="kfnoru" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden"><div class="kfttl"><span>キーフレーム</span><span class="x">' + h(clipName(c)) + '</span>' + (c ? kfTitleTools(c) : '') + '</div>' + kfTimeline(c) + '</div></div>';
+  return '<div ' + pvh('fxS', 260, true) + ';flex:none;position:relative;display:flex;flex-direction:column;border-bottom:1px solid var(--ln)">' + tl + vsplitter('fxS') + '</div>' + kf;
 }
 
 /* エフェクトの欄（見出しに ×。drag なら見出しをドラッグして順を変えられる） */
