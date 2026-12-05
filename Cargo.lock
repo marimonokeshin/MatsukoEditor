@@ -2301,6 +2301,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "matsuko-audio"
+version = "0.1.0"
+dependencies = [
+ "matsuko-core",
+ "memmap2",
+]
+
+[[package]]
 name = "matsuko-core"
 version = "0.1.0"
 dependencies = [
@@ -2318,6 +2326,7 @@ dependencies = [
  "fontdb",
  "hound",
  "log",
+ "matsuko-audio",
  "matsuko-core",
  "matsuko-whisper",
  "ort",

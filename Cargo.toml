@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/matsuko-core", "crates/matsuko-whisper", "apps/editor/src-tauri"]
+members = ["crates/matsuko-core", "crates/matsuko-audio", "crates/matsuko-whisper", "apps/editor/src-tauri"]
 
 [workspace.package]
 edition = "2021"

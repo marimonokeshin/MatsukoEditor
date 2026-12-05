@@ -42,6 +42,18 @@ pub fn command(name: &str) -> Command {
     c
 }
 
+/// 同じものを std のプロセスで（別のスレッドで待つとき。音声のキャッシュなど）
+pub fn std_command(name: &str) -> std::process::Command {
+    #[allow(unused_mut)]
+    let mut c = std::process::Command::new(tool_path(name));
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    c
+}
+
 /// `-version` の1行目（例：「ffmpeg version 7.1.1」）
 pub async fn version(name: &str) -> Option<String> {
     let out = command(name).arg("-version").output().await.ok()?;

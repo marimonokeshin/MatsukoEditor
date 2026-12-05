@@ -99,6 +99,19 @@ pub struct Settings {
     pub decos: HashMap<String, Deco>,
     /// 人物のマスク（段階 3）を置いたフォルダー（プロジェクトの cache/mask）。クリップの sg.f はこの中の名前
     pub mask_dir: PathBuf,
+    /// 音声エンジン（matsuko-audio）が混ぜた音（f32le・ステレオ・48kHz。範囲は audio_range）。
+    /// あれば AAC にするだけで、なければ FFmpeg で混ぜる
+    pub audio_pcm: Option<PathBuf>,
+}
+
+impl Settings {
+    /// 書き出す範囲（秒）。フレームの境目にそろえたもの
+    pub fn audio_range(&self) -> (f64, f64) {
+        (
+            self.fps.time(self.fps.frame(self.from)),
+            self.fps.time(self.fps.frame(self.to)),
+        )
+    }
 }
 
 /// エフェクトの順と、スタイルの画像（M6）。order は color・fxblur・vig・stBorder・stGrad・stBevel・stCrop・stMask を掛ける順。
@@ -749,6 +762,21 @@ fn audio_step(p: &Project, st: &Settings, f0: u64, f1: u64, output: &Path) -> St
         st.audio_rate
     };
     let mut args: Vec<String> = HEAD.map(s).to_vec();
+    if let Some(pcm) = &st.audio_pcm {
+        args.extend(["-f", "f32le", "-ar", "48000", "-ac", "2", "-i"].map(s));
+        args.push(pcm.to_string_lossy().into_owned());
+        args.extend(["-vn", "-ar"].map(s));
+        args.push(rate.to_string());
+        args.extend(["-c:a", "aac", "-b:a"].map(s));
+        args.push(st.audio_bitrate.max(64_000).to_string());
+        args.extend(["-progress", "pipe:1"].map(s));
+        args.push(output.to_string_lossy().into_owned());
+        return Step::Audio {
+            args,
+            seconds,
+            output: output.to_path_buf(),
+        };
+    }
     let mut parts = vec![];
     let mut n = 0;
     for c in &p.clips {
@@ -2035,6 +2063,7 @@ mod tests {
             luts: HashMap::new(),
             decos: HashMap::new(),
             mask_dir: Default::default(),
+            audio_pcm: None,
         }
     }
     /// テスト用：ファイルがあることにする（実在するパス）
@@ -2355,6 +2384,39 @@ mod tests {
             panic!()
         };
         assert!(args.join(" ").contains("anullsrc=r=44100"));
+    }
+
+    #[test]
+    fn engine_audio_is_only_encoded() {
+        let p = Project {
+            v: 2,
+            tracks: tracks(),
+            ..Default::default()
+        };
+        let st = Settings {
+            audio_pcm: Some(PathBuf::from("/w/mix.f32")),
+            audio_rate: 44_100,
+            ..settings(0.0, 3.0)
+        };
+        let pl = plan(
+            &p,
+            &[],
+            &st,
+            Path::new("/w"),
+            Path::new("/o.mp4"),
+            "libx264",
+        )
+        .unwrap();
+        let Step::Audio { args, .. } = &pl.steps[0] else {
+            panic!()
+        };
+        let j = args.join(" ");
+        assert!(
+            j.contains("-f f32le -ar 48000 -ac 2 -i /w/mix.f32 -vn -ar 44100 -c:a aac"),
+            "{j}"
+        );
+        assert!(!j.contains("amix"));
+        assert_eq!(st.audio_range(), (0.0, 3.0));
     }
 
     #[test]

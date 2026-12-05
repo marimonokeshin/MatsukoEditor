@@ -8,6 +8,7 @@ import { tc } from './util';
 import { HOST } from './desktop';
 import { bufFor, bufOn, bufPlay, stopOtherSrc } from './audioBuf';
 import { syncPlayBtn } from './source';
+import { naFollow, naOn, naPlay, naStop, naSync } from './nativeAudio';
 import { X } from './exporter';
 import { toast } from './menus';
 import { PREF } from './prefs';
@@ -90,7 +91,7 @@ function driftFix(e,lt,master,base){base=base||1;var now=performance.now();
   var r=base*(ad<0.04?1:e._ema>0?1.05:0.95);if(e.playbackRate!==r){try{e.playbackRate=r;}catch(x){}}}
 export function sync(t,play){var want={},near=[];
   P.clips.forEach(function(c){if(c.type!=='media')return;var m=M(c.m),tr=T(c.tr);if(!m||!m.url||m.loading||m.k==='画像'||!tr)return;
-    var s=c.start,e=cEnd(c),a=tr.kind==='a';if(a?!audible(tr):(m.k!=='映像'||tr.hide))return;
+    var s=c.start,e=cEnd(c),a=tr.kind==='a';if(a?!audible(tr)||naOn():(m.k!=='映像'||tr.hide))return;
     if(t>=s-1e-6&&t<e)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in+(t-s)),r:rateAt(c,c.in+(t-s))};else if(s>t&&s-t<1.5)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in),pre:1};
     /* 止まっているとき（トラックバーを動かしているとき）は、前後の映像のクリップも用意しておく（入ったときにすぐ絵が出るように） */
     else if(!play&&!a&&(s>t&&s-t<20||e<=t&&t-e<20))near.push({c:c,m:m,a:a,lt:mediaAt(c,s>t?c.in:Math.max(c.in,c.in+(e-s)-0.05)),pre:1,d:s>t?s-t:t-e});});
@@ -384,20 +385,24 @@ export function progPlay(){if(X&&X.run&&!X.desk)return toast('書き出し中は
   (function ready(){if(!E.playing)return;var wait=activeVideos(S.t.edit).concat(activeAudio(S.t.edit)).some(function(e){return e.readyState<2||e.seeking;})||bufOn()&&E.ctx&&E.ctx.state!=='running';
     if(wait&&performance.now()-w0<1500){E.raf=requestAnimationFrame(ready);return;}start();})();
   /* 時計：音の時計（AudioContext）が動いていればそれを使う（Web Audio で鳴らす音とずれない） */
-  function start(){E.useCtx=!!(E.ctx&&E.ctx.state==='running');E.base=S.t.edit;E.t0=clockMs();
+  function start(){E.useCtx=!!(E.ctx&&E.ctx.state==='running')&&!naOn();E.base=S.t.edit;E.t0=clockMs();
+  /* デスクトップ版：音声エンジンで鳴らし、時計はエンジンの位置に合わせる（使えなければ audio 要素に戻す） */
+  if(naOn())naPlay(E.base).then(function(ok){if(!ok&&E.playing)sync(S.t.edit,true);});
   E.stats={frames:0,vframes:0,blank:0,stale:0,late:0,maxGap:0,slow:0,last:0,at:[]};
-  (function loop(){if(!E.playing)return;var now=performance.now(),st=E.stats;if(st.last){var gap=now-st.last;st.maxGap=Math.max(st.maxGap,gap);if(gap>50){st.slow++;if(st.at.length<40)st.at.push('gap@'+S.t.edit.toFixed(2)+'('+Math.round(gap)+')');}}st.last=now;st.frames++;var t=E.base+(clockMs()-E.t0)/1000;if(t>=progDur()){S.t.edit=progDur();progStop();return;}S.t.edit=t;sync(t,true);heads(true);redrawProg();E.raf=requestAnimationFrame(loop);})();}}
+  (function loop(){if(!E.playing)return;var now=performance.now(),st=E.stats;if(st.last){var gap=now-st.last;st.maxGap=Math.max(st.maxGap,gap);if(gap>50){st.slow++;if(st.at.length<40)st.at.push('gap@'+S.t.edit.toFixed(2)+'('+Math.round(gap)+')');}}st.last=now;st.frames++;if(naOn()&&now-(E.naAt||0)>150){E.naAt=now;naSync();naFollow(function(){return E.base+(clockMs()-E.t0)/1000;},function(ms){E.t0+=ms;});}var t=E.base+(clockMs()-E.t0)/1000;if(t>=progDur()){S.t.edit=progDur();progStop();return;}S.t.edit=t;sync(t,true);heads(true);redrawProg();E.raf=requestAnimationFrame(loop);})();}}
 /* 時刻 t に映っている映像のクリップの要素 */
 /* 時刻 t に鳴っている音声のクリップの audio 要素（再生を始める前に、読み込みを待つ） */
 export function activeAudio(t){return P.clips.filter(function(c){var m=c.type==='media'&&M(c.m),tr=T(c.tr);return m&&m.url&&tr&&tr.kind==='a'&&audible(tr)&&t>=c.start-1e-6&&t<cEnd(c);}).map(function(c){return E.els[c.id];}).filter(Boolean);}
 export function activeVideos(t){return P.clips.filter(function(c){var m=c.type==='media'&&M(c.m),tr=T(c.tr);return m&&m.url&&m.k==='映像'&&tr&&tr.kind==='v'&&!tr.hide&&t>=c.start-1e-6&&t<cEnd(c);}).map(function(c){return E.els[c.id];}).filter(Boolean);}
 export function clockMs(){return E.useCtx&&E.ctx?E.ctx.currentTime*1000:performance.now();}
-export function progStop(){E.playing=false;cancelAnimationFrame(E.raf);sync(S.t.edit,false);heads();redrawProg();syncPlayBtn();}
+export function progStop(){E.playing=false;naStop();cancelAnimationFrame(E.raf);sync(S.t.edit,false);heads();redrawProg();syncPlayBtn();}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
 E={noFx:null,prevTr:null,ctx:null,master:null,mon:null,els:{},imgs:{},last:{},thumbs:{},idle:{frames:0,ph:0,fb:0},playing:false,raf:0,base:0,t0:0,stats:{frames:0,vframes:0,blank:0,stale:0,late:0,maxGap:0,slow:0,last:0,at:[]}};
 PLAYERR={};
+/* デスクトップ版：止まっている間も、編集した音声のクリップを音声エンジンに渡しておく（素材の読み込みを先に済ませる） */
+setInterval(function(){if(!E.playing)naSync();},1500);
 setCubeLoaded(function(){clearFxCache();redrawProg();});
 TST={center:'テロップ',name:'店名テロップ',q:'質問テロップ',sub:'字幕',credit:'クレジット'};
 }

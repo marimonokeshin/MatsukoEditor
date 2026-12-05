@@ -147,6 +147,13 @@ export interface Host {
     pickLut(): Promise<string | null>;
     readLut(path: string): Promise<string>;
   };
+  /** 音声エンジン（docs/audio-plan.md）：音声トラックのクリップを渡して鳴らす。pos はいま聞こえている位置（秒）。鳴らしていなければ null */
+  audio: {
+    set(project: unknown): Promise<number>;
+    play(t: number): Promise<void>;
+    stop(): Promise<void>;
+    pos(): Promise<number | null>;
+  };
   /** 録音（M6）：マイクの音を WAV でプロジェクトフォルダーの「録音」に書く */
   rec: {
     devices(): Promise<{ name: string; default: boolean }[]>;
@@ -300,6 +307,12 @@ const host: Host = {
     start: (req) => invoke('track_start', { req }),
     cancel: (id) => invoke('track_cancel', { id }),
     onJob: (fn) => listen('track-job', (e) => fn(e.payload as Parameters<typeof fn>[0])),
+  },
+  audio: {
+    set: (project) => invoke('audio_set', { project }),
+    play: (t) => invoke('audio_play', { t }),
+    stop: () => invoke('audio_stop'),
+    pos: () => invoke('audio_pos'),
   },
   seg: {
     start: (req) => invoke('seg_start', { req }),

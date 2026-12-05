@@ -242,7 +242,7 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
             },
         );
     }
-    let settings = Settings {
+    let mut settings = Settings {
         width: req.width.max(16) / 2 * 2,
         height: req.height.max(16) / 2 * 2,
         fps: Fps::parse(&req.fps),
@@ -258,6 +258,7 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
             .current()
             .map(|p| p.cache("mask"))
             .unwrap_or_default(),
+        audio_pcm: None,
     };
     let encoders = h264_encoders().await;
     let cancel = Arc::new(AtomicBool::new(false));
@@ -271,22 +272,36 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
     tauri::async_runtime::spawn_blocking(move || {
         let ffmpeg = tools::tool_path("ffmpeg");
         let mut last = Instant::now() - Duration::from_secs(1);
-        let r = matsuko_core::run::export(
-            &ffmpeg,
-            &project,
-            &titles,
-            &settings,
-            &work,
-            &out,
-            &encoders,
-            &cancel,
-            |p| {
-                if last.elapsed() > Duration::from_millis(250) {
-                    last = Instant::now();
-                    emit(&app2, &id, "progress", p, Value::Null);
-                }
-            },
-        );
+        let mut tell = |p: f64| {
+            if last.elapsed() > Duration::from_millis(250) {
+                last = Instant::now();
+                emit(&app2, &id, "progress", p, Value::Null);
+            }
+        };
+        // 音は音声エンジン（プレビューと同じ混ぜ方）で作り、FFmpeg は AAC にするだけ。全体の 1 割を音の準備にあてる
+        const AW: f64 = 0.1;
+        let pcm = work.join("mix.f32");
+        let r = crate::audio::mix_for_export(&app2, &project, &cancel, |p| tell(p * AW * 0.5))
+            .and_then(|mix| {
+                let (t0, t1) = settings.audio_range();
+                matsuko_audio::render::render_file(Arc::new(mix), t0, t1, &pcm, &cancel, |p| {
+                    tell(AW * 0.5 + p * AW * 0.5)
+                })
+            })
+            .and_then(|_| {
+                settings.audio_pcm = Some(pcm.clone());
+                matsuko_core::run::export(
+                    &ffmpeg,
+                    &project,
+                    &titles,
+                    &settings,
+                    &work,
+                    &out,
+                    &encoders,
+                    &cancel,
+                    |p| tell(AW + p * (1.0 - AW)),
+                )
+            });
         matsuko_core::run::clean(&work);
         app2.state::<Exports>()
             .running

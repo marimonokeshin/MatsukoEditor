@@ -11,6 +11,7 @@
 mod ai;
 mod aicache;
 mod asr;
+mod audio;
 mod color;
 mod commands;
 mod export;
@@ -56,6 +57,7 @@ pub fn run() {
         .manage(history::History::default())
         .manage(export::Exports::default())
         .manage(rec::Recorder::default())
+        .manage(audio::AudioEngine::default())
         .setup(|app| {
             // ファイルのダブルクリックで起動したとき（Windows・Linux）：開く .matsuko を覚えておく
             package::take_args();
@@ -129,6 +131,10 @@ pub fn run() {
             script::script_watch,
             color::lut_pick,
             color::lut_read,
+            audio::audio_set,
+            audio::audio_play,
+            audio::audio_stop,
+            audio::audio_pos,
             rec::rec_devices,
             rec::rec_start,
             rec::rec_stop,
@@ -170,6 +176,7 @@ pub fn run() {
             app.state::<state::AppState>().cancel_all();
             export::cancel_all(app);
             rec::stop_all(app);
+            audio::shutdown(app);
             std::thread::sleep(std::time::Duration::from_millis(300));
         }
     });

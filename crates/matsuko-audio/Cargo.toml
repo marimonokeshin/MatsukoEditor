@@ -1,0 +1,11 @@
+[package]
+name = "matsuko-audio"
+version = "0.1.0"
+description = "Matsuko Editor の音声エンジン：素材の読み込み（キャッシュ）・ミックス・速度・書き出し用の書き出し"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+matsuko-core = { path = "../matsuko-core" }
+memmap2 = "0.9"

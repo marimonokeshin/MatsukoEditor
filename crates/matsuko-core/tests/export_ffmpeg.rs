@@ -269,6 +269,7 @@ fn settings(from: f64, to: f64) -> Settings {
         luts: Default::default(),
         decos: Default::default(),
         mask_dir: Default::default(),
+        audio_pcm: None,
     }
 }
 
@@ -538,6 +539,7 @@ fn eight_minutes_faster_than_realtime() {
         luts: Default::default(),
         decos: Default::default(),
         mask_dir: Default::default(),
+        audio_pcm: None,
     };
     let out = work.join("8min.mp4");
     let encs: Vec<String> = ["libopenh264", "libx264"].map(String::from).to_vec();
