@@ -653,6 +653,11 @@ html.touch .kd::before{content:'';position:absolute;inset:-6px}
 .kfnoru .tch,.kfnoru .ru,.kfnoru .rl{display:none}
 /* 両方を表示のとき、キーフレームの上の細い見出し（キーフレーム・クリップの名前） */
 .kfttl{height:24px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--bg1);border-bottom:1px solid var(--dv);font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden}
+.kfttl .inp{height:20px;font-size:11px;padding:0 4px}.kfttl .b.s{height:20px;font-size:11px;padding:0 8px}.kfttl label{font-weight:400}
+.kfrail{width:36px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:4px;background:var(--bg1);border-right:1px solid var(--ln);overflow-y:auto}
+.kfrail .kfr{width:30px;height:26px;flex:none;padding:0;border:0;border-radius:4px;background:transparent;color:var(--tx2);display:flex;align-items:center;justify-content:center}
+.kfrail .kfr:hover:not(:disabled){background:var(--bg3);color:var(--tx)}.kfrail .kfr.on{background:var(--bg4);color:var(--ac)}.kfrail .kfr.key{background:var(--bg4)}
+.kfrail .kfr:disabled{opacity:.35}.kfrail .hs{width:22px;height:1px;flex:none;background:var(--ln);margin:3px 0}
 .kfttl .x{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--mu);font-weight:400}
 .kfnoru [data-fxar],.kfnoru .hd:not(.tch){transform:translateY(-36px)}
 /* 見出しの幅を上のタイムラインと同じにして、横の位置をそろえる */

@@ -98,6 +98,7 @@ export function playing(){return S.page==='cut'?SRC.playing:E.playing;}
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
 I={
+  ezLin:'<path d="M4 20 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',ezBez:'<path d="M4 20C14 20 10 4 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',ezHold:'<path d="M4 20h9V4h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',ezIn:'<path d="M4 20C15 20 20 12 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',ezOut:'<path d="M4 20C4 12 9 4 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   chevL:'<path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/>',chevR:'<path d="M8.6 7.4 10 6l6 6-6 6-1.4-1.4 4.6-4.6z"/>',
   list:'<path d="M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 16h2v2H4zm4 0h12v2H8z"/>',grid:'<path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/>',gridL:'<path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/>',
   play:'<path d="M8 5v14l11-7z"/>',pause:'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>',stop:'<rect x="6" y="6" width="12" height="12"/>',rec:'<circle cx="12" cy="12" r="7"/>',

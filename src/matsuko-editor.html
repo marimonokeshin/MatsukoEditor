@@ -665,6 +665,11 @@ html.touch .kd::before{content:'';position:absolute;inset:-6px}
 .kfnoru .tch,.kfnoru .ru,.kfnoru .rl{display:none}
 /* 両方を表示のとき、キーフレームの上の細い見出し（キーフレーム・クリップの名前） */
 .kfttl{height:24px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--bg1);border-bottom:1px solid var(--dv);font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden}
+.kfttl .inp{height:20px;font-size:11px;padding:0 4px}.kfttl .b.s{height:20px;font-size:11px;padding:0 8px}.kfttl label{font-weight:400}
+.kfrail{width:36px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:4px;background:var(--bg1);border-right:1px solid var(--ln);overflow-y:auto}
+.kfrail .kfr{width:30px;height:26px;flex:none;padding:0;border:0;border-radius:4px;background:transparent;color:var(--tx2);display:flex;align-items:center;justify-content:center}
+.kfrail .kfr:hover:not(:disabled){background:var(--bg3);color:var(--tx)}.kfrail .kfr.on{background:var(--bg4);color:var(--ac)}.kfrail .kfr.key{background:var(--bg4)}
+.kfrail .kfr:disabled{opacity:.35}.kfrail .hs{width:22px;height:1px;flex:none;background:var(--ln);margin:3px 0}
 .kfttl .x{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--mu);font-weight:400}
 .kfnoru [data-fxar],.kfnoru .hd:not(.tch){transform:translateY(-36px)}
 /* 見出しの幅を上のタイムラインと同じにして、横の位置をそろえる */
@@ -7088,6 +7093,22 @@ function kfBar(c) {
     return '<option value="' + q + '"' + (q === p ? " selected" : "") + ">" + KF_LABEL[q] + "</option>";
   }).join("") + "</select>" + btn("すべて外す", "kfClear", "", "s", "このプロパティのキーフレームをすべて外す") + "</div>";
 }
+function kfRail(c) {
+  var ok2 = canKf(c), p = curProp(c), i = ok2 ? kfIndex(c, p, srcTime(c, S.t.edit)) : -1, k = i >= 0 ? kfList(c, p)[i] : null, e = k ? k.e || "linear" : null;
+  var b = function(act, v, icon, label, on, dis) {
+    return '<button class="kfr' + (on ? " on" : "") + '" aria-label="' + label + '" title="' + label + '"' + (on != null ? ' aria-pressed="' + !!on + '"' : "") + A(act, v) + (dis ? " disabled" : "") + ">" + icon + "</button>";
+  };
+  var mode = function(v, icon, label) {
+    return b("kfEase", v, ic(icon, 16), label, e === v, !k);
+  };
+  return '<div class="kfrail">' + b("kfPrev", "", TRI.l, "前のキーフレーム", null, !ok2) + b("kfToggle", "", diamond(!!k), "キーフレームを追加／削除", null, !ok2).replace('class="kfr"', 'class="kfr' + (k ? " key" : "") + '"') + b("kfNext", "", TRI.r, "次のキーフレーム", null, !ok2) + '<span class="hs"></span>' + mode("linear", "ezLin", "リニア：一定の速さで変える") + mode("ease", "ezBez", "ベジェ：始めと終わりをゆっくり") + mode("hold", "ezHold", "停止：次のキーフレームまで変えない") + mode("in", "ezIn", "イン：だんだん速く") + mode("out", "ezOut", "アウト：だんだん遅く") + "</div>";
+}
+function kfTitleTools(c) {
+  var ok2 = canKf(c), p = curProp(c), dis = ok2 ? "" : " disabled";
+  return '<select class="inp" data-in="kfProp" aria-label="対象プロパティ"' + dis + ">" + kfPropsOf(c).map(function(q) {
+    return '<option value="' + q + '"' + (q === p ? " selected" : "") + ">" + KF_LABEL[q] + "</option>";
+  }).join("") + '</select><label class="row" style="gap:4px"><span>繰り返し</span><input class="inp" type="number" min="0" step="0.1" data-in="kfRep" value="' + (c && +c.kfRep > 0 ? +c.kfRep : "") + '" placeholder="なし" aria-label="繰り返しの周期（秒）" style="width:52px"' + dis + '><span class="mu">秒</span></label><button class="b s" aria-label="このプロパティのキーフレームをすべて外す" title="このプロパティのキーフレームをすべて外す"' + A("kfClear") + dis + ">すべて外す</button>";
+}
 function segForm(c) {
   var run2 = SEG.job && SEG.job.cid === c.id, has = !!(c.sg && c.sg.f), mode = dv(c, "sgM") || "blur", ok2 = aiHas("hseg");
   return '<div class="fg"><span>マスク</span><span class="row" style="gap:8px;min-width:0">' + (run2 ? '<span class="prog" style="flex:1"><i data-segbar style="width:' + Math.round(SEG.job.p * 100) + '%"></i></span>' + btn("中止", "segStop", "", "s") : !ok2 ? '<span class="mu">未インストール</span>' + btn("環境設定", "segPrefs", "", "s") : (has ? '<span class="t-ok">作成済み</span>' : '<span class="mu">なし</span>') + btn(has ? "作り直す" : "人物を探す", "segGo", "", "s")) + "</span></div>" + (has && !run2 ? aiRecord(c.sg.ai) : "") + '<div class="fg"><span>掛け方</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="sgM" aria-label="人物の切り抜きの掛け方">' + SEG_MODES.map(function(x) {
@@ -7158,7 +7179,7 @@ function kfFocus() {
 function onFocusDown(e) {
   if (S.page !== "fx" || !e.target.closest) return;
   if (e.target.closest("[data-tlwrap],.tlbar,.tlfoot")) S.fxFoc = "tl";
-  else if (e.target.closest(".kfnoru,.kfbar,[data-fxtl]")) S.fxFoc = "kf";
+  else if (e.target.closest(".kfnoru,.kfbar,.kfrail,[data-fxtl]")) S.fxFoc = "kf";
 }
 function tlMode() {
   return S.fxTl === "tl" || S.fxTl === "split" ? S.fxTl : "kf";
@@ -7176,7 +7197,7 @@ function lowerArea(c) {
   var m = tlMode(), kf = kfBar(c) + kfTimeline(c), tl = tlPanel(m === "split");
   if (m === "kf") return kf;
   if (m === "tl") return tl;
-  return kfBar(c) + "<div " + pvh("fxS", 260, true) + ';flex:none;position:relative;display:flex;flex-direction:column;border-bottom:1px solid var(--ln)">' + tl + vsplitter("fxS") + '</div><div class="kfnoru" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden"><div class="kfttl"><span>キーフレーム</span><span class="x">' + h(clipName$1(c)) + "</span></div>" + kfTimeline(c) + "</div>";
+  return "<div " + pvh("fxS", 260, true) + ';flex:none;position:relative;display:flex;flex-direction:column;border-bottom:1px solid var(--ln)">' + tl + vsplitter("fxS") + '</div><div style="flex:1;min-height:0;display:flex">' + kfRail(c) + '<div class="kfnoru" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden"><div class="kfttl"><span>キーフレーム</span><span class="x">' + h(clipName$1(c)) + "</span>" + (c ? kfTitleTools(c) : "") + "</div>" + kfTimeline(c) + "</div></div>";
 }
 var UNIT_TITLE = { glow: "発光", flash: "閃光", dclip: "斜めクリッピング", sharp: "シャープ", mono: "単色化", icomp: "画像・動画合成", seg: "人物の切り抜き", face: "顔を隠す", fade: "フェード", chroma: "クロマキー", rsz: "リサイズ", flip: "左右反転", loop: "画像ループ", color: "色補正", fxblur: "ぼかし・モザイク", rblur: "放射ブラー", lblur: "レンズブラー", mblur: "モーションブラー", vig: "周辺を暗く", stBorder: "縁取り", stGrad: "グラデーション", stBevel: "凸エッジ", stCrop: "クリッピング", stMask: "マスク", stShadow: "シャドー" };
 var UNIT_KEYS = {
@@ -12063,7 +12084,7 @@ function init$o() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.20.1（ブラウザ版）"], ["更新日時", "2026/12/05 22:25"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.20.1（ブラウザ版）"], ["更新日時", "2026/12/06 06:45"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -16329,6 +16350,11 @@ function playBtn(on) {
 }
 function init$d() {
   I = {
+    ezLin: '<path d="M4 20 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    ezBez: '<path d="M4 20C14 20 10 4 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    ezHold: '<path d="M4 20h9V4h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    ezIn: '<path d="M4 20C15 20 20 12 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    ezOut: '<path d="M4 20C4 12 9 4 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     chevL: '<path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/>',
     chevR: '<path d="M8.6 7.4 10 6l6 6-6 6-1.4-1.4 4.6-4.6z"/>',
     list: '<path d="M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 16h2v2H4zm4 0h12v2H8z"/>',

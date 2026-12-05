@@ -172,6 +172,20 @@ function kfBar(c) {
     '<span class="grow"></span><select class="inp" data-in="kfProp" aria-label="対象プロパティ" style="height:26px"' + dis + '>' + kfPropsOf(c).map(function (q) { return '<option value="' + q + '"' + (q === p ? ' selected' : '') + '>' + KF_LABEL[q] + '</option>'; }).join('') + '</select>' +
     btn('すべて外す', 'kfClear', '', 's', 'このプロパティのキーフレームをすべて外す') + '</div>';
 }
+/* 両方を表示のとき：キーフレームの操作は、キーフレーム欄の左の縦の帯（アイコン）と、見出しの右に置く */
+function kfRail(c) {
+  var ok = canKf(c), p = curProp(c), i = ok ? kfIndex(c, p, srcTime(c, S.t.edit)) : -1, k = i >= 0 ? kfList(c, p)[i] : null, e = k ? k.e || 'linear' : null;
+  var b = function (act, v, icon, label, on, dis) { return '<button class="kfr' + (on ? ' on' : '') + '" aria-label="' + label + '" title="' + label + '"' + (on != null ? ' aria-pressed="' + !!on + '"' : '') + A(act, v) + (dis ? ' disabled' : '') + '>' + icon + '</button>'; };
+  var mode = function (v, icon, label) { return b('kfEase', v, ic(icon, 16), label, e === v, !k); };
+  return '<div class="kfrail">' + b('kfPrev', '', TRI.l, '前のキーフレーム', null, !ok) + b('kfToggle', '', diamond(!!k), 'キーフレームを追加／削除', null, !ok).replace('class="kfr"', 'class="kfr' + (k ? ' key' : '') + '"') + b('kfNext', '', TRI.r, '次のキーフレーム', null, !ok) +
+    '<span class="hs"></span>' + mode('linear', 'ezLin', 'リニア：一定の速さで変える') + mode('ease', 'ezBez', 'ベジェ：始めと終わりをゆっくり') + mode('hold', 'ezHold', '停止：次のキーフレームまで変えない') + mode('in', 'ezIn', 'イン：だんだん速く') + mode('out', 'ezOut', 'アウト：だんだん遅く') + '</div>';
+}
+function kfTitleTools(c) {
+  var ok = canKf(c), p = curProp(c), dis = ok ? '' : ' disabled';
+  return '<select class="inp" data-in="kfProp" aria-label="対象プロパティ"' + dis + '>' + kfPropsOf(c).map(function (q) { return '<option value="' + q + '"' + (q === p ? ' selected' : '') + '>' + KF_LABEL[q] + '</option>'; }).join('') + '</select>' +
+    '<label class="row" style="gap:4px"><span>繰り返し</span><input class="inp" type="number" min="0" step="0.1" data-in="kfRep" value="' + (c && +c.kfRep > 0 ? +c.kfRep : '') + '" placeholder="なし" aria-label="繰り返しの周期（秒）" style="width:52px"' + dis + '><span class="mu">秒</span></label>' +
+    '<button class="b s" aria-label="このプロパティのキーフレームをすべて外す" title="このプロパティのキーフレームをすべて外す"' + A('kfClear') + dis + '>すべて外す</button>';
+}
 
 /* 人物の切り抜き（映像・画像のクリップ）：マスクを作り、掛け方を選ぶ */
 function segForm(c) {
@@ -250,7 +264,7 @@ export function kfFocus() { var m = tlMode(); return S.page === 'fx' && m !== 't
 function onFocusDown(e) {
   if (S.page !== 'fx' || !e.target.closest) return;
   if (e.target.closest('[data-tlwrap],.tlbar,.tlfoot')) S.fxFoc = 'tl';
-  else if (e.target.closest('.kfnoru,.kfbar,[data-fxtl]')) S.fxFoc = 'kf';
+  else if (e.target.closest('.kfnoru,.kfbar,.kfrail,[data-fxtl]')) S.fxFoc = 'kf';
 }
 function tlMode() { return S.fxTl === 'tl' || S.fxTl === 'split' ? S.fxTl : 'kf'; }
 function tlModeBtns() {
@@ -269,7 +283,7 @@ function lowerArea(c) {
   /* 両方：上に通常のタイムライン、下にキーフレーム。時刻と目盛りは上のタイムラインのものだけにする */
   /* キーフレームの操作の段は、いちばん上（タイムラインの時刻・目盛りの上） */
   /* 上下の境目をドラッグして、タイムラインとキーフレームの高さの割合を変えられる（panels.ts の fxS） */
-  return kfBar(c) + '<div ' + pvh('fxS', 260, true) + ';flex:none;position:relative;display:flex;flex-direction:column;border-bottom:1px solid var(--ln)">' + tl + vsplitter('fxS') + '</div><div class="kfnoru" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden"><div class="kfttl"><span>キーフレーム</span><span class="x">' + h(clipName(c)) + '</span></div>' + kfTimeline(c) + '</div>';
+  return '<div ' + pvh('fxS', 260, true) + ';flex:none;position:relative;display:flex;flex-direction:column;border-bottom:1px solid var(--ln)">' + tl + vsplitter('fxS') + '</div><div style="flex:1;min-height:0;display:flex">' + kfRail(c) + '<div class="kfnoru" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden"><div class="kfttl"><span>キーフレーム</span><span class="x">' + h(clipName(c)) + '</span>' + (c ? kfTitleTools(c) : '') + '</div>' + kfTimeline(c) + '</div></div>';
 }
 
 /* エフェクトの欄（見出しに ×。drag なら見出しをドラッグして順を変えられる） */
