@@ -25,6 +25,10 @@ export function selClips(){return S.sel.map(C).filter(function(c){return c&&!loc
 export function primary(){var L=S.sel.map(C).filter(Boolean);var v=L.filter(function(c){return T(c.tr)&&T(c.tr).kind==='v';});return v[v.length-1]||L[L.length-1]||null;}
 /* トラック tid の [a,b) にあるクリップを上書きで削る（skip のクリップは除く） */
 export function carve(tid,a,b,skip){K.carve(ctx(),tid,a,b,skip);}
+/** 編集のたび（store.ts の changed）：選んでいるクリップ（リンクしたものも）が同じトラックのほかのクリップと重なっていたら、重なった部分を上書きで削る */
+export function settleSel(){var ids={};S.sel.forEach(function(id){var c=C(id);if(!c)return;ids[c.id]=1;if(c.link)P.clips.forEach(function(x){if(x.link===c.link)ids[x.id]=1;});});
+  Object.keys(ids).forEach(function(id){var c=C(id);if(!c||c.type==='trans')return;var e=cEnd(c);
+    if(P.clips.some(function(x){return x.tr===c.tr&&!ids[x.id]&&x.start<e-1e-6&&cEnd(x)>c.start+1e-6;}))carve(c.tr,c.start,e,ids);});}
 export function splitClip(c,t){return K.splitClip(ctx(),c,t);}
 /* 時刻 t で分割。リンクした組は、分けたあとも組のまま */
 /* 分けたら、台本行との紐づけ（P.links）を後ろ半分にも付ける */

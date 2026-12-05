@@ -12348,7 +12348,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.20.1（ブラウザ版）"], ["更新日時", "2026/12/06 07:31"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.20.1（ブラウザ版）"], ["更新日時", "2026/12/06 07:36"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -13703,6 +13703,25 @@ function primary() {
 function carve(tid, a, b, skip) {
   carve$1(ctx(), tid, a, b, skip);
 }
+function settleSel() {
+  var ids = {};
+  S.sel.forEach(function(id) {
+    var c = C(id);
+    if (!c) return;
+    ids[c.id] = 1;
+    if (c.link) P.clips.forEach(function(x) {
+      if (x.link === c.link) ids[x.id] = 1;
+    });
+  });
+  Object.keys(ids).forEach(function(id) {
+    var c = C(id);
+    if (!c || c.type === "trans") return;
+    var e = cEnd(c);
+    if (P.clips.some(function(x) {
+      return x.tr === c.tr && !ids[x.id] && x.start < e - 1e-6 && cEnd(x) > c.start + 1e-6;
+    })) carve(c.tr, c.start, e, ids);
+  });
+}
 function splitList(L, t) {
   var made = splitList$1(ctx(), L, t);
   if (P.links && P.links.length) made.forEach(function(c2) {
@@ -14073,6 +14092,7 @@ function redo() {
 }
 function changed() {
   mirrorSel();
+  settleSel();
   S.dirty = true;
   clampProg();
   saveP();

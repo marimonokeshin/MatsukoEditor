@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { mirrorSel } from './speedOps';
+import { settleSel } from './editOps';
 import { historyTick } from './history';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
 import { C, M, P } from './project';
@@ -28,7 +29,7 @@ export function restore(s){var o=JSON.parse(s);P.tracks=o.tracks;P.clips=o.clips
 export function undo(){if(!HIST.length)return toast('元に戻せる操作はありません');REDO.push(snap());restore(HIST.pop());changed();toast('元に戻しました');}
 export function redo(){if(!REDO.length)return toast('やり直せる操作はありません');HIST.push(snap());restore(REDO.pop());changed();toast('やり直しました');}
 /* 編集のたびに、再生速度をリンクしたクリップにそろえる（speedOps.ts） */
-export function changed(){mirrorSel();S.dirty=true;clampProg();saveP();draw();}
+export function changed(){mirrorSel();settleSel();S.dirty=true;clampProg();saveP();draw();}
 /* ほかのモジュールから置き換えるための関数 */
 export function setHIST(v){HIST=v;}
 export function setREDO(v){REDO=v;}
