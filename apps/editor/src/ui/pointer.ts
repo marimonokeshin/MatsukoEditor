@@ -111,8 +111,10 @@ document.addEventListener('pointermove',function(e){if(!DRAG)return;var d=DRAG;
     else{dt=toFrame(mn+dt)-mn;if(mn+dt<0)dt=-mn;}
     /* 重なる位置には置かない：動かす先のトラックのクリップと重なるときは、いちばん近い空いている位置に寄せる（どこにも入らなければ元の位置） */
     var dest=function(c,j){return T(c.tr).kind===pk?kr[kr.indexOf(T(c.tr))+j].id:c.tr;};
-    var free=function(t2,j){return L.every(function(c){var tr=dest(c,j),a=c.start+t2,b=cEnd(c)+t2;if(a<-1e-6)return false;return !P.clips.some(function(x){return !skip[x.id]&&x.tr===tr&&x.start<b-1e-6&&cEnd(x)>a+1e-6;});});};
-    if(!(e.ctrlKey||e.metaKey)&&!free(dt,dj)){var cands=[];L.forEach(function(c){var tr=dest(c,dj);P.clips.forEach(function(x){if(skip[x.id]||x.tr!==tr)return;cands.push(x.start-cEnd(c),cEnd(x)-c.start);});});
+    /* 複製（Alt）のときは、元のクリップ（元の位置に残る）とも重ねない */
+    var obs=P.clips.filter(function(x){return !skip[x.id];}).concat(e.altKey?JSON.parse(d.base).filter(function(x){return skip[x.id];}):[]);
+    var free=function(t2,j){return L.every(function(c){var tr=dest(c,j),a=c.start+t2,b=cEnd(c)+t2;if(a<-1e-6)return false;return !obs.some(function(x){return x.tr===tr&&x.start<b-1e-6&&cEnd(x)>a+1e-6;});});};
+    if(!(e.ctrlKey||e.metaKey)&&!free(dt,dj)){var cands=[];L.forEach(function(c){var tr=dest(c,dj);obs.forEach(function(x){if(x.tr!==tr)return;cands.push(x.start-cEnd(c),cEnd(x)-c.start);});});
       var best=null;cands.forEach(function(t2){if(free(t2,dj)&&(best==null||Math.abs(t2-dt)<Math.abs(best-dt)))best=t2;});
       if(best!=null)dt=best;else{dt=0;dj=0;}sp=null;}
     L.forEach(function(c){c.start+=dt;if(T(c.tr).kind===pk)c.tr=kr[kr.indexOf(T(c.tr))+dj].id;});d.dt=dt;d.dj=dj;}

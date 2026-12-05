@@ -12348,7 +12348,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.20.1（ブラウザ版）"], ["更新日時", "2026/12/06 07:40"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.20.1（ブラウザ版）"], ["更新日時", "2026/12/06 07:44"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -17627,12 +17627,17 @@ function init$7() {
       var dest = function(c, j) {
         return T(c.tr).kind === pk ? kr[kr.indexOf(T(c.tr)) + j].id : c.tr;
       };
+      var obs = P.clips.filter(function(x) {
+        return !skip[x.id];
+      }).concat(e.altKey ? JSON.parse(d.base).filter(function(x) {
+        return skip[x.id];
+      }) : []);
       var free = function(t2, j) {
         return L.every(function(c) {
           var tr = dest(c, j), a2 = c.start + t2, b3 = cEnd(c) + t2;
           if (a2 < -1e-6) return false;
-          return !P.clips.some(function(x) {
-            return !skip[x.id] && x.tr === tr && x.start < b3 - 1e-6 && cEnd(x) > a2 + 1e-6;
+          return !obs.some(function(x) {
+            return x.tr === tr && x.start < b3 - 1e-6 && cEnd(x) > a2 + 1e-6;
           });
         });
       };
@@ -17640,8 +17645,8 @@ function init$7() {
         var cands = [];
         L.forEach(function(c) {
           var tr = dest(c, dj);
-          P.clips.forEach(function(x) {
-            if (skip[x.id] || x.tr !== tr) return;
+          obs.forEach(function(x) {
+            if (x.tr !== tr) return;
             cands.push(x.start - cEnd(c), cEnd(x) - c.start);
           });
         });
