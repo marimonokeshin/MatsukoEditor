@@ -5,10 +5,12 @@
 //! - `stretch`：速さを変えても音の高さを保つ（WSOLA）
 //! - `mix`：プロジェクトのクリップを並べて混ぜる。プレビュー（cpal）と書き出しで同じものを使う
 //! - `feed`：プレビュー用に、出力の機器の周波数に直して渡す
+//! - `loud`：ラウドネス（LUFS）
 //! - `render`：書き出し用に、範囲を混ぜてファイルにする
 
 pub mod decode;
 pub mod feed;
+pub mod loud;
 pub mod mix;
 pub mod pcm;
 pub mod render;

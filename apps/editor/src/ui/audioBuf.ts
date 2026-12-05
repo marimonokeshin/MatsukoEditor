@@ -9,6 +9,7 @@
    ================================================================ */
 import { E, IOS } from './engine';
 import { HOST } from './desktop';
+import { trackIn } from './webMix';
 
 var BUF = {};          // 素材 id|url → { st: 'wait' | 'ok' | 'fail', ab }
 var Q = [], busy = false;
@@ -60,7 +61,7 @@ export function bufPlay(c, ab, lt, lin) {
   if (!s) {
     if (lt >= ab.duration - 0.01) return;
     var n = ctx.createBufferSource(), g = ctx.createGain();
-    n.buffer = ab; g.gain.value = lin; n.connect(g); g.connect(E.master);
+    n.buffer = ab; g.gain.value = lin; n.connect(g); g.connect(trackIn(c.tr) || E.master);
     var off = Math.max(0, lt);
     n.start(0, off);
     E.src[c.id] = { n: n, g: g, ab: ab, c0: ctx.currentTime, off: off };

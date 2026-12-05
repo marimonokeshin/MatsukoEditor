@@ -9,6 +9,7 @@ import { HOST } from './desktop';
 import { bufFor, bufOn, bufPlay, stopOtherSrc } from './audioBuf';
 import { syncPlayBtn } from './source';
 import { naFollow, naOn, naPlay, naStop, naSync } from './nativeAudio';
+import { mixAt, trackIn, webMeterReset } from './webMix';
 import { X } from './exporter';
 import { toast } from './menus';
 import { PREF } from './prefs';
@@ -33,6 +34,8 @@ export var E;
 export function audioInit(){if(E.ctx)return;try{var AC=window.AudioContext||window.webkitAudioContext;E.ctx=new AC();E.master=E.ctx.createGain();E.mon=E.ctx.createGain();E.master.connect(E.mon);E.mon.connect(E.ctx.destination);
   Object.keys(E.els).forEach(function(id){route(E.els[id]);});}catch(e){E.ctx=null;}}
 export function route(e){if(!E.ctx||e._routed||!e._audio)return;try{var s=E.ctx.createMediaElementSource(e),g=E.ctx.createGain();s.connect(g);g.connect(E.master);e._g=g;e._routed=1;}catch(x){}}
+/* ブラウザ版のミキサー：クリップの音を、そのトラックの入り口へ（webMix.ts） */
+export function routeTo(e,tr){if(!e._g||e._tr===tr)return;var d=trackIn(tr);if(!d)return;try{e._g.disconnect();}catch(x){}e._g.connect(d);e._tr=tr;}
 export function imgFor(m){var e=E.imgs[m.id];if(!e||e._src!==m.url){e=new Image();if(HOST)e.crossOrigin='anonymous';e.onload=function(){clearFxCache();redrawProg();};e._src=m.url;e.src=m.url;E.imgs[m.id]=e;}return e;}
 /* iPad・iPhone の Safari は、指で触った瞬間（タップ・キー）に再生した audio 要素しか、あとから音を出せない。
    触ったときに無音を鳴らした audio 要素をいくつか用意しておき、音声のクリップにはそれを使い回す */
@@ -112,13 +115,14 @@ export function sync(t,play){var want={},near=[];
   Object.keys(want).forEach(function(id){var w=want[id];
     /* デコード済みの音声は、audio 要素を使わず Web Audio で鳴らす（止まっているときは何もしない） */
     if(w.a&&bufOn()&&!hasSpeed(w.c)){var ab=bufFor(w.m);if(ab&&(!play||ctxOn)){if(E.els[id])dropEl(id);if(play&&!w.pre){bufPlay(w.c,ab,w.lt,dbLin(w.c.vol)*fadeAt(w.c,t-w.c.start));srcKeep[id]=1;master=master||'buf';}return;}}
-    var e=elFor(w.c,w.m,w.a);
+    var e=elFor(w.c,w.m,w.a);if(w.a)routeTo(e,w.c.tr);
     /* 音量（dB）とフェード。再生中は少しなめらかに変える */
     if(w.a){var lin=dbLin(w.c.vol)*(w.pre?0:fadeAt(w.c,t-w.c.start));if(e._g){var gg=e._g.gain;if(play&&E.ctx){try{gg.setTargetAtTime(lin,E.ctx.currentTime,0.015);}catch(x){gg.value=lin;}}else{if(gg.cancelScheduledValues&&E.ctx)gg.cancelScheduledValues(E.ctx.currentTime);gg.value=lin;}e.volume=1;}else e.volume=Math.min(1,lin);}
     if(w.pre){if(!e.paused)e.pause();if(Math.abs(e.currentTime-w.lt)>0.05&&!e.seeking){try{e.currentTime=w.lt;}catch(x){}}return;}
     if(!play){seekTo(e,w.lt);if(e.playbackRate!==1)e.playbackRate=1;e._ema=null;}else{e._want=null;var ms=w.a&&!master;if(ms)master=e;driftFix(e,w.lt,ms,w.r);}
     if(play&&e.paused){e._grace=performance.now()+800;var pr=e.play();if(pr&&pr.catch)pr.catch(function(){});}if(!play&&!e.paused)e.pause();});
   stopOtherSrc(srcKeep);
+  if(E.ctx&&!naOn())mixAt(t,play);
   Object.keys(E.els).forEach(function(id){if(id in want)return;var e=E.els[id],c=C(id);if(!e.paused)e.pause();if(!c||Math.min(Math.abs(c.start-t),Math.abs(cEnd(c)-t))>30)dropEl(id);});}
 /* E.idle：止まっているとき（トラックバーを動かしているときなど）に映像を描いた回数と、絵がなく「読み込み中」を出した回数（fb は代わりに前の絵・サムネイルを出した回数） */
 /* 再生の様子（テストで途切れを数える）：frames 描いた回数、vframes 映像を描いた回数、blank 間に合わず描けなかった回数、
@@ -385,7 +389,7 @@ export function progPlay(){if(X&&X.run&&!X.desk)return toast('書き出し中は
   (function ready(){if(!E.playing)return;var wait=activeVideos(S.t.edit).concat(activeAudio(S.t.edit)).some(function(e){return e.readyState<2||e.seeking;})||bufOn()&&E.ctx&&E.ctx.state!=='running';
     if(wait&&performance.now()-w0<1500){E.raf=requestAnimationFrame(ready);return;}start();})();
   /* 時計：音の時計（AudioContext）が動いていればそれを使う（Web Audio で鳴らす音とずれない） */
-  function start(){E.useCtx=!!(E.ctx&&E.ctx.state==='running')&&!naOn();E.base=S.t.edit;E.t0=clockMs();
+  function start(){webMeterReset();E.useCtx=!!(E.ctx&&E.ctx.state==='running')&&!naOn();E.base=S.t.edit;E.t0=clockMs();
   /* デスクトップ版：音声エンジンで鳴らし、時計はエンジンの位置に合わせる（使えなければ audio 要素に戻す） */
   if(naOn())naPlay(E.base).then(function(ok){if(!ok&&E.playing)sync(S.t.edit,true);});
   E.stats={frames:0,vframes:0,blank:0,stale:0,late:0,maxGap:0,slow:0,last:0,at:[]};

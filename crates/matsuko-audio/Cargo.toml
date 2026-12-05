@@ -9,3 +9,6 @@ rust-version.workspace = true
 [dependencies]
 matsuko-core = { path = "../matsuko-core" }
 memmap2 = "0.9"
+
+[dev-dependencies]
+serde_json.workspace = true

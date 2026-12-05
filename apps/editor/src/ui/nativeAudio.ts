@@ -15,7 +15,7 @@ export function naOn() { return !!(HOST && HOST.audio && !NA.failed); }
 
 var KEEP = ['id', 'tr', 'type', 'start', 'in', 'out', 'm', 'vol', 'fin', 'fout', 'spd', 'sa', 'kf'];
 function payload() {
-  var tracks = P.tracks.filter(function (t) { return t.kind === 'a'; }).map(function (t) { return { id: t.id, kind: 'a', h: t.h || 40, mute: !!t.mute, solo: !!t.solo }; });
+  var tracks = P.tracks.filter(function (t) { return t.kind === 'a'; }).map(function (t) { return { id: t.id, kind: 'a', h: t.h || 40, mute: !!t.mute, solo: !!t.solo, vol: t.vol, pan: t.pan, out: t.out || null, sends: t.sends || [], au: t.au || null }; });
   var ids = {}; tracks.forEach(function (t) { ids[t.id] = 1; });
   var raw = P.clips.filter(function (c) { return c.type === 'media' && ids[c.tr]; }).map(function (c) {
     var o = {}; KEEP.forEach(function (k) { if (c[k] != null) o[k] = c[k]; });
@@ -24,7 +24,7 @@ function payload() {
   var clips = splitSpeedClips(raw, ps().fps).map(function (c) { delete c.kf; return c; });
   var used = {}; clips.forEach(function (c) { used[c.m] = 1; });
   var media = P.media.filter(function (m) { return used[m.id]; }).map(function (m) { return { id: m.id, n: m.n, k: m.k, d: m.d || 0, file: m.file || 0, noAudio: m.noAudio || 0, path: m.path || null }; });
-  return { v: 2, media: media, tracks: tracks, clips: clips };
+  return { v: 2, media: media, tracks: tracks, clips: clips, buses: P.buses || [], master: P.master || null };
 }
 
 /** 変わっていれば、エンジンに渡し直す（再生中も編集が届く。止まっていても素材の読み込みを先に始める） */
@@ -44,6 +44,8 @@ export function naPlay(t) {
     NA.failed = true; toast('音声エンジンで音を出せませんでした（' + e + '）'); return false;
   });
 }
+/** メーター（peaks：id と master → [左, 右]、m・s・i：ラウドネス）。鳴らしていなければ null */
+export function naMeters() { return naOn() ? HOST.audio.meters() : Promise.resolve(null); }
 export function naStop() { if (HOST && HOST.audio) HOST.audio.stop().catch(function () {}); }
 
 /** 再生中に呼ぶ：エンジンの位置を聞き、時計（clock() で今の秒、shift(ms) でずらす）を音に合わせる */

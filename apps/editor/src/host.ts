@@ -153,6 +153,7 @@ export interface Host {
     play(t: number): Promise<void>;
     stop(): Promise<void>;
     pos(): Promise<number | null>;
+    meters(): Promise<{ peaks: Record<string, [number, number]>; m: number | null; s: number | null; i: number | null } | null>;
   };
   /** 録音（M6）：マイクの音を WAV でプロジェクトフォルダーの「録音」に書く */
   rec: {
@@ -313,6 +314,7 @@ const host: Host = {
     play: (t) => invoke('audio_play', { t }),
     stop: () => invoke('audio_stop'),
     pos: () => invoke('audio_pos'),
+    meters: () => invoke('audio_meters'),
   },
   seg: {
     start: (req) => invoke('seg_start', { req }),

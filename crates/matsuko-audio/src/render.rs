@@ -58,7 +58,7 @@ mod tests {
         let mix = Arc::new(Mix {
             items: vec![Item {
                 id: "a".into(),
-                track: "A1".into(),
+                track: 0,
                 start: 1.0,
                 len: 1.0,
                 ms: 0.0,
@@ -68,6 +68,7 @@ mod tests {
                 fo: 0.0,
                 pcm,
             }],
+            ..Default::default()
         });
         let p = std::env::temp_dir().join(format!("matsuko-audio-test-{}.f32", std::process::id()));
         render_file(mix, 0.5, 2.5, &p, &AtomicBool::new(false), |_| {}).unwrap();

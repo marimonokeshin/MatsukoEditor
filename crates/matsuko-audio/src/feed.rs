@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use crate::mix::{Mix, Mixer};
+use crate::loud::{Loudness, Reading};
+use crate::mix::{Mix, Mixer, Peaks};
 use crate::pcm::SR;
 
 pub struct Feed {
@@ -13,6 +14,8 @@ pub struct Feed {
     buf: Vec<f32>,
     pos: f64,
     step: f64,
+    /// マスターのラウドネス（鳴らし始めてから）
+    loud: Loudness,
 }
 
 impl Feed {
@@ -24,6 +27,7 @@ impl Feed {
             buf: Vec::with_capacity(16384),
             pos: 0.0,
             step: SR as f64 / rate.max(1) as f64,
+            loud: Loudness::new(),
         }
     }
     /// タイムラインの秒 t から渡し直す
@@ -31,6 +35,11 @@ impl Feed {
         self.frame = (t.max(0.0) * SR as f64).round() as i64;
         self.buf.clear();
         self.pos = 0.0;
+        self.loud.reset();
+    }
+    /// メーター：前に取り出してからのピークと、いまのラウドネス
+    pub fn meters(&mut self) -> (Peaks, Reading) {
+        (self.mixer.take_peaks(), self.loud.read())
     }
     pub fn set_mix(&mut self, m: Arc<Mix>) {
         self.mixer.set_mix(m);
@@ -46,6 +55,7 @@ impl Feed {
         let mut tmp = [0f32; BLK * 2];
         while self.buf.len() / 2 < need {
             self.mixer.render(self.frame, &mut tmp);
+            self.loud.push(&tmp);
             self.buf.extend_from_slice(&tmp);
             self.frame += BLK as i64;
         }
@@ -82,7 +92,7 @@ mod tests {
         Arc::new(Mix {
             items: vec![Item {
                 id: "a".into(),
-                track: "A1".into(),
+                track: 0,
                 start: 0.0,
                 len: 4.0,
                 ms: 0.0,
@@ -92,6 +102,7 @@ mod tests {
                 fo: 0.0,
                 pcm: Arc::new(Pcm::from_vec(v)),
             }],
+            ..Default::default()
         })
     }
 

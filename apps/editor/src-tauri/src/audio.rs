@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use matsuko_audio::feed::Feed;
+use matsuko_audio::loud::Reading;
 use matsuko_audio::mix::audible_media;
 use matsuko_audio::{decode, Mix, Pcm, SR};
 use matsuko_core::model::{Media, Project};
@@ -122,6 +123,14 @@ struct Shared {
     start: Instant,
     new_mix: Mutex<Option<Arc<Mix>>>,
     dead: AtomicBool,
+    /// メーター：画面が取り出すまでのピーク（倍）と、いまのラウドネス
+    meters: Mutex<Meters>,
+}
+
+#[derive(Default)]
+struct Meters {
+    peaks: HashMap<String, [f32; 2]>,
+    lufs: Option<Reading>,
 }
 
 #[derive(Default)]
@@ -159,6 +168,19 @@ fn pull(feed: &mut Feed, sh: &Shared, n: usize, put: impl FnMut(usize, f32, f32)
     sh.heard_at
         .store(sh.start.elapsed().as_micros() as u64, Ordering::Relaxed);
     feed.pull(n, put);
+    if let Ok(mut m) = sh.meters.try_lock() {
+        let (pk, rd) = feed.meters();
+        let mut add = |k: String, v: [f32; 2]| {
+            let e = m.peaks.entry(k).or_insert([0.0; 2]);
+            e[0] = e[0].max(v[0]);
+            e[1] = e[1].max(v[1]);
+        };
+        for (id, v) in pk.tracks.into_iter().chain(pk.buses) {
+            add(id, v);
+        }
+        add("master".into(), pk.master);
+        m.lufs = Some(rd);
+    }
 }
 
 fn pick_config(dev: &cpal::Device) -> Result<cpal::SupportedStreamConfig, String> {
@@ -277,6 +299,7 @@ impl AudioEngine {
             start: Instant::now(),
             new_mix: Mutex::new(self.last.lock().unwrap().clone()),
             dead: AtomicBool::new(false),
+            meters: Mutex::new(Meters::default()),
         });
         let (tx, rx) = mpsc::channel();
         let s2 = sh.clone();
@@ -380,6 +403,32 @@ pub fn audio_pos(app: AppHandle) -> Option<f64> {
     let at = s.heard_at.load(Ordering::Relaxed) as f64 / 1e6;
     let now = s.start.elapsed().as_secs_f64();
     Some(f64_load(&s.heard) + (now - at) - f64_load(&s.latency))
+}
+
+/// メーター：前に聞いてからのピーク（トラック・バスの id と "master" → [左, 右]。倍）と、
+/// マスターのラウドネス（LUFS。m モーメンタリー・s ショートターム・i 鳴らし始めてから。音がなければ null）
+#[tauri::command]
+pub fn audio_meters(app: AppHandle) -> serde_json::Value {
+    let eng = app.state::<AudioEngine>();
+    let Some(s) = eng.shared.lock().unwrap().clone() else {
+        return serde_json::Value::Null;
+    };
+    let mut m = s.meters.lock().unwrap();
+    let peaks = std::mem::take(&mut m.peaks);
+    let f = |v: f64| {
+        if v.is_finite() {
+            Some((v * 10.0).round() / 10.0)
+        } else {
+            None
+        }
+    };
+    let l = m.lufs;
+    serde_json::json!({
+        "peaks": peaks,
+        "m": l.and_then(|r| f(r.momentary)),
+        "s": l.and_then(|r| f(r.short)),
+        "i": l.and_then(|r| f(r.integrated)),
+    })
 }
 
 /// アプリを終えるとき

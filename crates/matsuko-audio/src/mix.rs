@@ -1,21 +1,48 @@
-//! プロジェクトの音声クリップを並べて混ぜる。
-//! 書き出し（今までの FFmpeg の amix）と同じ規則：鳴るトラック（ミュート・ソロ）の、ファイルのある素材のクリップを、
-//! 音量（dB）・フェードイン・フェードアウト（直線）・速さ（ms・rate。画面が速さの一定な区間に分けたもの）で置く。
+//! プロジェクトの音を混ぜる。
+//!
+//! クリップ：鳴るトラック（ミュート・ソロ）の、ファイルのある素材のクリップを、音量（dB）・フェードイン・フェードアウト（直線）・
+//! 速さ（ms・rate。画面が速さの一定な区間に分けたもの）で置く（段階 1。今までの FFmpeg の amix と同じ）。
+//!
+//! ミキサー（段階 2）：クリップの音 → トラック（音量・パン・オートメーション）→ 出力先のバス（なければマスター）。
+//! センドは、トラックのフェーダーの後の音を、その量だけバスへも送る。バス（音量・パン・ミュート）→ マスター（音量）。
+//! パンはステレオのバランス（中央で両方 1。片側へ振ると反対側を下げる）。
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use matsuko_core::keyframes::{interp, Kf};
 use matsuko_core::model::{ClipType, Media, Project, TrackKind};
 use matsuko_core::timeline::audible;
 
 use crate::pcm::{Pcm, SR};
 use crate::stretch::Wsola;
 
+/// フェーダーの下限（dB）。これ以下は無音
+pub const FADER_MIN: f64 = -60.0;
+
+/// dB を倍に（下限以下は 0）
+pub fn db_gain(db: f64) -> f32 {
+    if db <= FADER_MIN {
+        0.0
+    } else {
+        10f64.powf(db / 20.0) as f32
+    }
+}
+/// パン（−100〜100）の左右の掛け具合
+pub fn pan_gains(p: f64) -> (f32, f32) {
+    let p = (p / 100.0).clamp(-1.0, 1.0) as f32;
+    (
+        if p > 0.0 { 1.0 - p } else { 1.0 },
+        if p < 0.0 { 1.0 + p } else { 1.0 },
+    )
+}
+
 /// 混ぜる 1 つのクリップ
 #[derive(Debug, Clone)]
 pub struct Item {
     pub id: String,
-    pub track: String,
+    /// Mix::tracks の番号（範囲の外ならマスターへそのまま）
+    pub track: usize,
     /// タイムライン上の開始（秒）と長さ（秒）
     pub start: f64,
     pub len: f64,
@@ -47,10 +74,62 @@ impl Item {
     }
 }
 
-/// 混ぜるものの一覧
+/// トラック・バスのチャンネル
 #[derive(Debug, Clone, Default)]
+pub struct Strip {
+    pub id: String,
+    /// 音量（dB）とパン。オートメーションがあれば、そちらを使う
+    pub vol: f64,
+    pub pan: f64,
+    pub au_vol: Vec<Kf>,
+    pub au_pan: Vec<Kf>,
+    /// 出力先のバスの番号（なしでマスター）と、センド（バスの番号、倍）
+    pub out: Option<usize>,
+    pub sends: Vec<(usize, f32)>,
+    pub mute: bool,
+}
+
+impl Strip {
+    /// タイムラインの秒 t のときの、左右の掛け具合
+    fn gains(&self, t: f64) -> (f32, f32) {
+        let v = if self.au_vol.is_empty() {
+            self.vol
+        } else {
+            interp(&self.au_vol, t)
+        };
+        let p = if self.au_pan.is_empty() {
+            self.pan
+        } else {
+            interp(&self.au_pan, t)
+        };
+        let g = db_gain(v);
+        let (l, r) = pan_gains(p);
+        (g * l, g * r)
+    }
+    fn flat(&self) -> bool {
+        self.au_vol.is_empty() && self.au_pan.is_empty()
+    }
+}
+
+/// 混ぜるものの一覧
+#[derive(Debug, Clone)]
 pub struct Mix {
     pub items: Vec<Item>,
+    pub tracks: Vec<Strip>,
+    pub buses: Vec<Strip>,
+    /// マスターの音量（倍）
+    pub master: f32,
+}
+
+impl Default for Mix {
+    fn default() -> Self {
+        Self {
+            items: vec![],
+            tracks: vec![],
+            buses: vec![],
+            master: 1.0,
+        }
+    }
 }
 
 /// 鳴らす素材か（ファイルがあり、画像でなく、音声のない映像でない）
@@ -64,6 +143,41 @@ pub fn audible_media(m: &Media) -> bool {
 impl Mix {
     /// プロジェクトから作る。`pcm` は素材の音を返す（読めない素材は None で、鳴らさない）
     pub fn build(p: &Project, mut pcm: impl FnMut(&Media) -> Option<Arc<Pcm>>) -> Self {
+        let buses: Vec<Strip> = p
+            .buses
+            .iter()
+            .map(|b| Strip {
+                id: b.id.clone(),
+                vol: b.vol.unwrap_or(0.0),
+                pan: b.pan.unwrap_or(0.0),
+                mute: b.mute,
+                ..Default::default()
+            })
+            .collect();
+        let bus = |id: &str| buses.iter().position(|b| b.id == id);
+        let tracks: Vec<Strip> = p
+            .tracks
+            .iter()
+            .filter(|t| t.kind == TrackKind::Audio)
+            .map(|t| {
+                let au = t.au.clone().unwrap_or_default();
+                Strip {
+                    id: t.id.clone(),
+                    vol: t.vol.unwrap_or(0.0),
+                    pan: t.pan.unwrap_or(0.0),
+                    au_vol: au.vol,
+                    au_pan: au.pan,
+                    out: t.out.as_deref().and_then(bus),
+                    sends: t
+                        .sends
+                        .iter()
+                        .filter_map(|s| Some((bus(&s.b)?, db_gain(s.v))))
+                        .filter(|s| s.1 > 0.0)
+                        .collect(),
+                    mute: !audible(p, t),
+                }
+            })
+            .collect();
         let mut items = vec![];
         for c in &p.clips {
             let Some(tr) = p.track(&c.tr) else { continue };
@@ -80,7 +194,10 @@ impl Mix {
             let (fi, fo) = c.fades();
             items.push(Item {
                 id: c.id.clone(),
-                track: c.tr.clone(),
+                track: tracks
+                    .iter()
+                    .position(|t| t.id == c.tr)
+                    .unwrap_or(usize::MAX),
                 start: c.start,
                 len: c.len(),
                 ms: c.media_at(c.src_in),
@@ -91,7 +208,13 @@ impl Mix {
                 pcm: data,
             });
         }
-        Self { items }
+        let master = db_gain(p.master.as_ref().and_then(|m| m.vol).unwrap_or(0.0));
+        Self {
+            items,
+            tracks,
+            buses,
+            master,
+        }
     }
 }
 
@@ -100,26 +223,125 @@ struct Voice {
     w: Wsola,
 }
 
+/// メーター：トラック・バス・マスターの、前に取り出してからのピーク（左, 右。倍）
+#[derive(Debug, Clone, Default)]
+pub struct Peaks {
+    pub tracks: Vec<(String, [f32; 2])>,
+    pub buses: Vec<(String, [f32; 2])>,
+    pub master: [f32; 2],
+}
+
 /// 区間ごとに混ぜる。速さの変わるクリップは、続けて呼ばれる間は WSOLA の状態を持ち越す
 pub struct Mixer {
     mix: Arc<Mix>,
     voices: HashMap<usize, Voice>,
+    tbuf: Vec<Vec<f32>>,
+    bbuf: Vec<Vec<f32>>,
+    post: Vec<f32>,
+    peaks: Peaks,
+}
+
+fn peak(buf: &[f32], pk: &mut [f32; 2]) {
+    for f in buf.chunks_exact(2) {
+        pk[0] = pk[0].max(f[0].abs());
+        pk[1] = pk[1].max(f[1].abs());
+    }
+}
+
+/// gains は t の関数。32 フレームごとに求め、その間は直線でつなぐ（オートメーションをなめらかに）
+fn apply(strip: &Strip, src: &[f32], dst: &mut [f32], t0: f64, add: bool, scale: f32) {
+    let n = src.len() / 2;
+    if strip.flat() {
+        let (l, r) = strip.gains(t0);
+        let (l, r) = (l * scale, r * scale);
+        for i in 0..n {
+            let (a, b) = (src[i * 2] * l, src[i * 2 + 1] * r);
+            if add {
+                dst[i * 2] += a;
+                dst[i * 2 + 1] += b;
+            } else {
+                dst[i * 2] = a;
+                dst[i * 2 + 1] = b;
+            }
+        }
+        return;
+    }
+    const STEP: usize = 32;
+    let sr = SR as f64;
+    let mut i = 0;
+    let mut g0 = strip.gains(t0);
+    while i < n {
+        let j = (i + STEP).min(n);
+        let g1 = strip.gains(t0 + j as f64 / sr);
+        let len = (j - i) as f32;
+        for k in i..j {
+            let u = (k - i) as f32 / len;
+            let l = (g0.0 + (g1.0 - g0.0) * u) * scale;
+            let r = (g0.1 + (g1.1 - g0.1) * u) * scale;
+            let (a, b) = (src[k * 2] * l, src[k * 2 + 1] * r);
+            if add {
+                dst[k * 2] += a;
+                dst[k * 2 + 1] += b;
+            } else {
+                dst[k * 2] = a;
+                dst[k * 2 + 1] = b;
+            }
+        }
+        g0 = g1;
+        i = j;
+    }
 }
 
 impl Mixer {
     pub fn new(mix: Arc<Mix>) -> Self {
-        Self {
-            mix,
+        let mut m = Self {
+            mix: Arc::new(Mix::default()),
             voices: HashMap::new(),
-        }
+            tbuf: vec![],
+            bbuf: vec![],
+            post: vec![],
+            peaks: Peaks::default(),
+        };
+        m.set_mix(mix);
+        m
     }
     /// 混ぜるものを差し替える（編集したとき）
     pub fn set_mix(&mut self, mix: Arc<Mix>) {
+        self.peaks = Peaks {
+            tracks: mix
+                .tracks
+                .iter()
+                .map(|t| (t.id.clone(), [0.0; 2]))
+                .collect(),
+            buses: mix.buses.iter().map(|t| (t.id.clone(), [0.0; 2])).collect(),
+            master: [0.0; 2],
+        };
+        self.tbuf.resize(mix.tracks.len(), vec![]);
+        self.bbuf.resize(mix.buses.len(), vec![]);
         self.mix = mix;
         self.voices.clear();
     }
     pub fn mix(&self) -> &Arc<Mix> {
         &self.mix
+    }
+    /// 前に取り出してからのピークを取り出す（取り出したら 0 に戻す）
+    pub fn take_peaks(&mut self) -> Peaks {
+        let z = Peaks {
+            tracks: self
+                .peaks
+                .tracks
+                .iter()
+                .map(|(id, _)| (id.clone(), [0.0; 2]))
+                .collect(),
+            buses: self
+                .peaks
+                .buses
+                .iter()
+                .map(|(id, _)| (id.clone(), [0.0; 2]))
+                .collect(),
+            master: [0.0; 2],
+        };
+        std::mem::replace(&mut self.peaks, z)
     }
 
     /// タイムラインの f0 フレーム目から、out（左右交互）の長さぶんを混ぜて書く
@@ -128,7 +350,13 @@ impl Mixer {
         let n = (out.len() / 2) as i64;
         let f1 = f0 + n;
         let sr = SR as f64;
+        let t0 = f0 as f64 / sr;
         let mix = self.mix.clone();
+        let len = out.len();
+        let mut active = vec![false; mix.tracks.len()];
+        for b in self.tbuf.iter_mut().chain(self.bbuf.iter_mut()) {
+            b.resize(len, 0.0);
+        }
         let mut used = vec![];
         for (idx, it) in mix.items.iter().enumerate() {
             let a = f0.max((it.start * sr).ceil() as i64);
@@ -136,6 +364,16 @@ impl Mixer {
             if b <= a {
                 continue;
             }
+            let dst: &mut [f32] = match self.tbuf.get_mut(it.track) {
+                Some(buf) => {
+                    if !active[it.track] {
+                        active[it.track] = true;
+                        buf.fill(0.0);
+                    }
+                    buf
+                }
+                None => &mut *out,
+            };
             if it.stretched() {
                 let v = self.voices.entry(idx).or_insert_with(|| Voice {
                     next: i64::MIN,
@@ -150,8 +388,8 @@ impl Mixer {
                     let g = it.gain * it.env(s);
                     let (l, r) = v.w.next(&it.pcm);
                     let k = ((f - f0) * 2) as usize;
-                    out[k] += l * g;
-                    out[k + 1] += r * g;
+                    dst[k] += l * g;
+                    dst[k + 1] += r * g;
                 }
                 v.next = b;
                 used.push(idx);
@@ -161,19 +399,68 @@ impl Mixer {
                     let g = it.gain * it.env(s);
                     let (l, r) = it.pcm.at((it.ms + s) * sr);
                     let k = ((f - f0) * 2) as usize;
-                    out[k] += l * g;
-                    out[k + 1] += r * g;
+                    dst[k] += l * g;
+                    dst[k + 1] += r * g;
                 }
             }
         }
         self.voices.retain(|k, _| used.contains(k));
+
+        // トラック → バス・マスター
+        let mut bactive = vec![false; mix.buses.len()];
+        let mut post = std::mem::take(&mut self.post);
+        post.resize(len, 0.0);
+        for (ti, st) in mix.tracks.iter().enumerate() {
+            if !active[ti] || st.mute {
+                continue;
+            }
+            apply(st, &self.tbuf[ti], &mut post, t0, false, 1.0);
+            peak(&post, &mut self.peaks.tracks[ti].1);
+            let mut send = |bi: usize, g: f32, bbuf: &mut Vec<Vec<f32>>| {
+                if !bactive[bi] {
+                    bactive[bi] = true;
+                    bbuf[bi].fill(0.0);
+                }
+                for (d, s) in bbuf[bi].iter_mut().zip(&post) {
+                    *d += s * g;
+                }
+            };
+            match st.out {
+                Some(bi) => send(bi, 1.0, &mut self.bbuf),
+                None => {
+                    for (d, s) in out.iter_mut().zip(&post) {
+                        *d += s;
+                    }
+                }
+            }
+            for &(bi, g) in &st.sends {
+                send(bi, g, &mut self.bbuf);
+            }
+        }
+        for (bi, st) in mix.buses.iter().enumerate() {
+            if !bactive[bi] || st.mute {
+                continue;
+            }
+            apply(st, &self.bbuf[bi], &mut post, t0, false, 1.0);
+            peak(&post, &mut self.peaks.buses[bi].1);
+            for (d, s) in out.iter_mut().zip(&post) {
+                *d += s;
+            }
+        }
+        if (mix.master - 1.0).abs() > 1e-9 {
+            for v in out.iter_mut() {
+                *v *= mix.master;
+            }
+        }
+        peak(out, &mut self.peaks.master);
+        self.post = post;
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use matsuko_core::model::{Clip, Track};
+    use matsuko_core::model::{Auto, Bus, Clip, Master, Send, Track};
 
     /// 素材の i フレーム目が i / 100000 の音（左右同じ）
     fn ramp(sec: f64) -> Arc<Pcm> {
@@ -181,6 +468,9 @@ mod tests {
         Arc::new(Pcm::from_vec(
             (0..n).flat_map(|i| [i as f32 / 100_000.0; 2]).collect(),
         ))
+    }
+    fn ones(sec: f64) -> Arc<Pcm> {
+        Arc::new(Pcm::from_vec(vec![1.0; (sec * SR as f64) as usize * 2]))
     }
     fn project() -> Project {
         let mut p = Project::default();
@@ -218,6 +508,16 @@ mod tests {
             ..Default::default()
         }
     }
+    fn render(p: &Project, pcm: Arc<Pcm>, sec: f64) -> Vec<f32> {
+        let mut m = Mixer::new(Arc::new(Mix::build(p, |_| Some(pcm.clone()))));
+        let mut out = vec![0.0; (sec * SR as f64) as usize * 2];
+        m.render(0, &mut out);
+        out
+    }
+    fn at(out: &[f32], t: f64) -> (f32, f32) {
+        let i = (t * SR as f64) as usize * 2;
+        (out[i], out[i + 1])
+    }
 
     #[test]
     fn places_clips_with_gain() {
@@ -225,17 +525,12 @@ mod tests {
         let mut c = clip("a", "A1", 1.0, 0.5, 2.5);
         c.vol = Some(-6.0);
         p.clips.push(c);
-        let pcm = ramp(10.0);
-        let mix = Arc::new(Mix::build(&p, |_| Some(pcm.clone())));
-        let mut m = Mixer::new(mix);
-        let mut out = vec![0.0; SR as usize * 4 * 2];
-        m.render(0, &mut out);
-        let at = |t: f64| out[(t * SR as f64) as usize * 2];
-        assert_eq!(at(0.5), 0.0);
+        let out = render(&p, ramp(10.0), 4.0);
+        assert_eq!(at(&out, 0.5).0, 0.0);
         // タイムライン 1.25 秒 ＝ 素材 0.75 秒（36000 フレーム）、−6 dB
         let want = 36_000.0 / 100_000.0 * 0.501187;
-        assert!((at(1.25) - want).abs() < 1e-4, "{}", at(1.25));
-        assert_eq!(at(3.1), 0.0);
+        assert!((at(&out, 1.25).0 - want).abs() < 1e-4);
+        assert_eq!(at(&out, 3.1).0, 0.0);
     }
 
     #[test]
@@ -245,14 +540,10 @@ mod tests {
         c.fin = Some(1.0);
         c.fout = Some(2.0);
         p.clips.push(c);
-        let one = Arc::new(Pcm::from_vec(vec![1.0; SR as usize * 10 * 2]));
-        let mut m = Mixer::new(Arc::new(Mix::build(&p, |_| Some(one.clone()))));
-        let mut out = vec![0.0; SR as usize * 5 * 2];
-        m.render(0, &mut out);
-        let at = |t: f64| out[(t * SR as f64) as usize * 2];
-        assert!((at(0.5) - 0.5).abs() < 1e-3);
-        assert!((at(1.5) - 1.0).abs() < 1e-3);
-        assert!((at(3.0) - 0.5).abs() < 1e-3);
+        let out = render(&p, ones(10.0), 5.0);
+        assert!((at(&out, 0.5).0 - 0.5).abs() < 1e-3);
+        assert!((at(&out, 1.5).0 - 1.0).abs() < 1e-3);
+        assert!((at(&out, 3.0).0 - 0.5).abs() < 1e-3);
     }
 
     #[test]
@@ -279,11 +570,131 @@ mod tests {
     }
 
     #[test]
+    fn track_fader_pan_and_master() {
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 0.0, 2.0));
+        p.tracks[1].vol = Some(-6.0);
+        p.tracks[1].pan = Some(50.0);
+        p.master = Some(Master { vol: Some(-6.0) });
+        let (l, r) = at(&render(&p, ones(3.0), 2.0), 1.0);
+        let g = 0.501187 * 0.501187;
+        assert!((l - g * 0.5).abs() < 1e-4, "{l}");
+        assert!((r - g).abs() < 1e-4, "{r}");
+        p.tracks[1].vol = Some(-60.0);
+        assert_eq!(at(&render(&p, ones(3.0), 2.0), 1.0), (0.0, 0.0));
+    }
+
+    #[test]
+    fn buses_and_sends() {
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 0.0, 2.0));
+        p.clips.push(clip("b", "A2", 0.0, 0.0, 2.0));
+        p.buses.push(Bus {
+            id: "B1".into(),
+            vol: Some(-6.0),
+            ..Default::default()
+        });
+        // A1 はバスへ、A2 はマスターへ出しつつ −6 dB をバスへ送る
+        p.tracks[1].out = Some("B1".into());
+        p.tracks[2].sends.push(Send {
+            b: "B1".into(),
+            v: -6.0,
+        });
+        let h = 0.501187f32;
+        let (l, _) = at(&render(&p, ones(3.0), 2.0), 1.0);
+        assert!((l - (h + 1.0 + h * h)).abs() < 1e-4, "{l}");
+        p.buses[0].mute = true;
+        let (l, _) = at(&render(&p, ones(3.0), 2.0), 1.0);
+        assert!((l - 1.0).abs() < 1e-4, "{l}");
+        // ない バスへの出力はマスターへ
+        p.buses.clear();
+        let (l, _) = at(&render(&p, ones(3.0), 2.0), 1.0);
+        assert!((l - 2.0).abs() < 1e-4, "{l}");
+    }
+
+    #[test]
+    fn automation_moves_the_fader() {
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 0.0, 4.0));
+        p.tracks[1].vol = Some(0.0);
+        p.tracks[1].au = Some(Auto {
+            vol: vec![
+                Kf {
+                    t: 1.0,
+                    v: 0.0,
+                    e: None,
+                },
+                Kf {
+                    t: 3.0,
+                    v: -12.0,
+                    e: None,
+                },
+            ],
+            pan: vec![],
+        });
+        let out = render(&p, ones(5.0), 4.0);
+        assert!((at(&out, 0.5).0 - 1.0).abs() < 1e-3);
+        assert!(
+            (at(&out, 2.0).0 - db_gain(-6.0)).abs() < 2e-3,
+            "{}",
+            at(&out, 2.0).0
+        );
+        assert!((at(&out, 3.5).0 - db_gain(-12.0)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn reads_the_mixer_from_the_screen_json() {
+        // 画面（nativeAudio.ts・forDisk）が送る形：null の項目や空の並びがあっても読める
+        let j = r#"{"v":2,"media":[{"id":"m","n":"x","k":"音声","d":3,"file":1,"noAudio":0,"path":"/x.wav"}],
+          "tracks":[{"id":"A1","kind":"a","h":40,"mute":false,"solo":false,"out":"B1","sends":[{"b":"B1","v":-6}],"au":{"vol":[{"t":0,"v":-3},{"t":1,"v":0,"e":"ease"}]}},
+                    {"id":"A2","kind":"a","h":40,"mute":false,"solo":false,"out":null,"sends":[],"au":null}],
+          "clips":[{"id":"a","tr":"A1","type":"media","start":0,"in":0,"out":1,"m":"m"}],
+          "buses":[{"id":"B1","name":"声","vol":-2,"pan":null,"mute":false}],"master":{"vol":-1}}"#;
+        let p: Project = serde_json::from_str(j).unwrap();
+        let m = Mix::build(&p, |_| Some(ones(2.0)));
+        assert_eq!(m.tracks[0].out, Some(0));
+        assert_eq!(m.tracks[0].sends.len(), 1);
+        assert_eq!(m.tracks[0].au_vol.len(), 2);
+        assert_eq!(m.tracks[1].out, None);
+        assert_eq!(m.buses[0].vol, -2.0);
+        assert!((m.master - db_gain(-1.0)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn meters_hold_the_peak_until_taken() {
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 0.0, 1.0));
+        p.tracks[1].pan = Some(-100.0);
+        let mut m = Mixer::new(Arc::new(Mix::build(&p, |_| Some(ones(2.0)))));
+        let mut out = vec![0.0; 1024];
+        m.render(0, &mut out);
+        let pk = m.take_peaks();
+        assert_eq!(pk.tracks[0], ("A1".to_string(), [1.0, 0.0]));
+        assert_eq!(pk.master, [1.0, 0.0]);
+        assert_eq!(m.take_peaks().master, [0.0, 0.0]);
+    }
+
+    #[test]
     fn blocks_give_the_same_sound_as_one_render() {
         let mut p = project();
         let mut c = clip("a", "A1", 0.2, 0.0, 2.0);
         c.rate = Some(1.5);
         p.clips.push(c);
+        p.tracks[1].au = Some(Auto {
+            vol: vec![],
+            pan: vec![
+                Kf {
+                    t: 0.0,
+                    v: -100.0,
+                    e: None,
+                },
+                Kf {
+                    t: 2.0,
+                    v: 100.0,
+                    e: None,
+                },
+            ],
+        });
         let n = SR as usize * 3;
         let pcm = Arc::new(Pcm::from_vec(
             (0..n * 2)
@@ -298,7 +709,7 @@ mod tests {
         for (i, ch) in blk.chunks_mut(512 * 2).enumerate() {
             m.render((i * 512) as i64, ch);
         }
-        assert!(one.iter().zip(&blk).all(|(a, b)| (a - b).abs() < 1e-6));
+        assert!(one.iter().zip(&blk).all(|(a, b)| (a - b).abs() < 1e-5));
         assert!(one.iter().any(|v| v.abs() > 0.1));
     }
 }

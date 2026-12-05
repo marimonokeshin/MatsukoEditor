@@ -1,3 +1,4 @@
+import type { Kf } from './keyframes';
 // プロジェクトの型（保存形式 v2）。Rust 側の crates/matsuko-core/src/model.rs と同じ形。
 // タイムラインの仕様は docs/timeline-spec.md。
 
@@ -76,6 +77,31 @@ export interface Track {
   lock?: boolean;
   mute?: boolean;
   solo?: boolean;
+  /** ミキサー（音声トラック）：音量（dB。−60 以下は無音）、パン（−100 左〜100 右）、出力先のバス（なしでマスター）、センド、オートメーション */
+  vol?: number;
+  pan?: number;
+  out?: string | null;
+  sends?: Send[];
+  au?: Auto;
+}
+
+/** センド：トラックの音（フェーダーの後）を、この量（dB）だけバスへも送る */
+export interface Send {
+  b: string;
+  v: number;
+}
+/** オートメーション：トラックの音量（dB）・パンを、タイムラインの秒で変える（core/keyframes.ts の Kf） */
+export interface Auto {
+  vol?: Kf[];
+  pan?: Kf[];
+}
+/** バス：トラックの音をまとめて、音量・パンをかけてマスターへ */
+export interface Bus {
+  id: string;
+  name?: string;
+  vol?: number;
+  pan?: number;
+  mute?: boolean;
 }
 
 export type ClipType = 'media' | 'title' | 'adj' | 'trans';
@@ -157,6 +183,10 @@ export interface Project {
   settings?: ProjectSettings;
   /** 自分で作るビン（素材を分けておくフォルダー）。素材は bin にその id を持つ */
   bins?: Bin[];
+  /** ミキサー：バス、マスターの音量（dB）、ラウドネスの目標（LUFS） */
+  buses?: Bus[];
+  master?: { vol?: number };
+  lufs?: number;
 }
 
 /** ビン */

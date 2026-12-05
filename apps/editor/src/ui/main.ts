@@ -46,6 +46,7 @@ import { init as iCe } from './canvasEdit';
 import { init as iSpk } from './spectrum';
 import { init as iTp } from './trackpad';
 import { init as iTouch } from './touch';
+import { init as iMix } from './mixer';
 
 initPanels(); // パネルの幅（最初に描く前に読み込む）
 i0();
@@ -92,4 +93,5 @@ iCe();
 iSpk();
 iTp();
 iTouch();
+iMix();
 i26();

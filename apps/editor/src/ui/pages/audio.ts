@@ -7,6 +7,7 @@ import { HOST } from '../desktop';
 import { R } from './media';
 import { RC, lvPct, loadDevices, recRow, rowTakes } from '../recorder';
 import { excerpt, nums } from '../scriptLink';
+import { audioTabs, mixerPage, startMeters } from '../mixer';
 
 /* 左：台本の行（取り込んだ台本）。行ごとのテイクの数と、採用したテイクがあれば「済」 */
 function scriptList() {
@@ -64,6 +65,7 @@ function mixer() {
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init() {
   R.audio = function () {
+    if (S.audTab !== 'rec') { setTimeout(startMeters, 0); return mixerPage(); }
     loadDevices();
     var row = recRow(), L = rowTakes(row ? row.id : null), sel = L.filter(function (m) { return m.id === S.takeSel; })[0] || L.filter(function (m) { return m.adopt; })[0] || L[L.length - 1];
     var sync = S.rmode !== 'free', nn = nums();
@@ -71,7 +73,7 @@ export function init() {
     return '<div class="pn l" style="width:330px">' + ph('台本') + '<div class="scroll">' + scriptList() + '</div>' +
       (P.script ? '<div style="padding:10px 16px;border-top:1px solid var(--dv)">' + btn('行を選ばずに録音', 'recRow', '', 's' + (S.recRow ? '' : ' on')) + '</div>' : '') + '</div>' +
       '<div class="pc">' +
-      '<div class="row" style="height:42px;flex:none;padding:0 16px;border-bottom:1px solid var(--dv);background:var(--bg1)"><span class="seg">' + btn('動画に合わせて録音', 'rmode', 'sync', sync ? 'on' : '') + btn('自由に録音', 'rmode', 'free', sync ? '' : 'on') + '</span><span class="grow"></span><span class="mu">録音先：' + h(dest) + '</span></div>' +
+      '<div class="row" style="height:42px;flex:none;padding:0 16px;gap:10px;border-bottom:1px solid var(--dv);background:var(--bg1)">' + audioTabs() + '<span class="seg">' + btn('動画に合わせて録音', 'rmode', 'sync', sync ? 'on' : '') + btn('自由に録音', 'rmode', 'free', sync ? '' : 'on') + '</span><span class="grow"></span><span class="mu">録音先：' + h(dest) + '</span></div>' +
       '<div class="row" style="height:200px;flex:none;gap:12px;padding:14px;align-items:flex-start;background:var(--bg0)">' +
       '<div style="width:290px;height:172px;flex:none;background:#000;position:relative;display:flex;align-items:center;justify-content:center">' +
       (sync ? '<canvas data-prog width="640" height="360" style="width:290px;height:163px"></canvas><span style="position:absolute;left:6px;bottom:2px;color:#9a9a9a;font-size:11px" data-time="edit">' + tc(S.t.edit) + '</span>' : '<span style="color:#9a9a9a">自由録音（映像なし）</span>') + '</div>' +
@@ -81,6 +83,6 @@ export function init() {
       ph('テイク一覧') + '<div class="scroll" style="flex:1">' + takeList(L) + '</div>' +
       '<div class="row" style="gap:8px;padding:12px 16px;border-top:1px solid var(--dv)">' + btn('タイムラインに配置', 'takePlace', sel ? sel.id : '') +
       '<span class="grow"></span>' + (sel && sel.take && sel.take.at != null ? '<span class="mu">録音した位置：' + tc(sel.take.at) + '</span>' : '') + '</div></div>' +
-      '<div class="pn r" style="width:300px">' + ph('ミキサー') + mixer() + '</div>';
+      '<div class="pn r" style="width:300px">' + ph('トラック') + mixer() + '</div>';
   };
 }

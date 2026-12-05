@@ -44,6 +44,56 @@ pub struct Project {
     /// 書き出し範囲のアウト点（秒）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pout: Option<f64>,
+    /// ミキサー（docs/audio-plan.md の段階 2）：バスと、マスターの音量
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
+    pub buses: Vec<Bus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub master: Option<Master>,
+}
+
+/// バス：トラックの音をまとめて、音量・パンをかけてマスターへ
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Bus {
+    #[serde(deserialize_with = "nd")]
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// 音量（dB。−60 以下は無音）とパン（−100 左〜100 右）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vol: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pan: Option<f64>,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "std::ops::Not::not")]
+    pub mute: bool,
+}
+
+/// マスター
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Master {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vol: Option<f64>,
+}
+
+/// センド：トラックの音（フェーダーの後）を、この量（dB）だけバスへも送る
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Send {
+    #[serde(deserialize_with = "nd")]
+    pub b: String,
+    #[serde(deserialize_with = "nd")]
+    pub v: f64,
+}
+
+/// オートメーション：トラックの音量（dB）・パンを、タイムラインの秒で変える
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Auto {
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
+    pub vol: Vec<crate::keyframes::Kf>,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
+    pub pan: Vec<crate::keyframes::Kf>,
 }
 
 /// トラックの種類
@@ -85,6 +135,17 @@ pub struct Track {
     /// 音声トラックのソロ（ソロのトラックがあれば、ソロだけを鳴らす）
     #[serde(deserialize_with = "nd", skip_serializing_if = "std::ops::Not::not")]
     pub solo: bool,
+    /// ミキサー：音量（dB。−60 以下は無音）、パン（−100〜100）、出力先のバス（なしでマスター）、センド、オートメーション
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vol: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pan: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub out: Option<String>,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
+    pub sends: Vec<Send>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub au: Option<Auto>,
 }
 
 /// 素材
