@@ -11976,6 +11976,13 @@ function init$n() {
       var c = C(v);
       if (!c) return;
       mark();
+      if (c.spd || c.kf && c.kf.spd) {
+        if (c.kf && c.kf.spd) {
+          speedKfPrep(c, "spd");
+          clearKf(c, "spd");
+        }
+        setSpeed(c, 100);
+      }
       ["x", "y", "scale", "rot", "op"].forEach(function(k) {
         delete c[k];
       });
@@ -12341,7 +12348,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.20.1（ブラウザ版）"], ["更新日時", "2026/12/06 07:17"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.20.1（ブラウザ版）"], ["更新日時", "2026/12/06 07:27"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -13114,7 +13121,8 @@ function blendRow(c) {
   }).join("") + "</select></div>";
 }
 function motionForm(c) {
-  return numRow("位置 X", c, "x") + numRow("位置 Y", c, "y") + numRow("拡大率", c, "scale") + numRow("回転", c, "rot") + numRow("不透明度", c, "op") + blendRow(c) + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + btn("元に戻す", "mreset", c.id, "s") + "</div>";
+  var vm = c.type === "media" && M(c.m);
+  return numRow("位置 X", c, "x") + numRow("位置 Y", c, "y") + numRow("拡大率", c, "scale") + numRow("回転", c, "rot") + numRow("不透明度", c, "op") + (vm && vm.k === "映像" ? numRow("再生速度", c, "spd") : "") + blendRow(c) + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + btn("元に戻す", "mreset", c.id, "s") + "</div>";
 }
 function setProp(cid, key, v) {
   var c = hostById(cid), p = PROPS[key];
@@ -13383,7 +13391,7 @@ function inspector0() {
   })[0] : T(c.tr).kind === "a" ? c : null, v = T(c.tr).kind === "v" ? c : null;
   var info = kv("素材", h(m ? m.n : c.label || "—")) + kv("トラック", c.tr + (a && v ? " / " + a.tr : "")) + kv("開始", tc(c.start)) + (c.type === "media" ? kv("イン", tc(mediaAt(c, c.in))) + kv("アウト", tc(mediaAt(c, c.out))) : "") + kv("長さ", mmss(cLen(c))) + '<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">' + btn("再生ヘッドで分割", "split", "", "s") + btn("削除", "delSel", "", "s") + btn("リップル削除", "rdel", "", "s") + (c.link || pair ? btn("リンク解除", "lnk", "", "s") : "") + "</div>";
   var h2 = fsec("clip", "クリップ", null, info);
-  if (speedable(c)) h2 += fsec("speed", "再生速度", null, numRow("再生速度", c, "spd") + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + btn("元に戻す", "spdReset", c.id, "s") + "</div>", 1);
+  if (speedable(c) && !(v && v.type === "media" && m && m.k === "映像")) h2 += fsec("speed", "再生速度", null, numRow("再生速度", c, "spd") + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + btn("元に戻す", "spdReset", c.id, "s") + "</div>", 1);
   if (v && v.type === "media") h2 += fsec("motion", "モーション・不透明度", null, motionForm(v), 1);
   if (v && v.type === "adj") h2 += fsec("mask", "範囲", null, maskForm(v), 1);
   if (v && (v.type === "adj" || m && (m.k === "映像" || m.k === "画像"))) h2 += fsec("color", "色補正", null, colorForm(v), 1);

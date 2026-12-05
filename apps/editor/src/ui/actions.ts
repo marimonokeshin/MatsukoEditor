@@ -122,7 +122,7 @@ ACT={
   shapeAdd:function(v){addTitle('shape',S.t.edit);var c=C(S.sel[0]);if(c&&c.st==='shape'){c.spK=v;delete c.label;changed();}},
   fxPrevCut:function(){fxCut(-1);},fxNextCut:function(){fxCut(1);},
   ccReset:function(v){colorReset(v);},ccLut:function(v){pickLut(v);},ccLutOff:function(v){lutOff(v);},
-  mreset:function(v){var c=C(v);if(!c)return;mark();['x','y','scale','rot','op'].forEach(function(k){delete c[k];});delete c.kf;changed();},
+  mreset:function(v){var c=C(v);if(!c)return;mark();if(c.spd||c.kf&&c.kf.spd){if(c.kf&&c.kf.spd){speedKfPrep(c,'spd');clearKf(c,'spd');}setSpeed(c,100);}['x','y','scale','rot','op'].forEach(function(k){delete c[k];});delete c.kf;changed();},
   keys:function(){openPrefs('keys');},prefs:function(){openPrefs();},ptab:function(v){S.ptab=v;S.capture=null;S.kFocus=null;renderPrefs.st=0;renderPrefs();},
   pUi:function(v){PREF.ui=+v;savePref();fit();draw();renderPrefs();},pTheme:function(v){S.theme=v;applyDesign();renderPrefs();},pAcc:function(v){S.accent=v;applyDesign();renderPrefs();},
   kSet:function(v){S.capture=v;S.kFocus=v;renderPrefs();},kCancel:function(){S.capture=null;renderPrefs();},kReset:function(v){var k=KB.filter(function(x){return x[0]===v;})[0];if(k){KEYMAP[v]=k[3].slice();saveKeys();}renderPrefs();},

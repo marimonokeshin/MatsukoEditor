@@ -116,7 +116,7 @@ export function numRow(label,c,key){var p=PROPS[key],v=propVal(c,key),id=c.id;
     '<span class="v hot" tabindex="0" role="spinbutton" aria-label="'+label+'" aria-valuenow="'+v+'" aria-valuemin="'+p.min+'" aria-valuemax="'+p.max+'" data-hot data-k="'+key+'" data-cid="'+id+'" title="左右にドラッグで増減、クリックで入力">'+propTxt(key,v)+'<small>'+p.unit+'</small></span></div>';}
 /** 合成モード（core/blend.ts） */
 export function blendRow(c){return '<div class="fg"><span>合成モード</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="bm" aria-label="合成モード">'+BLEND_MODES.map(function(x){return '<option value="'+x[0]+'"'+((c.bm||'normal')===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>';}
-export function motionForm(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('拡大率',c,'scale')+numRow('回転',c,'rot')+numRow('不透明度',c,'op')+blendRow(c)+
+export function motionForm(c){var vm=c.type==='media'&&M(c.m);return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('拡大率',c,'scale')+numRow('回転',c,'rot')+numRow('不透明度',c,'op')+(vm&&vm.k==='映像'?numRow('再生速度',c,'spd'):'')+blendRow(c)+
   '<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','mreset',c.id,'s')+'</div>';}
 /* 値を変えて、同じ値を表示している部品（スライダー・数値）をそろえる */
 export function setProp(cid,key,v){var c=hostById(cid),p=PROPS[key];if(!c||!p||isNaN(v))return;if(key==='fin'||key==='fout')v=Math.min(v,Math.max(0,cLen(c)-(key==='fin'?fades(c)[1]:fades(c)[0])));v=Math.round(Math.max(p.min,Math.min(p.max,v))/p.step)*p.step;v=+v.toFixed(3);if(key.slice(0,2)==='cc')fillAdj(c);if(key==='xd'){if(c.xin)c.xin.d=v;drawTL();redrawProg();saveP();return;}
@@ -252,7 +252,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   var info=kv('素材',h(m?m.n:c.label||'—'))+kv('トラック',c.tr+(a&&v?' / '+a.tr:''))+kv('開始',tc(c.start))+(c.type==='media'?kv('イン',tc(mediaAt(c,c.in)))+kv('アウト',tc(mediaAt(c,c.out))):'')+kv('長さ',mmss(cLen(c)))+
     '<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+btn('再生ヘッドで分割','split','','s')+btn('削除','delSel','','s')+btn('リップル削除','rdel','','s')+(c.link||pair?btn('リンク解除','lnk','','s'):'')+'</div>';
   var h2=fsec('clip','クリップ',null,info);
-  if(speedable(c))h2+=fsec('speed','再生速度',null,numRow('再生速度',c,'spd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','spdReset',c.id,'s')+'</div>',1);
+  if(speedable(c)&&!(v&&v.type==='media'&&m&&m.k==='映像'))h2+=fsec('speed','再生速度',null,numRow('再生速度',c,'spd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','spdReset',c.id,'s')+'</div>',1);
   if(v&&v.type==='media')h2+=fsec('motion','モーション・不透明度',null,motionForm(v),1);
   if(v&&v.type==='adj')h2+=fsec('mask','範囲',null,maskForm(v),1);
   if(v&&(v.type==='adj'||m&&(m.k==='映像'||m.k==='画像')))h2+=fsec('color','色補正',null,colorForm(v),1);
