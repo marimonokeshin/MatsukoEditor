@@ -10,6 +10,7 @@ import { C } from './project';
 
 /** キーフレームを付けられる値と、その名前 */
 export var FX_KF = {
+  spd: '再生速度',
   fsz: '文字サイズ', lh: '行間', ls: '文字の間隔',
   fxBlur: 'ぼかし', fxMosaic: 'モザイク', fxVig: '周辺を暗く',
   rbA: '放射ブラーの量', rbX: '放射ブラーの中心 X', rbY: '放射ブラーの中心 Y', lbR: 'レンズブラーの半径', rsW: 'リサイズ X', rsH: 'リサイズ Y', lpX: '画像ループのずらし X', lpY: '画像ループのずらし Y', mb: 'シャッター角',

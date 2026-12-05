@@ -102,6 +102,9 @@ export interface Clip {
   rot?: number;
   op?: number;
   vol?: number;
+  /** 再生速度（%。なしで 100）と、素材の秒の基準 [クリップの秒, 素材の秒]（core/speed.ts） */
+  spd?: number;
+  sa?: [number, number] | null;
   /** 音声のフェードイン・フェードアウトの長さ（秒） */
   fin?: number;
   fout?: number;

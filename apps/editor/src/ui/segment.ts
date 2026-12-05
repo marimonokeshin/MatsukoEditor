@@ -5,6 +5,7 @@
    - 掛け方 sgM：cut 背景を消す・blur 背景をぼかす・mono 背景を白黒・dark 背景を暗く。sgA 強さ、sgI 人物の側に掛ける
    - プレビュー：マスクのファイルを少しずつ（16 フレームずつ）読んで覚えておく。書き出しは export.rs の units_chain（"seg"）
    ================================================================ */
+import { mediaAt } from '../core/speed';
 import { C, M, P, cEnd, uid } from './project';
 import { HOST } from './desktop';
 import { aiHost, webMaskBytes, webJson } from './webAi';
@@ -35,7 +36,7 @@ export function segStart(c) {
   SEG.job = { id: id, cid: c.id, p: 0 };
   /* 画像は 1 枚だけ */
   var pic = m.k === '画像';
-  aiHost().seg.start(Object.assign({ id: id, path: m.path || '', from: pic ? 0 : Math.max(0, c.in), to: pic ? 1 : c.out, fps: fpsNum(ps().fps), name: name }, webSrc(m)))
+  aiHost().seg.start(Object.assign({ id: id, path: m.path || '', from: pic ? 0 : Math.max(0, mediaAt(c, c.in)), to: pic ? 1 : mediaAt(c, c.out), fps: fpsNum(ps().fps), name: name }, webSrc(m)))
     .then(function () { draw(); }).catch(function (e) { SEG.job = null; toast(String(e)); draw(); });
 }
 export function segCancel() { if (SEG.job && segReady()) aiHost().seg.cancel(SEG.job.id); }
@@ -128,7 +129,7 @@ export function faceStart(c) {
   var id = uid('face'), name = String(c.id).replace(/[^A-Za-z0-9_-]/g, '') + '_f' + id.replace(/[^A-Za-z0-9]/g, '').slice(-8), pic = m.k === '画像';
   var e = E.els[c.id], r = String(m.res || '').split(/[×x]/), ar = e && e.videoWidth ? e.videoWidth / e.videoHeight : (+r[0] && +r[1] ? +r[0] / +r[1] : 16 / 9);
   FACE.job = { id: id, cid: c.id, p: 0 };
-  aiHost().face.start(Object.assign({ id: id, path: m.path || '', from: pic ? 0 : Math.max(0, c.in), to: pic ? 1 : c.out, fps: fpsNum(ps().fps), ar: ar, name: name }, webSrc(m)))
+  aiHost().face.start(Object.assign({ id: id, path: m.path || '', from: pic ? 0 : Math.max(0, mediaAt(c, c.in)), to: pic ? 1 : mediaAt(c, c.out), fps: fpsNum(ps().fps), ar: ar, name: name }, webSrc(m)))
     .then(function () { draw(); }).catch(function (e2) { FACE.job = null; toast(String(e2)); draw(); });
 }
 export function faceCancel() { if (FACE.job && faceReady()) aiHost().face.cancel(FACE.job.id); }

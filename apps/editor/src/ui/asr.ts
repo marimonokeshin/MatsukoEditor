@@ -5,6 +5,7 @@
    - 出力：テロップ（字幕。新しいトラックに 1 行ずつ）・台本（台本ページの「文字起こし」のシーン。テロップと紐づける）
    - 台本アプリの台本を取り込んでいるときは、台本には出さない（控えの差分が崩れるため）
    ================================================================ */
+import { mediaAtT, timeOfMedia } from '../core/speed';
 import { C, M, P, T, cEnd, uid } from './project';
 import { E, redrawProg, setProg } from './engine';
 import { relabel } from './richText';
@@ -109,7 +110,7 @@ export function asrStart() {
   var rg = range(c); if (rg[1] - rg[0] < 0.2) return toast('範囲が短すぎます');
   ASR.job = { id: id, cid: c.id, p: 0, title: S.asrTitle !== false, script: !foreignScript() && !!S.asrScript, style: S.asrStyle === 'sub' ? 'sub' : 'plus' };
   render();
-  HOST.asr.start({ id: id, path: m.path, from: Math.max(0, c.in + (rg[0] - c.start)), to: c.in + (rg[1] - c.start), model: md, lang: S.asrLang || 'auto', gpu: S.asrGpu !== false })
+  HOST.asr.start({ id: id, path: m.path, from: Math.max(0, mediaAtT(c, rg[0])), to: mediaAtT(c, rg[1]), model: md, lang: S.asrLang || 'auto', gpu: S.asrGpu !== false })
     .catch(function (e) { ASR.job = null; toast(String(e)); render(); });
 }
 export function asrCancel() { if (ASR.job && HOST) HOST.asr.cancel(ASR.job.id); }
@@ -133,7 +134,7 @@ function onJob(e) {
 export function place(c, lines, title, script, style, ai) {
   var L = [];
   lines.forEach(function (q) {
-    var a = c.start + (q[0] - c.in), b = c.start + (q[1] - c.in), txt = String(q[2] || '').trim();
+    var a = timeOfMedia(c, q[0]), b = timeOfMedia(c, q[1]), txt = String(q[2] || '').trim();
     a = Math.max(a, c.start); b = Math.min(b, cEnd(c));
     if (txt && b - a > 0.05) L.push({ a: a, b: b, text: txt });
   });

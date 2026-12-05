@@ -7,6 +7,7 @@
    - 右：エフェクトコントロール（モーション・色補正・ぼかし／モザイク・周辺を暗く・開始トランジション）
    キーフレームの計算は core/keyframes.ts、プレビューの色補正・エフェクトは colorGL.ts、書き出しは matsuko-core の export.rs
    ================================================================ */
+import { speedKfPrep } from '../speedOps';
 import { aiHas, aiRecord } from '../aiParts';
 import { tlFoot, tlInner, tlPanel } from './edit';
 import { IC_MODES } from '../fxExtra';
@@ -499,6 +500,7 @@ export function kfPaste() {
   if (!canKf(c)) { toast('このクリップにはキーフレームを付けられません'); return true; }
   var s0 = c.in + (S.t.edit - c.start), skip = 0, put = [];
   mark();
+  if (S.kfClip.items.some(function (it) { return it.p === 'spd'; })) speedKfPrep(c, 'spd');
   S.kfClip.items.forEach(function (it) {
     var p = it.p, inst = p.indexOf('/') > 0 ? p.slice(0, p.indexOf('/')) : null;
     /* 重ねたエフェクトの値は、貼り付け先に同じエフェクトがあるときだけ。それ以外は、モーション・エフェクト・テロップの値 */

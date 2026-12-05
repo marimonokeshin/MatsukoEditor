@@ -768,15 +768,16 @@ fn audio_step(p: &Project, st: &Settings, f0: u64, f1: u64, output: &Path) -> St
             continue;
         }
         args.push("-ss".into());
-        args.push(f3(c.src_in + (a - c.start)));
+        args.push(f3(c.media_at(c.src_in + (a - c.start))));
         args.push("-t".into());
-        args.push(f3(b - a));
+        args.push(f3((b - a) * c.rate()));
         args.push("-i".into());
         args.push(m.path.clone().unwrap_or_default());
         let gain = 10f64.powf(c.vol.unwrap_or(0.0) / 20.0);
         let delay = ((a - t0) * 1000.0).round() as u64;
         parts.push(format!(
-            "[{n}:a]aresample={rate},aformat=sample_fmts=fltp:channel_layouts=stereo,{},adelay={delay}:all=1[a{n}]",
+            "[{n}:a]aresample={rate},aformat=sample_fmts=fltp:channel_layouts=stereo,{}{},adelay={delay}:all=1[a{n}]",
+            atempo(c.rate()),
             volume_filter(c, gain, a - c.start)
         ));
         n += 1;
@@ -985,11 +986,12 @@ fn clip_input(
         args.push("-i".into());
         args.push(m.path.clone().unwrap_or_default());
     } else if has_file(m) {
-        pre = (-src).max(0.0);
+        let ms = c.media_at(src);
+        pre = (-ms).max(0.0) / c.rate();
         args.push("-ss".into());
-        args.push(f3(src.max(0.0)));
+        args.push(f3(ms.max(0.0)));
         args.push("-t".into());
-        args.push(f3(len));
+        args.push(f3(len * c.rate()));
         args.push("-i".into());
         args.push(m.path.clone().unwrap_or_default());
     } else {
@@ -1002,7 +1004,7 @@ fn clip_input(
         ));
     }
     let (fx, dn) = units_chain(p, c, st, n, len, src - c.src_in, args);
-    let head = format!("[{n}:v]setpts=PTS-STARTPTS,fps={}", fps.arg());
+    let head = format!("[{n}:v]{},fps={}", setpts(c.rate()), fps.arg());
     // キーフレームがあるとき：画面いっぱいの透明な画像に、フレームごとの位置・大きさ・回転・不透明度で置いたものを返す
     if c.animated() {
         let base = format!(
@@ -1259,7 +1261,7 @@ fn units_chain(
                 let mfps = sg.fps.max(1.0);
                 let last = (sg.n.max(1) - 1) as f64 / mfps;
                 // この区間の最初のフレームの、マスクの中の秒
-                let at = c.src_in + t0 - sg.t0;
+                let at = c.media_at(c.src_in + t0) - sg.t0;
                 let ss = at.clamp(0.0, last);
                 args.extend(["-f", "rawvideo", "-pix_fmt", "gray", "-video_size"].map(s));
                 args.push(format!("{}x{}", sg.w, sg.h));
@@ -1274,9 +1276,10 @@ fn units_chain(
                 let inv = if inv { ",negate" } else { "" };
                 // マスクの前後（作った範囲の外）は、端のフレームで止める
                 let mk = format!(
-                    "[{i}:v]setpts=PTS-STARTPTS,fps={},tpad=start_mode=clone:start_duration={}:stop_mode=clone:stop_duration={},format=gray{inv}",
+                    "[{i}:v]{},fps={},tpad=start_mode=clone:start_duration={}:stop_mode=clone:stop_duration={},format=gray{inv}",
+                    setpts(c.rate()),
                     st.fps.arg(),
-                    f3((ss - at).max(0.0)),
+                    f3((ss - at).max(0.0) / c.rate()),
                     f3(len + 1.0)
                 );
                 // シャドーの余白があれば、内側の大きさに合わせてから余白（消える側）を付ける
@@ -1841,6 +1844,28 @@ fn lut_filter(file: &str) -> String {
 }
 
 /// 音量とフェード（直線）。off は、取り出した音声の頭がクリップの頭から何秒後か（範囲で頭を切ったとき）
+/// 再生速度に合わせて、映像の時刻を縮める・伸ばす
+fn setpts(r: f64) -> String {
+    if (r - 1.0).abs() < 1e-9 {
+        "setpts=PTS-STARTPTS".into()
+    } else {
+        format!("setpts=(PTS-STARTPTS)/{r:.6}")
+    }
+}
+/// 再生速度に合わせて、音の高さを変えずに速さを変える（atempo は 1 つで 0.5〜100 倍。遅いときは重ねる）
+fn atempo(r: f64) -> String {
+    if (r - 1.0).abs() < 1e-9 {
+        return String::new();
+    }
+    let mut out = String::new();
+    let mut k = r;
+    while k < 0.5 {
+        out.push_str("atempo=0.5,");
+        k /= 0.5;
+    }
+    out.push_str(&format!("atempo={k:.6},"));
+    out
+}
 fn volume_filter(c: &Clip, gain: f64, off: f64) -> String {
     let (fi, fo) = c.fades();
     if fi <= 0.0 && fo <= 0.0 {
@@ -2027,6 +2052,44 @@ mod tests {
         assert_eq!(f.frame(1.0), 30);
         assert_eq!(f.frame(10.0), 300);
         assert_eq!(Fps::parse("60").arg(), "60");
+    }
+
+    #[test]
+    fn speed_reads_more_media_and_retimes() {
+        let x = exe();
+        let mut c = clip("c1", "V1", Some("v"), ClipType::Media, 0.0, 0.0, 5.0);
+        c.ms = Some(10.0);
+        c.rate = Some(2.0);
+        let p = Project {
+            v: 2,
+            media: vec![media("v", "映像", Some(&x))],
+            tracks: tracks(),
+            clips: vec![c],
+            ..Default::default()
+        };
+        let pl = plan(
+            &p,
+            &[],
+            &settings(0.0, 5.0),
+            Path::new("/w"),
+            Path::new("/o.mp4"),
+            "libx264",
+        )
+        .unwrap();
+        let all: Vec<String> = pl
+            .steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::Video { args, .. } | Step::Audio { args, .. } => Some(args.join(" ")),
+                _ => None,
+            })
+            .collect();
+        let j = all.join("\n");
+        // 区間の長さ（5 秒、余り 1 秒）の 2 倍の素材を、素材の 10 秒から読む
+        assert!(j.contains("-ss 10.000 -t 12.000 -i"), "{j}");
+        assert!(j.contains("setpts=(PTS-STARTPTS)/2.000000"), "{j}");
+        assert_eq!(atempo(2.0), "atempo=2.000000,");
+        assert!(atempo(0.2).starts_with("atempo=0.5,atempo=0.5,atempo=0.8"));
     }
 
     #[test]

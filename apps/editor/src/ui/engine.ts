@@ -15,6 +15,7 @@ import { frameSec } from './projectSettings';
 import { colorOf } from '../core/color';
 import { colorize, fxOf, process, setCubeLoaded } from './colorGL';
 import { valueAt } from '../core/keyframes';
+import { hasSpeed, mediaAt, rateAt } from '../core/speed';
 import { transView } from '../core/transObj';
 import { blendOp } from '../core/blend';
 import { fadeOp } from './fxExtra';
@@ -74,7 +75,9 @@ function srcClamp(m,lt){return Math.max(0,Math.min((m.d||1e9)-0.04,lt));}
    音声の要素は、位置を合わせ直したり再生の速さを変えたりすると、そのたびに音が途切れる（iPad・Mac の Safari は特に）。
    そこで、鳴っている音声を時計の基準にして、映像と再生ヘッドのほうを音に合わせる。音声の要素には、ずれが 1 秒を超えたとき以外さわらない。
    currentTime は細かく動かないことがある（Safari）ので、ずれはならして（ema）見る */
-function driftFix(e,lt,master){var now=performance.now();if(e.seeking||e.paused||e._grace&&now<e._grace){e._ema=null;return;}
+function driftFix(e,lt,master,base){base=base||1;var now=performance.now();
+  /* 再生速度（core/speed.ts）：要素の速さをクリップの速さにする */
+  if((e._audio||e.seeking||e._grace&&now<e._grace)&&Math.abs(e.playbackRate-base)>0.005){try{e.playbackRate=base;}catch(x){}}if(e.seeking||e.paused||e._grace&&now<e._grace){e._ema=null;return;}
   var d=lt-e.currentTime;e._ema=e._ema==null?d:e._ema*0.85+d*0.15;var ad=Math.abs(e._ema);
   var seek=function(){try{e.currentTime=lt;}catch(x){}e._grace=now+1000;e._ema=null;};
   if(e._audio){if(ad>1){seek();return;}
@@ -83,36 +86,36 @@ function driftFix(e,lt,master){var now=performance.now();if(e.seeking||e.paused|
     /* ほかの音声：大きくずれたときだけ合わせ直す */
     if(ad>0.35)seek();return;}
   /* 映像（音は出ない）：大きなずれは合わせ直し、小さなずれは速さを少し変えて追いつかせる */
-  if(ad>0.5){seek();if(e.playbackRate!==1)e.playbackRate=1;return;}
-  var r=ad<0.04?1:e._ema>0?1.05:0.95;if(e.playbackRate!==r){try{e.playbackRate=r;}catch(x){}}}
+  if(ad>0.5){seek();if(e.playbackRate!==base)e.playbackRate=base;return;}
+  var r=base*(ad<0.04?1:e._ema>0?1.05:0.95);if(e.playbackRate!==r){try{e.playbackRate=r;}catch(x){}}}
 export function sync(t,play){var want={},near=[];
   P.clips.forEach(function(c){if(c.type!=='media')return;var m=M(c.m),tr=T(c.tr);if(!m||!m.url||m.loading||m.k==='画像'||!tr)return;
     var s=c.start,e=cEnd(c),a=tr.kind==='a';if(a?!audible(tr):(m.k!=='映像'||tr.hide))return;
-    if(t>=s-1e-6&&t<e)want[c.id]={c:c,m:m,a:a,lt:c.in+(t-s)};else if(s>t&&s-t<1.5)want[c.id]={c:c,m:m,a:a,lt:c.in,pre:1};
+    if(t>=s-1e-6&&t<e)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in+(t-s)),r:rateAt(c,c.in+(t-s))};else if(s>t&&s-t<1.5)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in),pre:1};
     /* 止まっているとき（トラックバーを動かしているとき）は、前後の映像のクリップも用意しておく（入ったときにすぐ絵が出るように） */
-    else if(!play&&!a&&(s>t&&s-t<20||e<=t&&t-e<20))near.push({c:c,m:m,a:a,lt:s>t?c.in:Math.max(c.in,c.in+(e-s)-0.05),pre:1,d:s>t?s-t:t-e});});
+    else if(!play&&!a&&(s>t&&s-t<20||e<=t&&t-e<20))near.push({c:c,m:m,a:a,lt:mediaAt(c,s>t?c.in:Math.max(c.in,c.in+(e-s)-0.05)),pre:1,d:s>t?s-t:t-e});});
   near.sort(function(x,y){return x.d-y.d;}).slice(0,4).forEach(function(w){want[w.c.id]=w;});
   /* トランジションの間は、前のクリップは終わりより後ろまで、後ろのクリップは頭より前から映す */
   trPairs().forEach(function(q){if(t<q.w0-1e-9||t>=q.w1)return;var tr=T(q.tr);if(!tr||tr.hide)return;
-    [q.a,q.b].forEach(function(c){var m=M(c.m);if(!m||!m.url||m.loading||m.k!=='映像')return;var raw=c.in+(t-c.start),lt=srcClamp(m,raw);
+    [q.a,q.b].forEach(function(c){var m=M(c.m);if(!m||!m.url||m.loading||m.k!=='映像')return;var raw=mediaAt(c,c.in+(t-c.start)),lt=srcClamp(m,raw);
       /* 素材の外（頭より前・終わりより後ろ）は、端の絵で止めておく */
       want[c.id]={c:c,m:m,a:false,lt:lt,pre:Math.abs(lt-raw)>1e-3?1:0};});});
   /* トランジションのオブジェクトの間も同じ：A は終わりより後ろまで、B は頭より前から */
   var to=transAt(t);if(to){var s0=to.c.start,e0=cEnd(to.c),bl={};to.L.slice(to.ti+1).forEach(function(x){if(!x.hide)bl[x.id]=1;});
     P.clips.forEach(function(c0){if(c0.type!=='media'||!bl[c0.tr])return;var m=M(c0.m);if(!m||!m.url||m.loading||m.k!=='映像')return;
-      var c=transView(c0,s0,e0,'b')||transView(c0,s0,e0,'a');if(!c||t<c.start-1e-9||t>=cEnd(c))return;var raw=c.in+(t-c.start),lt=srcClamp(m,raw);
+      var c=transView(c0,s0,e0,'b')||transView(c0,s0,e0,'a');if(!c||t<c.start-1e-9||t>=cEnd(c))return;var raw=mediaAt(c,c.in+(t-c.start)),lt=srcClamp(m,raw);
       want[c0.id]={c:c0,m:m,a:false,lt:lt,pre:Math.abs(lt-raw)>1e-3?1:0};});}
   var master=null,srcKeep={},ctxOn=!!(E.ctx&&E.ctx.state==='running');
   /* ブラウザ版：音声のクリップの素材を、前もってデコードしておく（audioBuf.ts） */
   if(bufOn())P.clips.forEach(function(c){var tr=c.type==='media'&&T(c.tr);if(tr&&tr.kind==='a'){var m=M(c.m);if(m)bufFor(m);}});
   Object.keys(want).forEach(function(id){var w=want[id];
     /* デコード済みの音声は、audio 要素を使わず Web Audio で鳴らす（止まっているときは何もしない） */
-    if(w.a&&bufOn()){var ab=bufFor(w.m);if(ab&&(!play||ctxOn)){if(E.els[id])dropEl(id);if(play&&!w.pre){bufPlay(w.c,ab,w.lt,dbLin(w.c.vol)*fadeAt(w.c,t-w.c.start));srcKeep[id]=1;master=master||'buf';}return;}}
+    if(w.a&&bufOn()&&!hasSpeed(w.c)){var ab=bufFor(w.m);if(ab&&(!play||ctxOn)){if(E.els[id])dropEl(id);if(play&&!w.pre){bufPlay(w.c,ab,w.lt,dbLin(w.c.vol)*fadeAt(w.c,t-w.c.start));srcKeep[id]=1;master=master||'buf';}return;}}
     var e=elFor(w.c,w.m,w.a);
     /* 音量（dB）とフェード。再生中は少しなめらかに変える */
     if(w.a){var lin=dbLin(w.c.vol)*(w.pre?0:fadeAt(w.c,t-w.c.start));if(e._g){var gg=e._g.gain;if(play&&E.ctx){try{gg.setTargetAtTime(lin,E.ctx.currentTime,0.015);}catch(x){gg.value=lin;}}else{if(gg.cancelScheduledValues&&E.ctx)gg.cancelScheduledValues(E.ctx.currentTime);gg.value=lin;}e.volume=1;}else e.volume=Math.min(1,lin);}
     if(w.pre){if(!e.paused)e.pause();if(Math.abs(e.currentTime-w.lt)>0.05&&!e.seeking){try{e.currentTime=w.lt;}catch(x){}}return;}
-    if(!play){seekTo(e,w.lt);if(e.playbackRate!==1)e.playbackRate=1;e._ema=null;}else{e._want=null;var ms=w.a&&!master;if(ms)master=e;driftFix(e,w.lt,ms);}
+    if(!play){seekTo(e,w.lt);if(e.playbackRate!==1)e.playbackRate=1;e._ema=null;}else{e._want=null;var ms=w.a&&!master;if(ms)master=e;driftFix(e,w.lt,ms,w.r);}
     if(play&&e.paused){e._grace=performance.now()+800;var pr=e.play();if(pr&&pr.catch)pr.catch(function(){});}if(!play&&!e.paused)e.pause();});
   stopOtherSrc(srcKeep);
   Object.keys(E.els).forEach(function(id){if(id in want)return;var e=E.els[id],c=C(id);if(!e.paused)e.pause();if(!c||Math.min(Math.abs(c.start-t),Math.abs(cEnd(c)-t))>30)dropEl(id);});}

@@ -9,6 +9,7 @@
    - シャープ sharp：3×3 のぼかしとの差を足す（アンシャープ）。srA 量 %
    - 単色化 mono：明るさ × 色（moC）に寄せる。moS 強さ %
    ================================================================ */
+import { mediaAt } from '../core/speed';
 import { dv } from './deco';
 import { M } from './project';
 import { S } from './state';
@@ -84,7 +85,7 @@ export function extraUnit(buf, x, c, u, k, r, clip) {
   if (u === 'seg') {
     /* 人物の切り抜き：マスクで背景を消す・背景にだけエフェクトを掛ける（書き出しの units_chain の "seg" と同じ） */
     /* マスクの時刻は、描いている映像のフレームの時刻に合わせる（プレビューの絵の使い回しも、その時刻で見分けている） */
-    var sm = clip || c, ve = E.els[sm.id], lt0 = ve && ve.readyState >= 2 && ve.currentTime != null ? ve.currentTime : sm.in + (S.t.edit - sm.start), mk = segMask(sm.sg, lt0, !!+dv(c, 'sgI'));
+    var sm = clip || c, ve = E.els[sm.id], lt0 = ve && ve.readyState >= 2 && ve.currentTime != null ? ve.currentTime : mediaAt(sm, sm.in + (S.t.edit - sm.start)), mk = segMask(sm.sg, lt0, !!+dv(c, 'sgI'));
     if (!mk) return true;
     var mode = dv(c, 'sgM') || 'blur';
     if (mode === 'cut') { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'destination-in'; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(mk, r.x, r.y, r.w, r.h); x.restore(); return true; }
@@ -107,7 +108,7 @@ export function extraUnit(buf, x, c, u, k, r, clip) {
   }
   if (u === 'face') {
     /* 顔を隠す：顔のマスクの内側に、モザイク・ぼかし・塗りつぶし（書き出しの units_chain の "face" と同じ） */
-    var fm0 = clip || c, fv = E.els[fm0.id], flt = fv && fv.readyState >= 2 && fv.currentTime != null ? fv.currentTime : fm0.in + (S.t.edit - fm0.start), fmk = segMask(fm0.fc, flt, false);
+    var fm0 = clip || c, fv = E.els[fm0.id], flt = fv && fv.readyState >= 2 && fv.currentTime != null ? fv.currentTime : mediaAt(fm0, fm0.in + (S.t.edit - fm0.start)), fmk = segMask(fm0.fc, flt, false);
     if (!fmk) return true;
     var fmode = dv(c, 'fcM') || 'mosaic', famt = +dv(c, 'fcA'), FL = document.createElement('canvas'); FL.width = w; FL.height = h; var fx2 = FL.getContext('2d');
     if (fmode === 'fill') { fx2.fillStyle = dv(c, 'fcC') || '#000000'; fx2.fillRect(0, 0, w, h); }

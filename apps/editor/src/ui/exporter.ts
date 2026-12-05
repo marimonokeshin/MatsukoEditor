@@ -15,6 +15,7 @@ import { draw } from './render';
 import { toast } from './menus';
 import { cubesReady, exportLuts } from './colorGL';
 import { hasKf } from '../core/keyframes';
+import { hasSpeed, speedSegments } from '../core/speed';
 import { fxEval, fxKfKeys } from './fxkf';
 import { decoImages, needsOrder } from './deco';
 import { colorOf } from '../core/color';
@@ -96,18 +97,27 @@ export function titleImages(from,to,W,H,fps){var out=[];setNoPh(true);setNoFade(
    分ける数は最大 150（それより細かく変わるときは、何フレームかごとに値を変える） */
 export function splitFxClips(clips,fps){var f=fpsNum(fps),out=[];
   /* 追跡のキーフレーム（trX など）は絵を変えないので、区切らない */
-  clips.forEach(function(c){var keys=c.type==='media'?fxKfKeys(c).filter(function(k){return !/^tr[XYSR]$/.test(k);}):[];if(!keys.length){out.push(c);return;}
+  clips.forEach(function(c){var keys=c.type==='media'?fxKfKeys(c).filter(function(k){return !/^tr[XYSR]$/.test(k)&&k!=='spd';}):[];if(!keys.length){out.push(c);return;}
     var a0=Math.round(c.start*f),a1=Math.max(a0+1,Math.round(cEnd(c)*f)),n=a1-a0,step=Math.max(1,Math.ceil(n/150)),segs=[];
     for(var q=a0;q<a1;q+=step){var T=(q+step/2)/f,e=fxEval(c,Math.min(T,cEnd(c)-1e-6)),v=keys.map(function(k){var i=k.indexOf('/'),x=i<0?e[k]:(e.fxx&&e.fxx[k.slice(0,i)]||{})[k.slice(i+1)];return +(+x).toFixed(2);}),sig=v.join(',');
       var last=segs[segs.length-1];if(last&&last.sig===sig)last.b=Math.min(a1,q+step);else segs.push({a:q,b:Math.min(a1,q+step),sig:sig,v:v});}
     var motion={};if(c.kf)Object.keys(c.kf).forEach(function(k){if(keys.indexOf(k)<0)motion[k]=c.kf[k];});
     segs.forEach(function(g,i){var t0=i?g.a/f:c.start,t1=i===segs.length-1?cEnd(c):g.b/f,o=JSON.parse(JSON.stringify(c));
       keys.forEach(function(k,j){var i=k.indexOf('/');if(i<0)o[k]=g.v[j];else if(o.fxx&&o.fxx[k.slice(0,i)])o.fxx[k.slice(0,i)][k.slice(i+1)]=g.v[j];});o.kf=Object.keys(motion).length?JSON.parse(JSON.stringify(motion)):undefined;if(!o.kf)delete o.kf;
-      o.id=c.id+'~s'+i;o.start=t0;o.in=c.in+(t0-c.start);o.out=c.in+(t1-c.start);
+      o.id=c.id+'~s'+i;o.start=t0;o.in=c.in+(t0-c.start);o.out=c.in+(t1-c.start);if(c.rate)o.ms=+((c.ms!=null?c.ms:c.in)+(o.in-c.in)*c.rate).toFixed(6);
       if(i)delete o.fin,delete o.xin;if(i<segs.length-1)delete o.fout;out.push(o);});});
   return out;}
+/* ---------- 再生速度（core/speed.ts）を書き出しに入れる ----------
+   速さの変わるクリップを、速さが一定の短いクリップに分け、それぞれに in のときの素材の秒（ms）と速さ（rate）を入れる */
+export function splitSpeedClips(clips,fps){var out=[];
+  clips.forEach(function(c){if(c.type!=='media'||!hasSpeed(c)){out.push(c);return;}
+    var g=speedSegments(c,fpsNum(fps));
+    g.forEach(function(q,i){var o=JSON.parse(JSON.stringify(c));if(g.length>1)o.id=c.id+'~v'+i;o.start=c.start+(q[0]-c.in);o.in=q[0];o.out=q[1];o.ms=+q[2].toFixed(6);o.rate=+q[3].toFixed(6);
+      delete o.spd;delete o.sa;if(o.kf){delete o.kf.spd;if(!Object.keys(o.kf).length)delete o.kf;}
+      if(i)delete o.fin,delete o.xin;if(i<g.length-1)delete o.fout;out.push(o);});});
+  return out;}
 export function deskStart(j){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920,H=+wh[1]||1080,to=set.to!=null?set.to:progDur();
-  var proj=forDisk(),CL=set.audio?P.clips:splitFxClips(P.clips,set.fps);if(!set.audio)proj.clips=JSON.parse(JSON.stringify(CL));
+  var proj=forDisk(),SP=splitSpeedClips(P.clips,set.fps),CL=set.audio?SP:splitFxClips(SP,set.fps);proj.clips=JSON.parse(JSON.stringify(CL));
   var req={id:j.id,out:j.out,project:proj,titles:[],width:W,height:H,fps:String(set.fps),from:set.from||0,to:to,audioOnly:!!set.audio,videoBitrate:Math.round(set.v||8e6),audioBitrate:Math.round(set.a||192e3),audioRate:ps().ar};
   j.st='run';j.p=0;j.t0=Date.now();X={j:j,run:true,desk:true};draw();
   /* テロップのフォントを読み込んでから画像にする（読み込む前だと、ほかのフォントで描かれてしまう） */

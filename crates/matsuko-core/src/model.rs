@@ -180,6 +180,11 @@ pub struct Clip {
     /// 素材の中の終了（秒）
     #[serde(deserialize_with = "nd", rename = "out")]
     pub src_out: f64,
+    /// 書き出し用：in のときの素材の秒と、再生速度（倍）。なしで in と 1
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ms: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rate: Option<f64>,
     /// 素材の id（type が media のとき）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub m: Option<String>,
@@ -466,6 +471,16 @@ impl Clip {
             v("rot", self.rot, 0.0),
             v("op", self.op, 100.0),
         ]
+    }
+    /// 再生速度（倍）。書き出しの前に、画面が速さの一定な区間に分けて入れる（rate）
+    pub fn rate(&self) -> f64 {
+        self.rate
+            .filter(|r| r.is_finite() && *r > 0.0)
+            .unwrap_or(1.0)
+    }
+    /// クリップの秒 s のときの、素材の秒（ms は in のときの素材の秒）
+    pub fn media_at(&self, s: f64) -> f64 {
+        self.ms.unwrap_or(self.src_in) + (s - self.src_in) * self.rate()
     }
     /// クリップの長さ（秒）
     pub fn len(&self) -> f64 {

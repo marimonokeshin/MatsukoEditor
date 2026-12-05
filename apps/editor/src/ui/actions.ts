@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { setSpeed, speedKfPrep } from './speedOps';
 import { aiCancel, aiCancelAll, aiInstall, aiInstallAll, aiRemove } from './aiParts';
 import { splitChars } from './titleSplit';
 import { presetById } from './titleStyles';
@@ -104,10 +105,11 @@ ACT={
   tmute:function(v){var t=T(v);if(!t)return;mark();t.mute=!t.mute;changed();},tsolo:function(v){var t=T(v);if(!t)return;mark();t.solo=!t.solo;changed();},
   cstep:function(v){var a=String(v).split('|'),c=hostById(a[0]),k=a[1];if(!c||!PROPS[k])return;mark();setProp(a[0],k,propVal(c,k)+(+a[2])*PROPS[k].step);drawTL();},
   /* キーフレーム（エフェクトページ・インスペクタの◇）。時刻は再生ヘッドの位置 */
-  kfTog:function(v){var a=v.split('|'),c=C(a[0]);if(!c)return;mark();if(KF_PROPS.indexOf(a[1])<0&&c[a[1]]==null){if(a[1].indexOf('/')>0){var iv=instValue(c,a[1]),pk=a[1].split('/')[1];c[a[1]]=iv!=null?+iv:(PROPS[pk]?PROPS[pk].def:0);}else c[a[1]]=propVal(c,a[1]);}toggleKf(c,a[1],S.t.edit);S.kfProp=a[1];changed();},
-  kfToggle:function(){var c=fxClip();if(!c)return;mark();var cp0=curProp(c);if(KF_PROPS.indexOf(cp0)<0&&c[cp0]==null)c[cp0]=propVal(c,cp0);toggleKf(c,cp0,S.t.edit);changed();},
-  kfEase:function(v){var c=fxClip();if(!c)return;mark();if(!setEase(c,curProp(c),S.t.edit,v))return toast('再生ヘッドの位置にキーフレームがありません');changed();},
-  kfClear:function(){var c=fxClip(),p=curProp(c);if(!c||!(c.kf&&c.kf[p]))return;mark();clearKf(c,p,S.t.edit);changed();},
+  spdReset:function(v){var c=C(v);if(!c)return;mark();if(c.kf&&c.kf.spd){speedKfPrep(c,'spd');clearKf(c,'spd');}setSpeed(c,100);changed();},
+  kfTog:function(v){var a=v.split('|'),c=C(a[0]);if(!c)return;mark();if(KF_PROPS.indexOf(a[1])<0&&c[a[1]]==null){if(a[1].indexOf('/')>0){var iv=instValue(c,a[1]),pk=a[1].split('/')[1];c[a[1]]=iv!=null?+iv:(PROPS[pk]?PROPS[pk].def:0);}else c[a[1]]=propVal(c,a[1]);}speedKfPrep(c,a[1]);toggleKf(c,a[1],S.t.edit);S.kfProp=a[1];changed();},
+  kfToggle:function(){var c=fxClip();if(!c)return;mark();var cp0=curProp(c);if(KF_PROPS.indexOf(cp0)<0&&c[cp0]==null)c[cp0]=propVal(c,cp0);speedKfPrep(c,cp0);toggleKf(c,cp0,S.t.edit);changed();},
+  kfEase:function(v){var c=fxClip();if(!c)return;mark();speedKfPrep(c,curProp(c));if(!setEase(c,curProp(c),S.t.edit,v))return toast('再生ヘッドの位置にキーフレームがありません');changed();},
+  kfClear:function(){var c=fxClip(),p=curProp(c);if(!c||!(c.kf&&c.kf[p]))return;mark();speedKfPrep(c,p);clearKf(c,p,S.t.edit);changed();},
   kfPrev:function(){var c=fxClip();if(!c)return;var L=kfTimes(c,curProp(c)).filter(function(t){return t<S.t.edit-0.004;});if(!L.length)return;setProg(L[L.length-1]);draw();},
   kfNext:function(){var c=fxClip();if(!c)return;var L=kfTimes(c,curProp(c)).filter(function(t){return t>S.t.edit+0.004;});if(!L.length)return;setProg(L[0]);draw();},
   kfProp:function(v){S.kfProp=v;draw();},

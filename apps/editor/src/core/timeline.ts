@@ -2,6 +2,7 @@
 // どの関数も、渡されたプロジェクト p をその場で書き換える。画面の更新・元に戻す・通知は呼ぶ側（src/ui/editOps.ts）が行う。
 import type { Clip, IdMaker, Media, Project, Track, TrackKind } from './model';
 import { hasColor, type ColorParams } from './color';
+import { clipAt, type SpdClip } from './speed';
 
 /** 時刻を比べるときの誤差 */
 export const EPS = 1e-6;
@@ -32,11 +33,12 @@ export const tracksOf = (p: Project, kind: TrackKind): Track[] => p.tracks.filte
 export const hasAudio = (m: Media | null | undefined): boolean => !!m && m.k === '映像' && !m.noAudio;
 export const isUsed = (p: Project, m: Media): boolean => p.clips.some((c) => c.m === m.id);
 /** 素材の中で使える範囲（テロップなどは制限なし） */
-export const srcMin = (c: Clip): number => (c.type === 'media' ? 0 : -1e9);
+/** クリップの秒で返す（再生速度を変えたクリップは、素材の秒から直す） */
+export const srcMin = (c: Clip): number => (c.type === 'media' ? clipAt(c as SpdClip, 0) : -1e9);
 export function srcMax(p: Project, c: Clip): number {
   if (c.type !== 'media') return 1e9;
   const m = mediaOf(p, c.m);
-  return !m || m.k === '画像' ? 1e9 : m.d || c.out;
+  return !m || m.k === '画像' ? 1e9 : m.d ? clipAt(c as SpdClip, m.d) : c.out;
 }
 export const v1End = (p: Project): number => onTrack(p, 'V1').reduce((a, c) => Math.max(a, cEnd(c)), 0);
 /** 位置・拡大率などを変えてあるか */

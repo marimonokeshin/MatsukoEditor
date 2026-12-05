@@ -691,6 +691,9 @@ html.touch .kd::before{content:'';position:absolute;inset:-6px}
 .asrt:hover{border-color:var(--ln)}
 .asrt:focus{outline:none;border-color:var(--ac);background:var(--bg0)}
 
+/* クリップの再生速度の表示 */
+.ci .spdt{margin-left:6px;padding:0 4px;border-radius:3px;background:rgba(0,0,0,.35);color:#fff;font-size:10px;font-weight:500}
+
 </style>
 <div id="app">
 <header id="top"></header>
@@ -928,6 +931,135 @@ function parseCube(text) {
   }
   return { size, data, title };
 }
+const SPD_MIN = 10;
+const SPD_MAX = 1e3;
+function easeOf(e, u) {
+  switch (e) {
+    case "hold":
+      return 0;
+    case "ease":
+      return u * u * (3 - 2 * u);
+    case "in":
+      return u * u;
+    case "out":
+      return 1 - (1 - u) * (1 - u);
+    default:
+      return u;
+  }
+}
+const clampR = (v) => Math.max(SPD_MIN, Math.min(SPD_MAX, v || 100)) / 100;
+function list(c) {
+  const l = c.kf && c.kf.spd;
+  return l && l.length ? l : null;
+}
+function hasSpeed(c) {
+  return !!list(c) || c.spd != null && Math.abs(c.spd - 100) > 1e-9;
+}
+function rateAt(c, s) {
+  const l = list(c);
+  if (!l) return clampR(c.spd ?? 100);
+  if (s <= l[0].t) return clampR(l[0].v);
+  const last2 = l[l.length - 1];
+  if (s >= last2.t) return clampR(last2.v);
+  let i = 0;
+  while (i < l.length - 2 && s >= l[i + 1].t) i++;
+  const a = l[i], b = l[i + 1], span = b.t - a.t;
+  return clampR(a.v + (b.v - a.v) * easeOf(a.e, span > 0 ? (s - a.t) / span : 1));
+}
+const CACHE$2 = /* @__PURE__ */ new WeakMap();
+function table(l) {
+  const sig2 = JSON.stringify(l);
+  const old = CACHE$2.get(l);
+  if (old && old.sig === sig2) return old;
+  const c = { kf: { spd: l } };
+  const t = [l[0].t], f = [0];
+  for (let i = 0; i < l.length - 1; i++) {
+    const a = l[i].t, b = l[i + 1].t, n = Math.max(8, Math.min(4e3, Math.ceil((b - a) * 240)));
+    let prev = rateAt(c, a + 1e-9);
+    for (let k = 1; k <= n; k++) {
+      const s = a + (b - a) * k / n, r = rateAt(c, k === n ? s - 1e-9 : s);
+      f.push(f[f.length - 1] + (prev + r) / 2 * ((b - a) / n));
+      t.push(s);
+      prev = r;
+    }
+  }
+  const tb = { sig: sig2, t, f };
+  CACHE$2.set(l, tb);
+  return tb;
+}
+function F(c, s) {
+  const l = list(c);
+  if (!l) return s * clampR(c.spd ?? 100);
+  const tb = table(l), t0 = tb.t[0], tn = tb.t[tb.t.length - 1];
+  if (s <= t0) return (s - t0) * clampR(l[0].v);
+  if (s >= tn) return tb.f[tb.f.length - 1] + (s - tn) * clampR(l[l.length - 1].v);
+  let lo = 0, hi = tb.t.length - 1;
+  while (hi - lo > 1) {
+    const m = lo + hi >> 1;
+    if (tb.t[m] <= s) lo = m;
+    else hi = m;
+  }
+  const u = (s - tb.t[lo]) / Math.max(1e-12, tb.t[hi] - tb.t[lo]);
+  return tb.f[lo] + (tb.f[hi] - tb.f[lo]) * u;
+}
+function mediaAt(c, s) {
+  if (!hasSpeed(c) && !c.sa) return s;
+  const a = c.sa || [0, 0];
+  return a[1] + F(c, s) - F(c, a[0]);
+}
+function clipAt(c, m) {
+  if (!hasSpeed(c) && !c.sa) return m;
+  if (!list(c)) {
+    const a = c.sa || [0, 0];
+    return a[0] + (m - a[1]) / clampR(c.spd ?? 100);
+  }
+  let lo = c.in - 1, hi = c.out + 1;
+  while (mediaAt(c, lo) > m) lo -= (hi - lo) * 2 + 1;
+  while (mediaAt(c, hi) < m) hi += (hi - lo) * 2 + 1;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (mediaAt(c, mid) < m) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+function mediaAtT(c, T2) {
+  return mediaAt(c, c.in + (T2 - c.start));
+}
+function timeOfMedia(c, m) {
+  return c.start + (clipAt(c, m) - c.in);
+}
+function anchorHead(c) {
+  c.sa = [c.in, +mediaAt(c, c.in).toFixed(6)];
+}
+function setConstSpeed(c, v, maxLen = Infinity) {
+  const r1 = clampR(c.spd ?? 100), r2 = clampR(v), k = r1 / r2, a = c.in;
+  anchorHead(c);
+  const len = Math.max(0.05, Math.min(maxLen, (c.out - c.in) * k));
+  c.out = +(a + len).toFixed(6);
+  if (c.kf)
+    for (const p of Object.keys(c.kf)) {
+      const l = c.kf[p];
+      if (l) c.kf[p] = l.map((q) => ({ ...q, t: +(a + (q.t - a) * k).toFixed(4) }));
+    }
+  if (Math.abs(r2 - 1) < 1e-9) delete c.spd;
+  else c.spd = +(r2 * 100).toFixed(3);
+  if (!c.spd && !list(c) && c.sa && Math.abs(c.sa[0] - c.sa[1]) < 1e-6) delete c.sa;
+}
+function speedSegments(c, fps, maxSeg = 150) {
+  const a = c.in, b = c.out;
+  if (!list(c)) return [[a, b, mediaAt(c, a), clampR(c.spd ?? 100)]];
+  const n = Math.max(1, Math.round((b - a) * fps)), step = Math.max(1, Math.ceil(n / maxSeg)), out = [];
+  for (let q = 0; q < n; q += step) {
+    const s0 = a + q / n * (b - a), s1 = q + step >= n ? b : a + (q + step) / n * (b - a), m0 = mediaAt(c, s0), m1 = mediaAt(c, s1), r = (m1 - m0) / Math.max(1e-9, s1 - s0);
+    const last2 = out[out.length - 1];
+    if (last2 && Math.abs(last2[3] - r) < 5e-3) {
+      last2[1] = s1;
+      last2[3] = (m1 - last2[2]) / Math.max(1e-9, s1 - last2[0]);
+    } else out.push([s0, s1, m0, r]);
+  }
+  return out;
+}
 const EPS$1 = 1e-6;
 const MIN_SPLIT = 0.04;
 const cLen$1 = (c) => Math.max(0, c.out - c.in);
@@ -941,11 +1073,11 @@ const activeAt$1 = (p, t) => p.clips.filter((c) => c.start <= t + 1e-9 && t < cE
 const tracksOf = (p, kind) => p.tracks.filter((t) => t.kind === kind);
 const hasAudio = (m) => !!m && m.k === "映像" && !m.noAudio;
 const isUsed$1 = (p, m) => p.clips.some((c) => c.m === m.id);
-const srcMin$1 = (c) => c.type === "media" ? 0 : -1e9;
+const srcMin$1 = (c) => c.type === "media" ? clipAt(c, 0) : -1e9;
 function srcMax$1(p, c) {
   if (c.type !== "media") return 1e9;
   const m = mediaOf(p, c.m);
-  return !m || m.k === "画像" ? 1e9 : m.d || c.out;
+  return !m || m.k === "画像" ? 1e9 : m.d ? clipAt(c, m.d) : c.out;
 }
 const v1End$1 = (p) => onTrack$1(p, "V1").reduce((a, c) => Math.max(a, cEnd$1(c)), 0);
 const hasFx$1 = (c) => !!(c.x || c.y || c.rot || c.scale != null && c.scale != 100 || c.op != null && c.op != 100) || hasColor(c) || !!(c.kf && Object.keys(c.kf).length) || !!(c.fxBlur || c.fxMosaic || c.fxVig);
@@ -987,10 +1119,10 @@ function splitClip(x, c, t) {
   x.p.clips.push(c2);
   return c2;
 }
-function splitList$1(x, list, t) {
+function splitList$1(x, list2, t) {
   const re = {};
   const made = [];
-  for (const c of list) {
+  for (const c of list2) {
     const c2 = splitClip(x, c, t);
     if (!c2) continue;
     if (c.link) {
@@ -1001,8 +1133,8 @@ function splitList$1(x, list, t) {
   }
   return made;
 }
-function splittable$1(p, t, list) {
-  return list.filter((c) => !locked$1(p, c) && t > c.start + MIN_SPLIT && t < cEnd$1(c) - MIN_SPLIT);
+function splittable$1(p, t, list2) {
+  return list2.filter((c) => !locked$1(p, c) && t > c.start + MIN_SPLIT && t < cEnd$1(c) - MIN_SPLIT);
 }
 function closeRange$1(p, tid, a, b) {
   const d = b - a;
@@ -1029,8 +1161,8 @@ function openRange$1(x, t, len, skip) {
     if (c.start >= t - EPS$1) c.start += len;
   }
 }
-function deleteClips(x, list, ripple) {
-  for (const c of list.slice().sort((a, b) => b.start - a.start)) {
+function deleteClips(x, list2, ripple) {
+  for (const c of list2.slice().sort((a, b) => b.start - a.start)) {
     const a = c.start, b = cEnd$1(c), tid = c.tr;
     remove$1(x, c);
     if (ripple) closeRange$1(x.p, tid, a, b);
@@ -1110,8 +1242,8 @@ function cannotDeleteTrack(p, t) {
   if (p.tracks.filter((x) => x.kind === t.kind).length <= 1) return "最後の" + (t.kind === "v" ? "映像" : "音声") + "トラックは削除できません";
   return null;
 }
-function copyClips(list) {
-  return { base: Math.min(...list.map((c) => c.start)), clips: JSON.parse(JSON.stringify(list)) };
+function copyClips(list2) {
+  return { base: Math.min(...list2.map((c) => c.start)), clips: JSON.parse(JSON.stringify(list2)) };
 }
 function pasteClips(x, t, src, dest) {
   const re = {}, made = [];
@@ -1144,14 +1276,14 @@ function pasteClips(x, t, src, dest) {
   }
   return made;
 }
-function nudge$1(x, list, dt) {
-  if (list.some((c) => c.start + dt < -EPS$1)) return false;
+function nudge$1(x, list2, dt) {
+  if (list2.some((c) => c.start + dt < -EPS$1)) return false;
   const skip = {};
-  for (const c of list) {
+  for (const c of list2) {
     skip[c.id] = 1;
     c.start += dt;
   }
-  for (const c of list) carve$1(x, c.tr, c.start, cEnd$1(c), skip);
+  for (const c of list2) carve$1(x, c.tr, c.start, cEnd$1(c), skip);
   return true;
 }
 const TITLE_TEXT = { center: "", name: "名前・肩書き", q: "質問を入力", sub: "字幕を入力", credit: "出演\n協力\n制作" };
@@ -1570,8 +1702,8 @@ async function queryLocalFonts() {
   if (!canQueryLocalFonts()) return false;
   sysState = "loading";
   try {
-    const list = await window.queryLocalFonts();
-    setSystemFonts(list.map((f) => ({ family: f.family, name: f.family })));
+    const list2 = await window.queryLocalFonts();
+    setSystemFonts(list2.map((f) => ({ family: f.family, name: f.family })));
     return true;
   } catch (e) {
     sysState = "error";
@@ -2163,7 +2295,7 @@ function faceMask$1(faces, mw, mh) {
 }
 function faceDocOf(frames2, fps, t0) {
   const r4 = (v) => Math.round(v * 1e4) / 1e4;
-  const list = frames2.map((fr) => fr.map(([id, f]) => [id, r4(f.x), r4(f.y), r4(f.w), r4(f.h)].concat(f.kps.map(r4))));
+  const list2 = frames2.map((fr) => fr.map(([id, f]) => [id, r4(f.x), r4(f.y), r4(f.w), r4(f.h)].concat(f.kps.map(r4))));
   const sum = /* @__PURE__ */ new Map();
   frames2.forEach((fr, k) => fr.forEach(([id, f]) => {
     const e = sum.get(id) || [0, k, f];
@@ -2175,7 +2307,7 @@ function faceDocOf(frames2, fps, t0) {
     const [n, first, b] = sum.get(id);
     return { id, n, at: t0 + first / fps, box: [r4(b.x), r4(b.y), r4(b.w), r4(b.h)] };
   });
-  return { list, faces };
+  return { list: list2, faces };
 }
 var ORT_VER = "1.22.0", CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@" + ORT_VER + "/dist/";
 var ZOO = "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/";
@@ -2250,8 +2382,8 @@ function hex(buf) {
     return ("0" + b.toString(16)).slice(-2);
   }).join("");
 }
-function fetchOne(url, size, sig, prog) {
-  return fetch(url, { signal: sig }).then(function(r) {
+function fetchOne(url, size, sig2, prog) {
+  return fetch(url, { signal: sig2 }).then(function(r) {
     if (!r.ok) throw new Error("HTTP " + r.status);
     if (/text\/html/i.test(r.headers.get("content-type") || "")) throw new Error("not found");
     if (!r.body || !r.body.getReader) return r.arrayBuffer();
@@ -2558,47 +2690,47 @@ function faceStart$1(req) {
     }
     var total = Math.max(1, Math.ceil(dur * fps)), wh = faceFit(ar), fw = wh[0], fh = wh[1];
     return Promise.all([session("yunet"), get("resume:" + key), frames(req)]).then(function(r) {
-      var part = r[1], src = r[2], list = [], tr = new Tracker(Math.round(fps));
+      var part = r[1], src = r[2], list2 = [], tr = new Tracker(Math.round(fps));
       if (part && part.frames && part.frames.length && part.frames.length < total) {
-        list = part.frames;
+        list2 = part.frames;
         tr = Tracker.from(part.tracker);
-        emit("progress", list.length / total, { resume: true });
+        emit("progress", list2.length / total, { resume: true });
       }
       var saved = performance.now(), save2 = function() {
-        return put$1("resume:" + key, { frames: list, tracker: { next: tr.next, live: tr.live, keep: tr.keep } });
+        return put$1("resume:" + key, { frames: list2, tracker: { next: tr.next, live: tr.live, keep: tr.keep } });
       };
       var step = function() {
         if (job.stop) return save2().then(function() {
           throw new Error("中止しました");
         });
-        if (list.length >= total) return null;
+        if (list2.length >= total) return null;
         if (performance.now() - saved > 2e4) {
           saved = performance.now();
           save2();
         }
-        return src.at(a + list.length / fps).then(function(ok2) {
+        return src.at(a + list2.length / fps).then(function(ok2) {
           if (!ok2) {
-            total = list.length;
+            total = list2.length;
             return null;
           }
           return run("yunet", facePrep(pixels(src.el, fw, fh), fw, fh, 4, true), [1, 3, FACE_SIZE, FACE_SIZE]).then(function(o) {
             var L = [8, 16, 32].map(function(s) {
               return [o["cls_" + s], o["obj_" + s], o["bbox_" + s], o["kps_" + s]];
             });
-            list.push(tr.step(faceDecode(L, fw, fh, 0.6)));
-            prog(req.id, Math.min(0.99, list.length / total));
+            list2.push(tr.step(faceDecode(L, fw, fh, 0.6)));
+            prog(req.id, Math.min(0.99, list2.length / total));
             return step();
           });
         });
       };
       return step().then(function() {
         src.close();
-        if (!list.length) throw new Error("素材を読めませんでした");
-        var mw = faceMaskSize(ar), d = faceDocOf(list, fps, a), j = key + ".json", f = key + ".gray";
-        var doc = { fps, t0: a, n: list.length, mw: mw[0], mh: mw[1], frames: d.list };
-        var v = { f, j, w: mw[0], h: mw[1], fps, t0: a, n: list.length, faces: d.faces, ai: record("yunet", { fps }) };
+        if (!list2.length) throw new Error("素材を読めませんでした");
+        var mw = faceMaskSize(ar), d = faceDocOf(list2, fps, a), j = key + ".json", f = key + ".gray";
+        var doc = { fps, t0: a, n: list2.length, mw: mw[0], mh: mw[1], frames: d.list };
+        var v = { f, j, w: mw[0], h: mw[1], fps, t0: a, n: list2.length, faces: d.faces, ai: record("yunet", { fps }) };
         return put$1("json:" + j, doc).then(function() {
-          return writeMask(f, list.map(function(fr) {
+          return writeMask(f, list2.map(function(fr) {
             return fr.map(function(q) {
               return q[1];
             });
@@ -3366,8 +3498,8 @@ function borderPad(c, k) {
   return Math.max(0, Math.round(dv(c, "bdW") * k));
 }
 function shadowPad(c, k) {
-  var dx = Math.round(dv(c, "shX") * k), dy = Math.round(dv(c, "shY") * k), sig = Math.max(0, dv(c, "shB") * k / 2);
-  return Math.floor((Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) + 3 * sig) + 2) / 2) * 2;
+  var dx = Math.round(dv(c, "shX") * k), dy = Math.round(dv(c, "shY") * k), sig2 = Math.max(0, dv(c, "shB") * k / 2);
+  return Math.floor((Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) + 3 * sig2) + 2) / 2) * 2;
 }
 function shadowUnit(buf, x, c, k) {
   var w = buf.width, h2 = buf.height;
@@ -3985,13 +4117,13 @@ function ease(e, u) {
       return u;
   }
 }
-function interp(list, s) {
-  if (s <= list[0].t) return list[0].v;
-  const last2 = list[list.length - 1];
+function interp(list2, s) {
+  if (s <= list2[0].t) return list2[0].v;
+  const last2 = list2[list2.length - 1];
   if (s >= last2.t) return last2.v;
   let i = 0;
-  while (i < list.length - 2 && s >= list[i + 1].t) i++;
-  const a = list[i], b = list[i + 1], span = b.t - a.t;
+  while (i < list2.length - 2 && s >= list2[i + 1].t) i++;
+  const a = list2[i], b = list2[i + 1], span = b.t - a.t;
   const u = span > 0 ? (s - a.t) / span : 1;
   return a.v + (b.v - a.v) * ease(a.e, u);
 }
@@ -4020,10 +4152,10 @@ function kfIndex(c, p, s) {
   const l = kfList(c, p);
   return l ? l.findIndex((k) => Math.abs(k.t - s) < KF_EPS) : -1;
 }
-function put(c, p, list) {
+function put(c, p, list2) {
   if (!c.kf) c.kf = {};
-  list.sort((a, b) => a.t - b.t);
-  c.kf[p] = list;
+  list2.sort((a, b) => a.t - b.t);
+  c.kf[p] = list2;
 }
 function setKf(c, p, T2, v, e) {
   const s = +srcTime(c, T2).toFixed(4), l = (kfList(c, p) || []).slice(), i = l.findIndex((k) => Math.abs(k.t - s) < KF_EPS);
@@ -4129,6 +4261,7 @@ function applyMotionPreset(c, id) {
   return true;
 }
 var FX_KF = {
+  spd: "再生速度",
   fsz: "文字サイズ",
   lh: "行間",
   ls: "文字の間隔",
@@ -4287,8 +4420,8 @@ function makeTrKf(c) {
   c.kf.trS = mk(2, 100, 0.2);
   c.kf.trR = mk(3, 1, 0.2);
 }
-function kfAt(list, s) {
-  return list && list.length ? interp(list, s) : null;
+function kfAt(list2, s) {
+  return list2 && list2.length ? interp(list2, s) : null;
 }
 function trackAt(c, s) {
   var j0 = TRK.job;
@@ -4373,7 +4506,7 @@ function trackStart(c, back) {
   if (S.trMethod === "det" && (!dm || S.trCls == null || !(S.trBox && S.trBox.cid === c.id))) return toast("「対象を探す」で、追うものを選んでください");
   var d = srcDims(c), id = uid("trk"), pose = !vit && !dm && S.trPose !== false;
   TRK.job = { id, cid: c.id, p: 0, back: !!back, box: base || [box.w, box.h], s0, a0, fresh: !base, pose };
-  HOST.track.start({ id, path: m.path, at: s, box: [box.u - box.w / 2, box.v - box.h / 2, box.w, box.h], until: back ? c.in : c.out, back: !!back, fps: fpsNum(ps().fps), ar: d[0] / d[1], pose, method: dm ? "det:" + dm : vit ? "vit" : void 0, cls: dm ? S.trCls : void 0 }).then(function() {
+  HOST.track.start({ id, path: m.path, at: mediaAt(c, s), box: [box.u - box.w / 2, box.v - box.h / 2, box.w, box.h], until: mediaAt(c, back ? c.in : c.out), back: !!back, fps: fpsNum(ps().fps), ar: d[0] / d[1], pose, method: dm ? "det:" + dm : vit ? "vit" : void 0, cls: dm ? S.trCls : void 0 }).then(function() {
     draw();
   }).catch(function(e) {
     TRK.job = null;
@@ -4394,6 +4527,11 @@ function onJob$3(e) {
     var np = e.data && e.data.pts;
     var c0 = C(j.cid);
     if (np && np.length && c0) {
+      np = np.map(function(q) {
+        var r = q.slice();
+        r[0] = +clipAt(c0, q[0]).toFixed(4);
+        return r;
+      });
       j.live = (j.live || []).concat(np.map(function(q) {
         return q.length > 3 ? [q[0], q[1], q[2], +(q[3] * j.s0).toFixed(4), +(q[4] + j.a0).toFixed(2)] : q;
       }));
@@ -4414,6 +4552,10 @@ function onJob$3(e) {
     return;
   }
   var pts = (e.data.pts || []).map(function(q) {
+    var r = q.slice();
+    r[0] = +clipAt(c, q[0]).toFixed(4);
+    return r;
+  }).map(function(q) {
     return q.length > 3 ? [q[0], q[1], q[2], +(q[3] * j.s0).toFixed(4), +(q[4] + j.a0).toFixed(2)] : q;
   }).sort(function(a, b2) {
     return a[0] - b2[0];
@@ -4435,7 +4577,7 @@ function onJob$3(e) {
   makeTrKf(c);
   changed();
   if (S.trTarget && C(S.trTarget)) followTrack(c, S.trTarget);
-  if (e.data.lost != null) toast("対象を見失いました（" + tc(c.start + (e.data.lost - c.in)) + "）。範囲を囲み直すと、続きから追跡できます");
+  if (e.data.lost != null) toast("対象を見失いました（" + tc(timeOfMedia(c, e.data.lost)) + "）。範囲を囲み直すと、続きから追跡できます");
   else toast("追跡しました（" + pts.length + " フレーム）");
 }
 function trackClear(c) {
@@ -4494,8 +4636,8 @@ function pathPct(c, a, b) {
   }
   return L;
 }
-function toKf(target2, list, key, add, mul, tol) {
-  var L = simplify(list.map(function(q) {
+function toKf(target2, list2, key, add, mul, tol) {
+  var L = simplify(list2.map(function(q) {
     return [q.t, q[key] * (mul || 1) + add];
   }), tol || 0.05);
   return L.map(function(q) {
@@ -4601,7 +4743,7 @@ function faceStamp(c, mid, part) {
     var d = r[0], iw = r[1][0], ih = r[1][1], wh = seqWH(), W2 = wh[0], H = wh[1], fps = +d.fps || 30, sd = srcDims(c), ar = sd[0] / sd[1];
     var by = {};
     (d.frames || []).forEach(function(fr, i) {
-      var s = (+d.t0 || 0) + i / fps, t = c.start + (s - c.in);
+      var s = (+d.t0 || 0) + i / fps, t = timeOfMedia(c, s);
       if (t < c.start - 1e-6 || t > cEnd(c) + 1e-6) return;
       fr.forEach(function(q) {
         if (ids.indexOf(q[0]) < 0 || q.length < 15) return;
@@ -4848,11 +4990,11 @@ function boxAlpha(a) {
 }
 var VM;
 var AM;
-function supported(list) {
-  if (HOST) return list;
+function supported(list2) {
+  if (HOST) return list2;
   if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return [];
   var seen = {}, o = [];
-  list.forEach(function(x) {
+  list2.forEach(function(x) {
     try {
       if (!seen[x[0]] && MediaRecorder.isTypeSupported(x[1])) {
         seen[x[0]] = 1;
@@ -5137,7 +5279,7 @@ function splitFxClips(clips, fps) {
   var f = fpsNum(fps), out = [];
   clips.forEach(function(c) {
     var keys = c.type === "media" ? fxKfKeys(c).filter(function(k) {
-      return !/^tr[XYSR]$/.test(k);
+      return !/^tr[XYSR]$/.test(k) && k !== "spd";
     }) : [];
     if (!keys.length) {
       out.push(c);
@@ -5148,10 +5290,10 @@ function splitFxClips(clips, fps) {
       var T2 = (q + step / 2) / f, e = fxEval(c, Math.min(T2, cEnd(c) - 1e-6)), v = keys.map(function(k) {
         var i = k.indexOf("/"), x = i < 0 ? e[k] : (e.fxx && e.fxx[k.slice(0, i)] || {})[k.slice(i + 1)];
         return +(+x).toFixed(2);
-      }), sig = v.join(",");
+      }), sig2 = v.join(",");
       var last2 = segs[segs.length - 1];
-      if (last2 && last2.sig === sig) last2.b = Math.min(a1, q + step);
-      else segs.push({ a: q, b: Math.min(a1, q + step), sig, v });
+      if (last2 && last2.sig === sig2) last2.b = Math.min(a1, q + step);
+      else segs.push({ a: q, b: Math.min(a1, q + step), sig: sig2, v });
     }
     var motion = {};
     if (c.kf) Object.keys(c.kf).forEach(function(k) {
@@ -5170,6 +5312,7 @@ function splitFxClips(clips, fps) {
       o.start = t0;
       o.in = c.in + (t0 - c.start);
       o.out = c.in + (t1 - c.start);
+      if (c.rate) o.ms = +((c.ms != null ? c.ms : c.in) + (o.in - c.in) * c.rate).toFixed(6);
       if (i) delete o.fin, delete o.xin;
       if (i < segs.length - 1) delete o.fout;
       out.push(o);
@@ -5177,10 +5320,39 @@ function splitFxClips(clips, fps) {
   });
   return out;
 }
+function splitSpeedClips(clips, fps) {
+  var out = [];
+  clips.forEach(function(c) {
+    if (c.type !== "media" || !hasSpeed(c)) {
+      out.push(c);
+      return;
+    }
+    var g = speedSegments(c, fpsNum(fps));
+    g.forEach(function(q, i) {
+      var o = JSON.parse(JSON.stringify(c));
+      if (g.length > 1) o.id = c.id + "~v" + i;
+      o.start = c.start + (q[0] - c.in);
+      o.in = q[0];
+      o.out = q[1];
+      o.ms = +q[2].toFixed(6);
+      o.rate = +q[3].toFixed(6);
+      delete o.spd;
+      delete o.sa;
+      if (o.kf) {
+        delete o.kf.spd;
+        if (!Object.keys(o.kf).length) delete o.kf;
+      }
+      if (i) delete o.fin, delete o.xin;
+      if (i < g.length - 1) delete o.fout;
+      out.push(o);
+    });
+  });
+  return out;
+}
 function deskStart(j) {
   var set = j.set, wh = set.res.split("×"), W2 = +wh[0] || 1920, H = +wh[1] || 1080, to = set.to != null ? set.to : progDur();
-  var proj = forDisk(), CL = set.audio ? P.clips : splitFxClips(P.clips, set.fps);
-  if (!set.audio) proj.clips = JSON.parse(JSON.stringify(CL));
+  var proj = forDisk(), SP = splitSpeedClips(P.clips, set.fps), CL = set.audio ? SP : splitFxClips(SP, set.fps);
+  proj.clips = JSON.parse(JSON.stringify(CL));
   var req = { id: j.id, out: j.out, project: proj, titles: [], width: W2, height: H, fps: String(set.fps), from: set.from || 0, to, audioOnly: !!set.audio, videoBitrate: Math.round(set.v || 8e6), audioBitrate: Math.round(set.a || 192e3), audioRate: ps().ar };
   j.st = "run";
   j.p = 0;
@@ -5332,7 +5504,7 @@ function segStart(c) {
   var id = uid("seg"), name = String(c.id).replace(/[^A-Za-z0-9_-]/g, "") + "_" + id.replace(/[^A-Za-z0-9]/g, "").slice(-8) + ".gray";
   SEG.job = { id, cid: c.id, p: 0 };
   var pic = m.k === "画像";
-  aiHost().seg.start(Object.assign({ id, path: m.path || "", from: pic ? 0 : Math.max(0, c.in), to: pic ? 1 : c.out, fps: fpsNum(ps().fps), name }, webSrc(m))).then(function() {
+  aiHost().seg.start(Object.assign({ id, path: m.path || "", from: pic ? 0 : Math.max(0, mediaAt(c, c.in)), to: pic ? 1 : mediaAt(c, c.out), fps: fpsNum(ps().fps), name }, webSrc(m))).then(function() {
     draw();
   }).catch(function(e) {
     SEG.job = null;
@@ -5480,7 +5652,7 @@ function faceStart(c) {
   var id = uid("face"), name = String(c.id).replace(/[^A-Za-z0-9_-]/g, "") + "_f" + id.replace(/[^A-Za-z0-9]/g, "").slice(-8), pic = m.k === "画像";
   var e = E.els[c.id], r = String(m.res || "").split(/[×x]/), ar = e && e.videoWidth ? e.videoWidth / e.videoHeight : +r[0] && +r[1] ? +r[0] / +r[1] : 16 / 9;
   FACE.job = { id, cid: c.id, p: 0 };
-  aiHost().face.start(Object.assign({ id, path: m.path || "", from: pic ? 0 : Math.max(0, c.in), to: pic ? 1 : c.out, fps: fpsNum(ps().fps), ar, name }, webSrc(m))).then(function() {
+  aiHost().face.start(Object.assign({ id, path: m.path || "", from: pic ? 0 : Math.max(0, mediaAt(c, c.in)), to: pic ? 1 : mediaAt(c, c.out), fps: fpsNum(ps().fps), ar, name }, webSrc(m))).then(function() {
     draw();
   }).catch(function(e2) {
     FACE.job = null;
@@ -5742,7 +5914,7 @@ function extraUnit(buf, x, c, u, k, r, clip) {
     return true;
   }
   if (u === "seg") {
-    var sm = clip || c, ve = E.els[sm.id], lt0 = ve && ve.readyState >= 2 && ve.currentTime != null ? ve.currentTime : sm.in + (S.t.edit - sm.start), mk = segMask(sm.sg, lt0, !!+dv(c, "sgI"));
+    var sm = clip || c, ve = E.els[sm.id], lt0 = ve && ve.readyState >= 2 && ve.currentTime != null ? ve.currentTime : mediaAt(sm, sm.in + (S.t.edit - sm.start)), mk = segMask(sm.sg, lt0, !!+dv(c, "sgI"));
     if (!mk) return true;
     var mode = dv(c, "sgM") || "blur";
     if (mode === "cut") {
@@ -5797,7 +5969,7 @@ function extraUnit(buf, x, c, u, k, r, clip) {
     return true;
   }
   if (u === "face") {
-    var fm0 = clip || c, fv = E.els[fm0.id], flt = fv && fv.readyState >= 2 && fv.currentTime != null ? fv.currentTime : fm0.in + (S.t.edit - fm0.start), fmk = segMask(fm0.fc, flt, false);
+    var fm0 = clip || c, fv = E.els[fm0.id], flt = fv && fv.readyState >= 2 && fv.currentTime != null ? fv.currentTime : mediaAt(fm0, fm0.in + (S.t.edit - fm0.start)), fmk = segMask(fm0.fc, flt, false);
     if (!fmk) return true;
     var fmode = dv(c, "fcM") || "mosaic", famt = +dv(c, "fcA"), FL = document.createElement("canvas");
     FL.width = w;
@@ -6114,8 +6286,8 @@ function nextCode(k) {
   }).length + 1;
   return k === "音声" ? ["ア", "イ", "ウ", "エ", "オ"][(n - 1) % 5] + "-" + String.fromCharCode(66 + Math.floor((n - 1) / 5)) : pre + (n < 10 ? "0" : "") + n;
 }
-function importFiles(list) {
-  var files = [].slice.call(list || []), bad = 0, added = [];
+function importFiles(list2) {
+  var files = [].slice.call(list2 || []), bad = 0, added = [];
   files.forEach(function(f) {
     var k = kindOf(f);
     if (!k) {
@@ -6510,6 +6682,64 @@ function init$y() {
       return '<option value="' + o[0] + '"' + (S.msort === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
     }).join("") + '</select><span class="grow"></span><span class="seg">' + btn("リスト", "mview", "list", S.mview === "list" ? "on" : "") + btn("サムネイル", "mview", "thumb", S.mview === "thumb" ? "on" : "") + "</span>" + btn("＋ 読み込み", "imp") + "</div>" + body + '<div class="row" style="height:44px;flex:none;gap:12px;padding:0 16px;border-top:1px solid var(--dv);background:var(--bg2)">' + foot + '</div></div><div class="pn r" style="width:320px">' + (right || ph("素材の詳細")) + "</div>";
   };
+}
+var FAN = { snap: null, hold: false, noMark: false };
+var SKIP = { id: 1, tr: 1, start: 1, in: 1, label: 1, runs: 1, kf: 1, link: 1, m: 1, type: 1 };
+function multiTitles() {
+  var L = (S.sel || []).map(C).filter(Boolean);
+  return L.length > 1 && L.every(function(c) {
+    return c.type === "title";
+  }) ? L : null;
+}
+function take() {
+  var c = primary();
+  FAN.snap = c ? { id: c.id, v: JSON.stringify(c) } : null;
+}
+function fanApply() {
+  if (!FAN.snap || FAN.hold) return;
+  var c = C(FAN.snap.id), L = multiTitles();
+  if (!c || !L || L.indexOf(c) < 0) {
+    FAN.snap = null;
+    return;
+  }
+  var cur = JSON.stringify(c);
+  if (cur === FAN.snap.v) return;
+  var b = JSON.parse(FAN.snap.v), keys = {};
+  Object.keys(b).concat(Object.keys(c)).forEach(function(k) {
+    if (!SKIP[k] && JSON.stringify(b[k]) !== JSON.stringify(c[k])) keys[k] = 1;
+  });
+  L.forEach(function(t) {
+    if (t === c) return;
+    Object.keys(keys).forEach(function(k) {
+      if (c[k] === void 0) delete t[k];
+      else t[k] = JSON.parse(JSON.stringify(c[k]));
+    });
+  });
+  FAN.snap.v = cur;
+}
+function fanReset() {
+  if (multiTitles()) take();
+  else FAN.snap = null;
+}
+function onEv(e) {
+  var t = e.target, inP = t && t.closest && t.closest(".pn, .cpkpop");
+  if (!inP) {
+    fanApply();
+    FAN.snap = null;
+    return;
+  }
+  if (!multiTitles()) {
+    FAN.snap = null;
+    return;
+  }
+  var c = primary();
+  if (FAN.snap && c && FAN.snap.id === c.id && FAN.snap.v !== JSON.stringify(c)) return;
+  take();
+}
+function init$x() {
+  ["pointerdown", "keydown", "input", "change", "focusin"].forEach(function(k) {
+    document.addEventListener(k, onEv, true);
+  });
 }
 function fillAdj(c) {
   if (c && c.type === "adj" && !COLOR_KEYS.some(function(k) {
@@ -7596,6 +7826,9 @@ function kfPaste() {
   }
   var s0 = c.in + (S.t.edit - c.start), skip = 0, put2 = [];
   mark();
+  if (S.kfClip.items.some(function(it) {
+    return it.p === "spd";
+  })) speedKfPrep(c, "spd");
   S.kfClip.items.forEach(function(it) {
     var p = it.p, inst = p.indexOf("/") > 0 ? p.slice(0, p.indexOf("/")) : null;
     var ok2 = inst ? !!(c.fxx && c.fxx[inst]) : KF_PROPS.indexOf(p) >= 0 || !!PROPS[p];
@@ -7632,17 +7865,17 @@ function kfIsSel(c, p, t) {
     return x[0] === p && Math.abs(x[1] - t) < 1e-4;
   });
 }
-function kfSelect(c, list, add) {
+function kfSelect(c, list2, add) {
   if (S.kfSelC !== c.id || !add) {
     S.kfSel = [];
     S.kfSelC = c.id;
   }
-  list.forEach(function(x) {
+  list2.forEach(function(x) {
     var i = S.kfSel.findIndex(function(y) {
       return y[0] === x[0] && Math.abs(y[1] - x[1]) < 1e-4;
     });
     if (i >= 0) {
-      if (add && list.length === 1) S.kfSel.splice(i, 1);
+      if (add && list2.length === 1) S.kfSel.splice(i, 1);
     } else S.kfSel.push(x);
   });
 }
@@ -7767,7 +8000,7 @@ function onSecDown(e) {
   addEventListener("pointermove", mv);
   addEventListener("pointerup", up);
 }
-function init$x() {
+function init$w() {
   document.addEventListener("pointerdown", onFocusDown, true);
   document.addEventListener("pointerdown", onBarDown, true);
   document.addEventListener("pointerdown", onDown$2);
@@ -7999,15 +8232,15 @@ function splitChars(c) {
     return ch !== "\n" && ch.trim();
   }).length < 2) return toast("2 文字以上のテロップを選んでください");
   var wh = seqWH(), W2 = wh[0], H = wh[1], rec = charCenters(c, W2, H);
-  var list = [], j = 0, pos = 0;
+  var list2 = [], j = 0, pos = 0;
   cs.forEach(function(ch) {
     if (ch !== "\n") {
       var r = rec[j++];
-      if (r && ch.trim()) list.push({ ch, at: pos, x: r.x, y: r.y });
+      if (r && ch.trim()) list2.push({ ch, at: pos, x: r.x, y: r.y });
     }
     pos += ch.length;
   });
-  if (list.length < 2) return toast("文字の位置を調べられませんでした");
+  if (list2.length < 2) return toast("文字の位置を調べられませんでした");
   var t = S.t.edit, ox = valueAt(c, "x", t), oy = valueAt(c, "y", t), sc = Math.max(0, valueAt(c, "scale", t)) / 100, rot = valueAt(c, "rot", t), op = valueAt(c, "op", t);
   var ca = Math.cos(rot * Math.PI / 180), sa = Math.sin(rot * Math.PI / 180);
   var L = vTracks(), i0 = L.findIndex(function(tr) {
@@ -8019,15 +8252,15 @@ function splitChars(c) {
     });
   };
   var tracks = [c.tr];
-  for (var k = i0 - 1; k >= 0 && tracks.length < list.length; k--) if (free(L[k])) tracks.push(L[k].id);
+  for (var k = i0 - 1; k >= 0 && tracks.length < list2.length; k--) if (free(L[k])) tracks.push(L[k].id);
   mark();
-  while (tracks.length < list.length) tracks.push(addTrack("v").id);
+  while (tracks.length < list2.length) tracks.push(addTrack("v").id);
   var base = JSON.parse(JSON.stringify(c));
   ["kf", "runs", "kfRep", "id", "label", "x", "y", "scale", "rot", "op", "ls"].forEach(function(k2) {
     delete base[k2];
   });
   var grp = uid("L");
-  var made = list.map(function(q, n) {
+  var made = list2.map(function(q, n) {
     var dx = (q.x - W2 / 2) * sc, dy = (q.y - H / 2) * sc;
     var o = JSON.parse(JSON.stringify(base));
     o.id = uid("c");
@@ -8185,7 +8418,7 @@ function startPreview(id) {
     })();
   })();
 }
-function init$w() {
+function init$v() {
   PV$1 = null;
   document.addEventListener("mouseover", function(e) {
     var el = e.target.closest && e.target.closest("[data-trn]");
@@ -8252,7 +8485,7 @@ function installUpdate() {
     render$1("error", String(e));
   });
 }
-function init$v() {
+function init$u() {
   if (!HOST || !HOST.update) return;
   HOST.update.onProgress(function(e) {
     var i = document.querySelector("[data-updp]");
@@ -8535,9 +8768,9 @@ function readZip(b) {
   return out;
 }
 async function unzipSwdx(b, inflate) {
-  const list = readZip(b);
+  const list2 = readZip(b);
   const get2 = async (name) => {
-    const e = list.find((x) => x.name === name);
+    const e = list2.find((x) => x.name === name);
     if (!e) return null;
     if (e.method === 0) return e.data;
     if (e.method === 8) return inflate(e.data);
@@ -8995,7 +9228,7 @@ function wrapCut(name) {
   g.__wrapped = true;
   ACT[name] = g;
 }
-function init$u() {
+function init$t() {
   wrapCut("cutIns");
   wrapCut("cutOvr");
   S.imp = null;
@@ -9163,12 +9396,12 @@ function unzip(file) {
         });
       }));
     });
-  }).then(function(list) {
+  }).then(function(list2) {
     var map = {};
-    list.forEach(function(x) {
+    list2.forEach(function(x) {
       map[x.name] = x;
     });
-    return { list, map, blob: function(x) {
+    return { list: list2, map, blob: function(x) {
       if (x.method !== 0) throw new Error("圧縮されたファイルは開けません（Matsuko Editor で保存したファイルを選んでください）");
       return file.slice(x.data, x.data + x.size);
     } };
@@ -9480,7 +9713,7 @@ function newJob() {
   if (!HOST) S.queue.push(j);
   return j;
 }
-function init$t() {
+function init$s() {
   R.export = function() {
     if (!S.x) S.x = presetX(S.preset);
     if (S.x.fileAuto !== false) S.x.file = defFile(D.presets[S.preset]);
@@ -9899,7 +10132,7 @@ function toggle(b) {
   }
   if (POP) POP.btn = b;
 }
-function init$s() {
+function init$r() {
   document.addEventListener("pointerdown", function(e) {
     var b = e.button === 0 && e.target.closest && e.target.closest("[data-cpk]");
     PRESS = b ? keyOf$1(b) : null;
@@ -10366,7 +10599,7 @@ function onMove$1(e) {
     cv.style.cursor = c && editable(c) && !S.trSel ? "move" : "";
   });
 }
-function init$r() {
+function init$q() {
   AFTER.push(drawSel);
   var setAlt = function(v) {
     if (ALT === v) return;
@@ -10547,7 +10780,7 @@ function asrStart() {
   if (rg[1] - rg[0] < 0.2) return toast("範囲が短すぎます");
   ASR.job = { id, cid: c.id, p: 0, title: S.asrTitle !== false, script: !foreignScript() && !!S.asrScript, style: S.asrStyle === "sub" ? "sub" : "plus" };
   render();
-  HOST.asr.start({ id, path: m.path, from: Math.max(0, c.in + (rg[0] - c.start)), to: c.in + (rg[1] - c.start), model: md, lang: S.asrLang || "auto", gpu: S.asrGpu !== false }).catch(function(e) {
+  HOST.asr.start({ id, path: m.path, from: Math.max(0, mediaAtT(c, rg[0])), to: mediaAtT(c, rg[1]), model: md, lang: S.asrLang || "auto", gpu: S.asrGpu !== false }).catch(function(e) {
     ASR.job = null;
     toast(String(e));
     render();
@@ -10585,7 +10818,7 @@ function onJob$1(e) {
 function place(c, lines, title, script, style, ai) {
   var L = [];
   lines.forEach(function(q) {
-    var a = c.start + (q[0] - c.in), b = c.start + (q[1] - c.in), txt = String(q[2] || "").trim();
+    var a = timeOfMedia(c, q[0]), b = timeOfMedia(c, q[1]), txt = String(q[2] || "").trim();
     a = Math.max(a, c.start);
     b = Math.min(b, cEnd(c));
     if (txt && b - a > 0.05) L.push({ a, b, text: txt });
@@ -10721,7 +10954,7 @@ function follow(t) {
     if (a < box.scrollTop || b > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, a - box.clientHeight / 3);
   }
 }
-function init$q() {
+function init$p() {
   if (asrReady()) HOST.asr.onJob(onJob$1);
   E.onHead = follow;
   document.addEventListener("click", function(e) {
@@ -11076,7 +11309,7 @@ function delTake(id) {
   if (S.takeSel === id) S.takeSel = null;
   changed();
 }
-function init$p() {
+function init$o() {
   if (HOST && HOST.rec) HOST.rec.onLevel(level);
 }
 function fxCut(d) {
@@ -11121,7 +11354,7 @@ function jump(dir) {
     heads(true);
   }
 }
-function init$o() {
+function init$n() {
   ACT = {
     go,
     bin: function(v) {
@@ -11515,6 +11748,17 @@ function init$o() {
       drawTL();
     },
     /* キーフレーム（エフェクトページ・インスペクタの◇）。時刻は再生ヘッドの位置 */
+    spdReset: function(v) {
+      var c = C(v);
+      if (!c) return;
+      mark();
+      if (c.kf && c.kf.spd) {
+        speedKfPrep(c, "spd");
+        clearKf(c, "spd");
+      }
+      setSpeed(c, 100);
+      changed();
+    },
     kfTog: function(v) {
       var a = v.split("|"), c = C(a[0]);
       if (!c) return;
@@ -11525,6 +11769,7 @@ function init$o() {
           c[a[1]] = iv != null ? +iv : PROPS[pk] ? PROPS[pk].def : 0;
         } else c[a[1]] = propVal(c, a[1]);
       }
+      speedKfPrep(c, a[1]);
       toggleKf(c, a[1], S.t.edit);
       S.kfProp = a[1];
       changed();
@@ -11535,6 +11780,7 @@ function init$o() {
       mark();
       var cp0 = curProp(c);
       if (KF_PROPS.indexOf(cp0) < 0 && c[cp0] == null) c[cp0] = propVal(c, cp0);
+      speedKfPrep(c, cp0);
       toggleKf(c, cp0, S.t.edit);
       changed();
     },
@@ -11542,6 +11788,7 @@ function init$o() {
       var c = fxClip();
       if (!c) return;
       mark();
+      speedKfPrep(c, curProp(c));
       if (!setEase(c, curProp(c), S.t.edit, v)) return toast("再生ヘッドの位置にキーフレームがありません");
       changed();
     },
@@ -11549,6 +11796,7 @@ function init$o() {
       var c = fxClip(), p = curProp(c);
       if (!c || !(c.kf && c.kf[p])) return;
       mark();
+      speedKfPrep(c, p);
       clearKf(c, p, S.t.edit);
       changed();
     },
@@ -12093,7 +12341,7 @@ function init$o() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.20.1（ブラウザ版）"], ["更新日時", "2026/12/06 07:01"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.20.1（ブラウザ版）"], ["更新日時", "2026/12/06 07:17"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -12438,7 +12686,7 @@ function runKey(a, e) {
   }
   if (ACT[a]) ACT[a]();
 }
-function init$n() {
+function init$m() {
   KB = [
     ["play", "再生", "再生／停止", ["Space"]],
     ["fb", "再生", "1 フレーム戻る", ["ArrowLeft"]],
@@ -12579,7 +12827,7 @@ function assignKey(id, c) {
   KEYMAP[id] = [c];
   saveKeys();
 }
-function init$m() {
+function init$l() {
   PREF = { snap: true, follow: true, ui: 0.75, uiv: 2, autoUpdate: true };
   try {
     var pf = JSON.parse(localStorage.getItem("matsuko.pref") || "{}");
@@ -12650,7 +12898,7 @@ function fit() {
 }
 var ZOOM;
 var NZ = 1;
-function init$l() {
+function init$k() {
   SCALE = 1;
   ZOOM = null;
   BASE_W = 1180;
@@ -12719,10 +12967,10 @@ function clipHtml(c, r, pps) {
       return '<div class="ci trans' + cls + '" data-c="' + c.id + '" title="' + h(tdef ? tdef.name : "トランジション") + "　" + tc(c.start) + "〜" + tc(cEnd(c)) + '" style="' + st + cst + "line-height:" + (r.h - 2) + 'px">' + h(tdef ? tdef.name : "トランジション") + tm + "</div>";
     }
     if (c.type === "adj") return '<div class="ci adj' + cls + '" data-c="' + c.id + '"' + tip + ' style="' + st + cst + "line-height:" + (r.h - 2) + 'px">' + nm + tm + "</div>";
-    return '<div class="ci video' + cls + '" data-c="' + c.id + '"' + tip + ' style="' + st + (cc ? "border-color:" + cc + ";" : "") + '"><div class="chd"' + (cc ? ' style="background:' + cc + ';color:#1a1a1a"' : "") + ">" + fx + nm + (c.link ? '<span class="lnk" aria-hidden="true">⛓</span>' : "") + "</div>" + (r.h >= 40 ? '<div class="fm" style="' + filmStyle(m) + '"></div>' : "") + tm + "</div>";
+    return '<div class="ci video' + cls + '" data-c="' + c.id + '"' + tip + ' style="' + st + (cc ? "border-color:" + cc + ";" : "") + '"><div class="chd"' + (cc ? ' style="background:' + cc + ';color:#1a1a1a"' : "") + ">" + fx + nm + spdTag(c) + (c.link ? '<span class="lnk" aria-hidden="true">⛓</span>' : "") + "</div>" + (r.h >= 40 ? '<div class="fm" style="' + filmStyle(m) + '"></div>' : "") + tm + "</div>";
   }
   var k = m && m.k === "音声" ? "bgm" : m && m.k === "テイク" ? "na" : "wave", fill = { wave: "#cfe9ff", bgm: "#c4f5e4", na: "#e4dafc" }[k];
-  return '<div class="ci ' + k + " snd" + cls + '" data-c="' + c.id + '"' + tip + ' style="' + st + cst + '">' + (m && m.k !== "画像" ? waveOf(m, c.in, c.out, Math.max(4, Math.round(w)), fill, { gain: Math.pow(10, (c.vol || 0) / 20), fades: fades(c) }) : "") + '<span class="cl">' + nm + (c.vol ? "　" + (c.vol > 0 ? "+" : "") + (+c.vol).toFixed(1) + " dB" : "") + "</span>" + gainHtml(c, w, r.h - 2, pps, tr.lock) + tm + "</div>";
+  return '<div class="ci ' + k + " snd" + cls + '" data-c="' + c.id + '"' + tip + ' style="' + st + cst + '">' + (m && m.k !== "画像" ? waveOf(m, mediaAt(c, c.in), mediaAt(c, c.out), Math.max(4, Math.round(w)), fill, { gain: Math.pow(10, (c.vol || 0) / 20), fades: fades(c) }) : "") + '<span class="cl">' + nm + spdTag(c) + (c.vol ? "　" + (c.vol > 0 ? "+" : "") + (+c.vol).toFixed(1) + " dB" : "") + "</span>" + gainHtml(c, w, r.h - 2, pps, tr.lock) + tm + "</div>";
 }
 function gainHtml(c, w, hh, pps, lk) {
   if (w < 10 || hh < 12) return "";
@@ -12918,6 +13166,23 @@ function setProp(cid, key, v) {
     saveP();
     return;
   }
+  if (key === "spd") {
+    setSpeed(c, v);
+    [].forEach.call(document.querySelectorAll('[data-k="spd"][data-cid="' + cid + '"]'), function(x) {
+      if (x.tagName === "INPUT" && x.type === "range") {
+        x.value = v;
+        x.style.setProperty("--p", propPct(key, v) + "%");
+      } else if (x.hasAttribute("data-hot")) {
+        x.firstChild.nodeValue = propTxt(key, v);
+        x.setAttribute("aria-valuenow", v);
+      }
+    });
+    drawTL();
+    sync$1(S.t.edit, E.playing);
+    redrawProg();
+    saveP();
+    return;
+  }
   var tgs = String(cid).indexOf("::") > 0 ? kfTarget({ id: cid }, key) : null;
   if (tgs && tgs.clip && tgs.clip.kf && tgs.clip.kf[tgs.k]) setValue(tgs.clip, tgs.k, S.t.edit, v);
   else if (KF_PROPS.indexOf(key) >= 0 || c.kf && c.kf[key]) setValue(c, key, S.t.edit, v);
@@ -13049,9 +13314,9 @@ function colorRow(label, c, key) {
   return '<div class="fg"><span>' + label + '</span><button class="cpk" data-cpk data-cid="' + c.id + '" data-k="' + key + '" data-v="' + h(cv) + '" aria-label="' + label + '" title="' + label + '" style="background:' + h(cv) + '"></button></div>';
 }
 function titleAnimForm(c) {
-  var row = function(lb, key, list) {
+  var row = function(lb, key, list2) {
     var a = c[key] || {}, k = a.k || "";
-    return '<div class="fg"><span>' + lb + '</span><span class="row" style="gap:6px;min-width:0"><select class="inp grow" data-in="tanimK" data-key="' + key + '" aria-label="' + lb + 'の動き">' + list.map(function(x) {
+    return '<div class="fg"><span>' + lb + '</span><span class="row" style="gap:6px;min-width:0"><select class="inp grow" data-in="tanimK" data-key="' + key + '" aria-label="' + lb + 'の動き">' + list2.map(function(x) {
       return '<option value="' + x[0] + '"' + (x[0] === k ? " selected" : "") + ">" + h(x[1]) + "</option>";
     }).join("") + '</select><input class="inp" type="number" min="0.1" max="5" step="0.1" data-in="tanimD" data-key="' + key + '" value="' + (a.d || ANIM_DEF) + '" aria-label="' + lb + 'の長さ（秒）" style="width:64px"' + (k ? "" : " disabled") + '><span class="mu">秒</span></span></div>';
   };
@@ -13116,8 +13381,9 @@ function inspector0() {
   var m = c.m ? M(c.m) : null, a = pair ? L.filter(function(x) {
     return T(x.tr).kind === "a";
   })[0] : T(c.tr).kind === "a" ? c : null, v = T(c.tr).kind === "v" ? c : null;
-  var info = kv("素材", h(m ? m.n : c.label || "—")) + kv("トラック", c.tr + (a && v ? " / " + a.tr : "")) + kv("開始", tc(c.start)) + (c.type === "media" ? kv("イン", tc(c.in)) + kv("アウト", tc(c.out)) : "") + kv("長さ", mmss(cLen(c))) + '<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">' + btn("再生ヘッドで分割", "split", "", "s") + btn("削除", "delSel", "", "s") + btn("リップル削除", "rdel", "", "s") + (c.link || pair ? btn("リンク解除", "lnk", "", "s") : "") + "</div>";
+  var info = kv("素材", h(m ? m.n : c.label || "—")) + kv("トラック", c.tr + (a && v ? " / " + a.tr : "")) + kv("開始", tc(c.start)) + (c.type === "media" ? kv("イン", tc(mediaAt(c, c.in))) + kv("アウト", tc(mediaAt(c, c.out))) : "") + kv("長さ", mmss(cLen(c))) + '<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">' + btn("再生ヘッドで分割", "split", "", "s") + btn("削除", "delSel", "", "s") + btn("リップル削除", "rdel", "", "s") + (c.link || pair ? btn("リンク解除", "lnk", "", "s") : "") + "</div>";
   var h2 = fsec("clip", "クリップ", null, info);
+  if (speedable(c)) h2 += fsec("speed", "再生速度", null, numRow("再生速度", c, "spd") + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + btn("元に戻す", "spdReset", c.id, "s") + "</div>", 1);
   if (v && v.type === "media") h2 += fsec("motion", "モーション・不透明度", null, motionForm(v), 1);
   if (v && v.type === "adj") h2 += fsec("mask", "範囲", null, maskForm(v), 1);
   if (v && (v.type === "adj" || m && (m.k === "映像" || m.k === "画像"))) h2 += fsec("color", "色補正", null, colorForm(v), 1);
@@ -13163,7 +13429,7 @@ function xRange() {
   }
   return [0, d];
 }
-function init$k() {
+function init$j() {
   loadAview();
   var rsz = 0;
   addEventListener("resize", function() {
@@ -13189,6 +13455,7 @@ function init$k() {
     rot: { min: -180, max: 180, step: 1, unit: "°", def: 0, dec: 1 },
     op: { min: 0, max: 100, step: 1, unit: "%", def: 100, dec: 1 },
     vol: { min: -60, max: 15, step: 0.1, unit: "dB", def: 0, dec: 1 },
+    spd: { min: 10, max: 1e3, step: 1, unit: "%", def: 100, dec: 0 },
     fin: { min: 0, max: 600, step: 0.05, unit: "s", def: 0, dec: 2 },
     xd: { min: 0.1, max: 10, step: 0.05, unit: "s", def: 1, dec: 2 },
     fout: { min: 0, max: 600, step: 0.05, unit: "s", def: 0, dec: 2 },
@@ -13294,6 +13561,10 @@ function init$k() {
     return '<div class="pn l" style="width:' + pw("editL") + 'px">' + splitter("editL", "l") + ph("素材") + tabs([["assets", "アセット"], ["text", "テロップ"], ["shape", "図形"], ["trans", "トランジション"]], S.etab === "text" || S.etab === "trans" || S.etab === "shape" ? S.etab : "assets", "etab", "素材の種類") + left + '</div><div class="pc" style="background:var(--bg0)"><div ' + pvh("editP", 280) + ';flex:none;display:flex;flex-direction:column;background:var(--bg1)">' + ph("プレビュー", '<span class="x">全長 ' + mmss(progDur()) + "</span>") + '<div class="mon" style="flex:1;min-height:0"><canvas data-prog ' + canvasAttrs() + " " + pvh("editP", 203) + ';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>' + vsplitter("editP") + '</div><div class="tp" style="height:34px;border-bottom:0;padding:0 12px"><span class="tc" data-time="edit">' + tc(S.t.edit) + '</span><span class="mid">' + ibtn("inPt", "イン点を設定（I キー）", "pin") + ibtn("outPt", "アウト点を設定（O キー）", "pout") + '<span class="vsep"></span>' + ibtn("prevCut", "前の編集点へ（↑）", "prev") + ibtn("back", "1フレーム戻る（←）", "fb") + playBtn(E.playing) + ibtn("fwd", "1フレーム進む（→）", "ff") + ibtn("nextCut", "次の編集点へ（↓）", "next") + '<span class="vsep"></span>' + ibtn("split", "再生ヘッドで分割（S キー）", "split") + '</span><span class="end row" style="justify-content:flex-end;gap:6px"><button class="b s" style="height:24px;padding:0 8px;border:0;background:none;color:var(--mu)" title="プレビューの画質"' + A("psOpen") + ">" + pqLabel() + "</button>" + ibtn("full", "全画面", "todo") + "</span></div></div>" + tlPanel() + "</div>" + /* インスペクタ：幅は固定（前にドラッグで広げられた最大の幅の 85%）。見出しの右のボタンで閉じて、細い帯にできる */
     (insClosed() ? '<div class="pn r insc"><button class="ib" aria-label="インスペクタを開く" title="インスペクタを開く"' + A("insToggle") + ">" + ic("chevL", 16) + '</button><span class="vt">インスペクタ</span></div>' : asrTab() ? '<div class="pn r" style="width:' + insWidth() + 'px">' + insHead("") + asrPanel() + "</div>" : '<div class="pn r" style="width:' + insWidth() + 'px">' + insHead(h(ins.name)) + '<div class="scroll">' + ins.html + (P.sample ? '<div style="padding:10px 16px 12px"><div style="font-weight:500;margin-bottom:6px">コメント</div><div class="box"><span class="t-lb">山本（講師）</span><br>質問テロップを入れて意図を伝えましょう。</div></div>' : "") + "</div></div>");
   };
+}
+function spdTag(c) {
+  if (c.type !== "media" || !hasSpeed(c)) return "";
+  return '<span class="spdt">' + (c.kf && c.kf.spd && c.kf.spd.length ? "速度 可変" : (+c.spd).toFixed(0) + "%") + "</span>";
 }
 function assetItem(m, av) {
   var r = D.rights[m.r] || ["—", ""], can = m.url && !m.loading || m.sample && m.k !== "音声" && m.k !== "テイク";
@@ -13620,66 +13891,94 @@ function zoomTo(p, at) {
   S.tlx = Math.max(0, at * p - px);
   drawTL();
 }
-function init$j() {
+function init$i() {
   EPS = 1e-6;
 }
-var FAN = { snap: null, hold: false, noMark: false };
-var SKIP = { id: 1, tr: 1, start: 1, in: 1, label: 1, runs: 1, kf: 1, link: 1, m: 1, type: 1 };
-function multiTitles() {
-  var L = (S.sel || []).map(C).filter(Boolean);
-  return L.length > 1 && L.every(function(c) {
-    return c.type === "title";
-  }) ? L : null;
+function speedable(c) {
+  var m = c && c.type === "media" && M(c.m);
+  return !!(m && (m.k === "映像" || m.k === "音声" || m.k === "テイク"));
 }
-function take() {
-  var c = primary();
-  FAN.snap = c ? { id: c.id, v: JSON.stringify(c) } : null;
+function group(c) {
+  return c.link ? P.clips.filter(function(x) {
+    return x.link === c.link && speedable(x);
+  }) : [c];
 }
-function fanApply() {
-  if (!FAN.snap || FAN.hold) return;
-  var c = C(FAN.snap.id), L = multiTitles();
-  if (!c || !L || L.indexOf(c) < 0) {
-    FAN.snap = null;
+function setSpeed(c, v) {
+  var x = c, L = group(c), ids = {};
+  L.forEach(function(y) {
+    ids[y.id] = 1;
+  });
+  if (x.kf && x.kf.spd && x.kf.spd.length) {
+    anchorHead(x);
+    setValue(x, "spd", S.t.edit, v);
+    clampEnd(x);
+    mirrorSpeed(x);
     return;
   }
-  var cur = JSON.stringify(c);
-  if (cur === FAN.snap.v) return;
-  var b = JSON.parse(FAN.snap.v), keys = {};
-  Object.keys(b).concat(Object.keys(c)).forEach(function(k) {
-    if (!SKIP[k] && JSON.stringify(b[k]) !== JSON.stringify(c[k])) keys[k] = 1;
+  var r1 = rateAt(x, x.in), r2 = Math.max(0.1, Math.min(10, v / 100)), a = x.in;
+  var lim = Infinity;
+  L.forEach(function(y) {
+    var nx = P.clips.filter(function(z) {
+      return z.tr === y.tr && !ids[z.id] && z.start >= cEnd(y) - 1e-6;
+    }).reduce(function(s0, z) {
+      return Math.min(s0, z.start);
+    }, Infinity);
+    lim = Math.min(lim, nx - y.start);
   });
-  L.forEach(function(t) {
-    if (t === c) return;
-    Object.keys(keys).forEach(function(k) {
-      if (c[k] === void 0) delete t[k];
-      else t[k] = JSON.parse(JSON.stringify(c[k]));
+  var m = M(x.m);
+  if (m && m.d) lim = Math.min(lim, Math.max(0.05, (m.d - mediaAt(x, a)) / r2));
+  setConstSpeed(x, v, lim);
+  var k = r1 / r2;
+  if (x.track && x.track.pts) x.track.pts = x.track.pts.map(function(q) {
+    var r = q.slice();
+    r[0] = +(a + (q[0] - a) * k).toFixed(4);
+    return r;
+  });
+  mirrorSpeed(x, k);
+}
+function sig(c) {
+  return JSON.stringify([c.spd, c.sa, c.kf && c.kf.spd]);
+}
+function mirrorSpeed(c, k) {
+  if (!c || !c.link || !speedable(c)) return;
+  var s0 = sig(c);
+  group(c).forEach(function(x) {
+    if (x === c || sig(x) === s0) return;
+    if (k && x.kf) Object.keys(x.kf).forEach(function(p) {
+      if (p !== "spd" && x.kf[p]) x.kf[p] = x.kf[p].map(function(q) {
+        return Object.assign({}, q, { t: +(x.in + (q.t - x.in) * k).toFixed(4) });
+      });
     });
+    if (c.spd != null) x.spd = c.spd;
+    else delete x.spd;
+    if (c.sa) x.sa = [c.sa[0] + (x.in - c.in), c.sa[1] + (x.in - c.in)];
+    else delete x.sa;
+    if (c.kf && c.kf.spd) {
+      x.kf = x.kf || {};
+      x.kf.spd = c.kf.spd.map(function(q) {
+        return Object.assign({}, q, { t: q.t + (x.in - c.in) });
+      });
+    } else if (x.kf) {
+      delete x.kf.spd;
+      if (!Object.keys(x.kf).length) delete x.kf;
+    }
+    x.out = x.in + (c.out - c.in);
   });
-  FAN.snap.v = cur;
 }
-function fanReset() {
-  if (multiTitles()) take();
-  else FAN.snap = null;
-}
-function onEv(e) {
-  var t = e.target, inP = t && t.closest && t.closest(".pn, .cpkpop");
-  if (!inP) {
-    fanApply();
-    FAN.snap = null;
-    return;
-  }
-  if (!multiTitles()) {
-    FAN.snap = null;
-    return;
-  }
+function mirrorSel() {
   var c = primary();
-  if (FAN.snap && c && FAN.snap.id === c.id && FAN.snap.v !== JSON.stringify(c)) return;
-  take();
+  if (c && speedable(c)) {
+    clampEnd(c);
+    mirrorSpeed(c);
+  }
 }
-function init$i() {
-  ["pointerdown", "keydown", "input", "change", "focusin"].forEach(function(k) {
-    document.addEventListener(k, onEv, true);
-  });
+function clampEnd(c) {
+  var m = M(c.m);
+  if (!m || !m.d || !(c.kf && c.kf.spd || c.spd)) return;
+  if (mediaAt(c, c.out) > m.d + 0.01) c.out = +Math.max(c.in + 0.05, clipAt(c, m.d)).toFixed(6);
+}
+function speedKfPrep(c, p) {
+  if (p === "spd" && c) group(c).forEach(anchorHead);
 }
 var IDB;
 var saveTimer;
@@ -13754,6 +14053,7 @@ function redo() {
   toast("やり直しました");
 }
 function changed() {
+  mirrorSel();
   S.dirty = true;
   clampProg();
   saveP();
@@ -13861,8 +14161,8 @@ function sameContent(a, b) {
   if (!a) return false;
   return JSON.stringify(a.clips) === JSON.stringify(b.clips) && JSON.stringify(a.tracks) === JSON.stringify(b.tracks) && JSON.stringify(a.media.map((m) => [m.id, m.inP, m.outP, m.r, m.marks])) === JSON.stringify(b.media.map((m) => [m.id, m.inP, m.outP, m.r, m.marks])) && a.pin === b.pin && a.pout === b.pout;
 }
-function toPrune(list, keep = SNAPSHOT_KEEP) {
-  return list.slice().sort((a, b) => b.at - a.at || b.id - a.id).slice(keep).map((s) => s.id);
+function toPrune(list2, keep = SNAPSHOT_KEEP) {
+  return list2.slice().sort((a, b) => b.at - a.at || b.id - a.id).slice(keep).map((s) => s.id);
 }
 function restoreFrom(cur, snap2) {
   const now = new Map(cur.media.map((m) => [m.id, m]));
@@ -14041,9 +14341,9 @@ function openMenu(b) {
   var f = d.querySelector(".it");
   if (f) f.focus();
 }
-function openCx(x, y, list) {
+function openCx(x, y, list2) {
   var c = document.getElementById("cx");
-  c.innerHTML = items(list || []);
+  c.innerHTML = items(list2 || []);
   c.hidden = false;
   var w = c.offsetWidth, hh = c.offsetHeight;
   c.style.left = Math.min(x / SCALE, innerWidth / SCALE - w - 4) + "px";
@@ -14334,8 +14634,8 @@ function loadOpened(o) {
   });
   if (unk.length) HOST.media.probe(unk.map(function(m) {
     return m.path;
-  })).then(function(list) {
-    list.forEach(function(x, i) {
+  })).then(function(list2) {
+    list2.forEach(function(x, i) {
       var m = unk[i], inf = x && x.info;
       if (!m || !inf || P.media.indexOf(m) < 0) return;
       m.pl = inf.playable ? 1 : 0;
@@ -14384,9 +14684,9 @@ function importPaths(paths) {
   draw();
   ensureProject().then(function() {
     return HOST.media.probe(paths);
-  }).then(function(list) {
+  }).then(function(list2) {
     var added = [], bad = [];
-    list.forEach(function(x) {
+    list2.forEach(function(x) {
       IMP.done++;
       var i = x.info;
       if (!i) {
@@ -14990,8 +15290,15 @@ function pairAt(t, trid) {
 function srcClamp(m, lt) {
   return Math.max(0, Math.min((m.d || 1e9) - 0.04, lt));
 }
-function driftFix(e, lt, master) {
+function driftFix(e, lt, master, base) {
+  base = base || 1;
   var now = performance.now();
+  if ((e._audio || e.seeking || e._grace && now < e._grace) && Math.abs(e.playbackRate - base) > 5e-3) {
+    try {
+      e.playbackRate = base;
+    } catch (x) {
+    }
+  }
   if (e.seeking || e.paused || e._grace && now < e._grace) {
     e._ema = null;
     return;
@@ -15024,10 +15331,10 @@ function driftFix(e, lt, master) {
   }
   if (ad > 0.5) {
     seek();
-    if (e.playbackRate !== 1) e.playbackRate = 1;
+    if (e.playbackRate !== base) e.playbackRate = base;
     return;
   }
-  var r = ad < 0.04 ? 1 : e._ema > 0 ? 1.05 : 0.95;
+  var r = base * (ad < 0.04 ? 1 : e._ema > 0 ? 1.05 : 0.95);
   if (e.playbackRate !== r) {
     try {
       e.playbackRate = r;
@@ -15043,9 +15350,9 @@ function sync$1(t, play) {
     if (!m || !m.url || m.loading || m.k === "画像" || !tr) return;
     var s = c.start, e = cEnd(c), a = tr.kind === "a";
     if (a ? !audible(tr) : m.k !== "映像" || tr.hide) return;
-    if (t >= s - 1e-6 && t < e) want[c.id] = { c, m, a, lt: c.in + (t - s) };
-    else if (s > t && s - t < 1.5) want[c.id] = { c, m, a, lt: c.in, pre: 1 };
-    else if (!play && !a && (s > t && s - t < 20 || e <= t && t - e < 20)) near2.push({ c, m, a, lt: s > t ? c.in : Math.max(c.in, c.in + (e - s) - 0.05), pre: 1, d: s > t ? s - t : t - e });
+    if (t >= s - 1e-6 && t < e) want[c.id] = { c, m, a, lt: mediaAt(c, c.in + (t - s)), r: rateAt(c, c.in + (t - s)) };
+    else if (s > t && s - t < 1.5) want[c.id] = { c, m, a, lt: mediaAt(c, c.in), pre: 1 };
+    else if (!play && !a && (s > t && s - t < 20 || e <= t && t - e < 20)) near2.push({ c, m, a, lt: mediaAt(c, s > t ? c.in : Math.max(c.in, c.in + (e - s) - 0.05)), pre: 1, d: s > t ? s - t : t - e });
   });
   near2.sort(function(x, y) {
     return x.d - y.d;
@@ -15059,7 +15366,7 @@ function sync$1(t, play) {
     [q.a, q.b].forEach(function(c) {
       var m = M(c.m);
       if (!m || !m.url || m.loading || m.k !== "映像") return;
-      var raw = c.in + (t - c.start), lt = srcClamp(m, raw);
+      var raw = mediaAt(c, c.in + (t - c.start)), lt = srcClamp(m, raw);
       want[c.id] = { c, m, a: false, lt, pre: Math.abs(lt - raw) > 1e-3 ? 1 : 0 };
     });
   });
@@ -15075,7 +15382,7 @@ function sync$1(t, play) {
       if (!m || !m.url || m.loading || m.k !== "映像") return;
       var c = transView(c0, s0, e0, "b") || transView(c0, s0, e0, "a");
       if (!c || t < c.start - 1e-9 || t >= cEnd(c)) return;
-      var raw = c.in + (t - c.start), lt = srcClamp(m, raw);
+      var raw = mediaAt(c, c.in + (t - c.start)), lt = srcClamp(m, raw);
       want[c0.id] = { c: c0, m, a: false, lt, pre: Math.abs(lt - raw) > 1e-3 ? 1 : 0 };
     });
   }
@@ -15089,7 +15396,7 @@ function sync$1(t, play) {
   });
   Object.keys(want).forEach(function(id) {
     var w = want[id];
-    if (w.a && bufOn()) {
+    if (w.a && bufOn() && !hasSpeed(w.c)) {
       var ab = bufFor(w.m);
       if (ab && (!play || ctxOn)) {
         if (E.els[id]) dropEl(id);
@@ -15137,7 +15444,7 @@ function sync$1(t, play) {
       e._want = null;
       var ms = w.a && !master;
       if (ms) master = e;
-      driftFix(e, w.lt, ms);
+      driftFix(e, w.lt, ms, w.r);
     }
     if (play && e.paused) {
       e._grace = performance.now() + 800;
@@ -18869,9 +19176,9 @@ function scan(root) {
 }
 function init$2() {
   var pending = false;
-  var mo = new MutationObserver(function(list) {
+  var mo = new MutationObserver(function(list2) {
     if (pending) return;
-    var need = list.some(function(m) {
+    var need = list2.some(function(m) {
       var t = m.target;
       return !(t.closest && t.closest(".spk,.spkpop"));
     });
@@ -19258,32 +19565,32 @@ init$z();
 init$f();
 init$e();
 init$D();
-init$j();
+init$i();
 init$B();
 init$y();
 init$a();
 init$9();
-init$k();
-init$x();
+init$j();
+init$w();
 init$8();
-init$t();
+init$s();
 init$c();
 init$g();
-init$n();
 init$m();
-init$o();
+init$l();
+init$n();
 init$7();
 init$6();
-init$l();
-init$w();
-init$i();
-init$u();
+init$k();
 init$v();
-init$p();
+init$x();
+init$t();
+init$u();
+init$o();
 init$C();
 init$A();
-init$q();
-init$s();
+init$p();
+init$r();
 onAiChange(function() {
   var d = document.getElementById("dlg");
   if (d && !d.hidden && d.querySelector(".prefs") && S.ptab === "ai") renderPrefs();
@@ -19292,7 +19599,7 @@ onAiChange(function() {
 init$E();
 init$3();
 init$4();
-init$r();
+init$q();
 init$2();
 init$1();
 init();

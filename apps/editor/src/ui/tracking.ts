@@ -7,6 +7,7 @@
       ほかのクリップに追従させる（位置のキーフレームにする）か、モザイク・ぼかしで隠す（範囲のある調整レイヤーを作る）
    位置の計算は回転を考えない（追うクリップを回転させているときはずれる）
    ================================================================ */
+import { clipAt, mediaAt, timeOfMedia } from '../core/speed';
 import { C, M, P, T, cEnd, uid } from './project';
 import { S } from './state';
 import { changed, mark } from './store';
@@ -112,7 +113,7 @@ export function trackStart(c, back) {
   if (S.trMethod === 'det' && (!dm || S.trCls == null || !(S.trBox && S.trBox.cid === c.id))) return toast('「対象を探す」で、追うものを選んでください');
   var d = srcDims(c), id = uid('trk'), pose = !vit && !dm && S.trPose !== false;
   TRK.job = { id: id, cid: c.id, p: 0, back: !!back, box: base || [box.w, box.h], s0: s0, a0: a0, fresh: !base, pose: pose };
-  HOST.track.start({ id: id, path: m.path, at: s, box: [box.u - box.w / 2, box.v - box.h / 2, box.w, box.h], until: back ? c.in : c.out, back: !!back, fps: fpsNum(ps().fps), ar: d[0] / d[1], pose: pose, method: dm ? 'det:' + dm : vit ? 'vit' : undefined, cls: dm ? S.trCls : undefined })
+  HOST.track.start({ id: id, path: m.path, at: mediaAt(c, s), box: [box.u - box.w / 2, box.v - box.h / 2, box.w, box.h], until: mediaAt(c, back ? c.in : c.out), back: !!back, fps: fpsNum(ps().fps), ar: d[0] / d[1], pose: pose, method: dm ? 'det:' + dm : vit ? 'vit' : undefined, cls: dm ? S.trCls : undefined })
     .then(function () { draw(); }).catch(function (e) { TRK.job = null; toast(String(e)); draw(); });
 }
 export function trackCancel() { if (TRK.job && HOST) HOST.track.cancel(TRK.job.id); }
@@ -123,6 +124,8 @@ function onJob(e) {
     /* 追った点が届いたら、その時刻へ再生ヘッドを動かして、枠と軌跡を描く */
     var np = e.data && e.data.pts; var c0 = C(j.cid);
     if (np && np.length && c0) {
+      /* 届く点の時刻は素材の秒。クリップの秒（再生速度を変えたクリップでも、タイムラインと同じ速さ）にする */
+      np = np.map(function (q) { var r = q.slice(); r[0] = +clipAt(c0, q[0]).toFixed(4); return r; });
       j.live = (j.live || []).concat(np.map(function (q) { return q.length > 3 ? [q[0], q[1], q[2], +(q[3] * j.s0).toFixed(4), +(q[4] + j.a0).toFixed(2)] : q; }));
       var lt = np[np.length - 1][0];
       setProg(c0.start + (lt - c0.in));
@@ -132,7 +135,7 @@ function onJob(e) {
   TRK.job = null;
   if (e.state === 'error') { toast(String(e.data && e.data.message || '追跡できませんでした')); draw(); return; }
   var c = C(j.cid); if (!c) { draw(); return; }
-  var pts = (e.data.pts || []).map(function (q) { return q.length > 3 ? [q[0], q[1], q[2], +(q[3] * j.s0).toFixed(4), +(q[4] + j.a0).toFixed(2)] : q; }).sort(function (a, b) { return a[0] - b[0]; });
+  var pts = (e.data.pts || []).map(function (q) { var r = q.slice(); r[0] = +clipAt(c, q[0]).toFixed(4); return r; }).map(function (q) { return q.length > 3 ? [q[0], q[1], q[2], +(q[3] * j.s0).toFixed(4), +(q[4] + j.a0).toFixed(2)] : q; }).sort(function (a, b) { return a[0] - b[0]; });
   if (!pts.length) { toast('追跡できませんでした'); draw(); return; }
   mark();
   /* 前の結果のうち、今回追った範囲は置き換える */
@@ -143,7 +146,7 @@ function onJob(e) {
   changed();
   /* 追従先を選んでいれば、そのキーフレームも作り直す */
   if (S.trTarget && C(S.trTarget)) followTrack(c, S.trTarget);
-  if (e.data.lost != null) toast('対象を見失いました（' + tc(c.start + (e.data.lost - c.in)) + '）。範囲を囲み直すと、続きから追跡できます');
+  if (e.data.lost != null) toast('対象を見失いました（' + tc(timeOfMedia(c, e.data.lost)) + '）。範囲を囲み直すと、続きから追跡できます');
   else toast('追跡しました（' + pts.length + ' フレーム）');
 }
 export function trackClear(c) { if (!c || !c.track) return; mark(); delete c.track; if (c.kf) TR_KEYS.forEach(function (k) { delete c.kf[k]; }); changed(); }
@@ -248,7 +251,7 @@ export function faceStamp(c, mid, part) {
     var d = r[0], iw = r[1][0], ih = r[1][1], wh = seqWH(), W = wh[0], H = wh[1], fps = +d.fps || 30, sd = srcDims(c), ar = sd[0] / sd[1];
     var by = {};
     (d.frames || []).forEach(function (fr, i) {
-      var s = (+d.t0 || 0) + i / fps, t = c.start + (s - c.in); if (t < c.start - 1e-6 || t > cEnd(c) + 1e-6) return;
+      var s = (+d.t0 || 0) + i / fps, t = timeOfMedia(c, s); if (t < c.start - 1e-6 || t > cEnd(c) + 1e-6) return;
       fr.forEach(function (q) {
         if (ids.indexOf(q[0]) < 0 || q.length < 15) return;
         var ps0 = stampPose(q, part, ar), p = toCanvas(c, t, ps0.u, ps0.v, W, H), sz = ps0.s * p[2];
