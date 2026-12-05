@@ -396,6 +396,13 @@ function onDown(e) {
   var tl = ar.closest('[data-fxtl]'), a = +tl.dataset.s, b = +tl.dataset.e, r = ar.getBoundingClientRect(), c = fxClip(); if (!c) return;
   var fr = frameSec() || 1 / 30, tAt = function (x) { return a + (b - a) * Math.max(0, Math.min(1, (x - r.left) / r.width)); };
   e.preventDefault();
+  /* 再生ヘッド（線・つまみ）をつかんだら、そのまま左右に動かす */
+  if (e.target.closest('[data-fxhead]')) {
+    var mvh = function (ev) { setProg(tAt(ev.clientX)); };
+    var uph = function () { removeEventListener('pointermove', mvh); removeEventListener('pointerup', uph); noSel(false); draw(); };
+    noSel(true); addEventListener('pointermove', mvh); addEventListener('pointerup', uph);
+    return;
+  }
   var d = e.target.closest('[data-kfd]'), moved = false, x0 = e.clientX;
   if (d) {
     var q = d.dataset.kfd.split('|'), p = q[0], j = +q[1], L = c.kf && c.kf[p], k = L && L[j]; if (!k) return;

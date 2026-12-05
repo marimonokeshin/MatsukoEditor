@@ -618,6 +618,9 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:none;
 /* エフェクトページのタイムライン：プロパティの行を上下に動かしたとき、目盛りの下に隠れるようにする */
 [data-fxtl] .tch,[data-fxtl] .ru,[data-fxtl] .rl{z-index:3}
 [data-fxtl] .phl,[data-fxtl] .phk{z-index:4}
+[data-fxtl] .phl,[data-fxtl] .phk{pointer-events:auto;cursor:ew-resize;touch-action:none}
+[data-fxtl] .phl::before{content:'';position:absolute;top:0;bottom:0;left:-4px;right:-4px}
+[data-fxtl] .kd{z-index:5}
 /* プレビューの拡大率（押すと全体表示に戻る） */
 .mon .pvz{position:absolute;right:8px;bottom:8px;z-index:5;height:22px;padding:0 8px;border:0;border-radius:11px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-variant-numeric:tabular-nums;cursor:pointer}
 .mon .pvz:hover{background:rgba(0,0,0,.8)}
