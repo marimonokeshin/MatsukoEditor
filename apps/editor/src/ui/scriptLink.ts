@@ -212,7 +212,7 @@ export function assignScene(sid, mid) {
   if (!sc) return;
   if (m) sm[sid] = m.id; else delete sm[sid];
   changed();
-  toast(m ? '「' + m.n + '」を ' + (sc.title || 'シーン') + ' に割り当てました' : '割り当てを外しました');
+  toast(m ? '「' + m.n + '」を ' + (sc.title || 'シーン') + ' に割り当てました' : '割り当てを解除しました');
 }
 /* カットを作る行：選んだシーンの、まだクリップのない最初の行（選び直せる） */
 export function cutRow() {

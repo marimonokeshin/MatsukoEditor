@@ -170,7 +170,7 @@ function kfTitleTools(c) {
   var ok = canKf(c), p = curProp(c), dis = ok ? '' : ' disabled';
   return '<select class="inp" data-in="kfProp" aria-label="対象プロパティ"' + dis + '>' + kfPropsOf(c).map(function (q) { return '<option value="' + q + '"' + (q === p ? ' selected' : '') + '>' + KF_LABEL[q] + '</option>'; }).join('') + '</select>' +
     '<label class="row" style="gap:4px"><span>繰り返し</span><input class="inp" type="number" min="0" step="0.1" data-in="kfRep" value="' + (c && +c.kfRep > 0 ? +c.kfRep : '') + '" placeholder="なし" aria-label="繰り返しの周期（秒）" style="width:52px"' + dis + '><span class="mu">秒</span></label>' +
-    '<button class="b s" aria-label="このプロパティのキーフレームをすべて外す" title="このプロパティのキーフレームをすべて外す"' + A('kfClear') + dis + '>すべて外す</button>';
+    '<button class="b s" aria-label="このプロパティのキーフレームをすべて削除" title="このプロパティのキーフレームをすべて削除"' + A('kfClear') + dis + '>すべて削除</button>';
 }
 
 /* 人物の切り抜き（映像・画像のクリップ）：マスクを作り、掛け方を選ぶ */
@@ -323,7 +323,7 @@ function unitSec(c, key, drag) {
   /* 2 つ目からは、値を c.fxx に持つ（欄の id は 'クリップ::鍵'）。見出しは「シャドー 2」など */
   var u = baseOf(key), n = key.split('~')[1], host = n ? Object.assign({ id: c.id + '::' + key, type: c.type }, c.fxx[key]) : c, title = UNIT_TITLE[u] + (n ? ' ' + n : '');
   var html = fsec(n ? 'fx_' + key : u === 'vig' ? 'fxvig' : u, title, null, unitBody(host, u), 1);
-  html = html.replace('</button>', '</button><button class="ib fxx" aria-label="' + title + 'を外す" title="外す"' + A('fxOff', n ? host.id + '|' : c.id + '|' + UNIT_KEYS[u].join(',')) + '>' + ic('close', 12) + '</button>');
+  html = html.replace('</button>', '</button><button class="ib fxx" aria-label="' + title + 'を削除" title="削除"' + A('fxOff', n ? host.id + '|' : c.id + '|' + UNIT_KEYS[u].join(',')) + '>' + ic('close', 12) + '</button>');
   return html.replace('<div class="fs">', '<div class="fs" data-fxu="' + key + '"' + (drag ? ' data-fxdrag' : '') + '>');
 }
 
@@ -339,7 +339,7 @@ function controls(c) {
   if (S.sel.length > 1 && !multiTitles() && !(S.sel.length === 2 && C(S.sel[0]) && C(S.sel[0]).link && C(S.sel[0]).link === (C(S.sel[1]) || {}).link)) return insTop + insEnd;
   out += insTop;
   /* トラッキング：左の一覧から付けたもの（trM）か、追跡の結果があるときだけ。× で外す（結果も消す） */
-  if (HOST && HOST.track && isVideoClip(c) && (c.trM || c.track)) out += fsec('track', 'トラッキング', null, trackForm(c), 1).replace('</button>', '</button><button class="ib fxx" aria-label="トラッキングを外す" title="外す"' + A('trOff', c.id) + '>' + ic('close', 12) + '</button>');
+  if (HOST && HOST.track && isVideoClip(c) && (c.trM || c.track)) out += fsec('track', 'トラッキング', null, trackForm(c), 1).replace('</button>', '</button><button class="ib fxx" aria-label="トラッキングを削除" title="削除"' + A('trOff', c.id) + '>' + ic('close', 12) + '</button>');
   if (c.type === 'adj') out += fsec('mask', '範囲', null, maskForm(c), 1);
   if (c.type === 'title' && c.st !== 'credit') out += fsec('tanim', 'アニメーション', null, titleAnimForm(c), 1);
   if (c.type === 'title' && c.st !== 'credit' && c.st !== 'shape') out += fsec('tbg', '背景', null, titleBgForm(c), 1);
@@ -351,7 +351,7 @@ function controls(c) {
     else activeOrder(c, hasColor(c)).forEach(function (u) { out += unitSec(c, u, true); });
   }
   var tq = c.type === 'media' && trPairs().filter(function (q) { return q.b === c; })[0];
-  if (tq) out += fsec('tin', '開始トランジション', null, tq ? '<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">' + TRANSITIONS.map(function (x) { return '<option value="' + x.id + '"' + (x.id === tq.k ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select></div>' + numRow('長さ', c, 'xd') + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + btn('外す', 'trDel', c.id, 's') + '</div>' : '<div class="mu" style="padding:6px 0">なし</div>', 1);
+  if (tq) out += fsec('tin', '開始トランジション', null, tq ? '<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">' + TRANSITIONS.map(function (x) { return '<option value="' + x.id + '"' + (x.id === tq.k ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select></div>' + numRow('長さ', c, 'xd') + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + btn('削除', 'trDel', c.id, 's') + '</div>' : '<div class="mu" style="padding:6px 0">なし</div>', 1);
   /* 色補正を付けていない映像・画像も、インスペクタと同じく色補正を変えられるように */
   if (pic && !hasColor(c)) out += fsec('color', '色補正', null, colorForm(c), 1);
   out += insEnd;

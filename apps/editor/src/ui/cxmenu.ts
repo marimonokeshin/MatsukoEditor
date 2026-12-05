@@ -49,7 +49,7 @@ function fxSecItems(sec) {
     var L = fxList(), i = L.indexOf(key);
     o.push(['一番上へ', 'cxFxMv@' + key + '|top', '', '', i <= 0], ['1 つ上へ', 'cxFxMv@' + key + '|up', '', '', i <= 0], ['1 つ下へ', 'cxFxMv@' + key + '|down', '', '', i < 0 || i >= L.length - 1], ['一番下へ', 'cxFxMv@' + key + '|bottom', '', '', i < 0 || i >= L.length - 1]);
   }
-  if (x) { if (o.length) o.push('-'); o.push(['エフェクトを外す', 'fxOff@' + x.dataset.v]); }
+  if (x) { if (o.length) o.push('-'); o.push(['エフェクトを削除', 'fxOff@' + x.dataset.v]); }
   return o.length ? o : null;
 }
 function fxList() { return [].map.call(document.querySelectorAll('[data-fxu][data-fxdrag]'), function (s) { return s.dataset.fxu; }); }
@@ -101,7 +101,7 @@ function itemsFor(t) {
   el = q('[data-a="csrc"]');
   if (el) { var sm = M(el.dataset.v); return [['ソースで開く', 'csrc@' + el.dataset.v], ['タイムラインに追加', 'addtl@' + el.dataset.v, '', '', !canUse(sm)], '-', ['選んでいるシーンに割り当てる', 'cxAssign@' + el.dataset.v, '', '', !S.scene]]; }
   el = q('[data-a="scene"]');
-  if (el) { if (S.scene !== el.dataset.v) ACT.scene(el.dataset.v); return [['選んでいるソースを割り当てる', 'sceneAssign', '', '', !S.src], ['割り当てを外す', 'sceneUnassign']]; }
+  if (el) { if (S.scene !== el.dataset.v) ACT.scene(el.dataset.v); return [['選んでいるソースを割り当てる', 'sceneAssign', '', '', !S.src], ['割り当てを解除', 'sceneUnassign']]; }
   el = q('[data-rc]');
   if (el) { if (S.sel.indexOf(el.dataset.rc) < 0) ACT.rsel(el.dataset.rc); return [['複製', 'dup', 'Ctrl+D'], ['コピー', 'copy', 'Ctrl+C'], '-', ['削除', 'delSel', 'Delete'], ['削除して詰める', 'rdel', 'Shift+Delete'], '-', ['編集ページで見る', 'go:edit']]; }
   /* 編集ページ：テロップ・図形・ツール */
@@ -124,7 +124,7 @@ function itemsFor(t) {
   if (el) { var tk = el.dataset.v; if (S.takeSel !== tk) ACT.takeSel(tk); return [['試聴', 'takePlay@' + tk], ['採用', 'takeAdopt@' + tk], ['タイムラインに配置', 'takePlace@' + tk], '-', ['削除', 'takeDel@' + tk]]; }
   /* 台本の行 */
   el = q('[data-srow]');
-  if (el) { var rid = el.dataset.srow; return [['この行のクリップへ', 'scrRow@' + rid, '', '', !linksOfRow(rid).length], ['選んでいるクリップと紐づける', 'scrLink@' + rid, '', '', !S.sel.length], '-', ['紐づけをすべて外す', 'cxUnlinkRow@' + rid, '', '', !linksOfRow(rid).length]]; }
+  if (el) { var rid = el.dataset.srow; return [['この行のクリップへ', 'scrRow@' + rid, '', '', !linksOfRow(rid).length], ['選んでいるクリップと紐づける', 'scrLink@' + rid, '', '', !S.sel.length], '-', ['紐づけをすべて解除', 'cxUnlinkRow@' + rid, '', '', !linksOfRow(rid).length]]; }
   /* 書き出しキュー */
   el = q('[data-qrow]');
   if (el) {

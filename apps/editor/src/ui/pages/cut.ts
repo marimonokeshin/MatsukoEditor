@@ -74,7 +74,7 @@ function boardFromScript(){var s=P.script,sm=sceneMedia();
         '<span class="row" style="gap:6px;flex-wrap:wrap">'+(m?chip('素材 '+(m.c||m.n),'c-ok'):chip('素材 未割り当て','c-wn'))+(rs.length?chip('カット '+done+' / '+rs.length+' 行',done===rs.length?'c-ok':'c-mu'):'')+'</span></div></div>';}).join('')+'</div>';}
 /* ソースの見出し：選んでいるシーンに、この素材を割り当てる */
 function assignBtn(m){if(!P.script||!S.scene)return '';var sc=P.script.scenes.filter(function(x){return x.id===S.scene;})[0];if(!sc)return '';var cur=sceneMedia()[sc.id];
-  return cur===m.id?btn('割り当てを外す','sceneUnassign','','s'):btn((sc.title||'シーン')+' に割り当て','sceneAssign','','s');}
+  return cur===m.id?btn('割り当てを解除','sceneUnassign','','s'):btn((sc.title||'シーン')+' に割り当て','sceneAssign','','s');}
 /* 右：選んでいるシーンの台本行。カットを作る行（仮編集へ追加したクリップを紐づける行）を選ぶ */
 function sceneRowsBlk(){var sc=S.scene&&P.script.scenes.filter(function(x){return x.id===S.scene;})[0];
   if(!sc)return '<div class="blk"><div class="cap">台本行</div><div class="mu">なし</div></div>';
