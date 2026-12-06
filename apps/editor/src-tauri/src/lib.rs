@@ -23,6 +23,7 @@ mod media;
 mod menu;
 mod package;
 mod player;
+mod plug;
 mod project;
 mod rec;
 mod script;
@@ -76,6 +77,7 @@ pub fn run() {
                     w.open_devtools();
                 }
             }
+            plug::init(app.handle());
             #[cfg(target_os = "linux")]
             server::start(app.handle().clone());
             log::info!(
@@ -147,6 +149,8 @@ pub fn run() {
             settings::audio_test_tone,
             settings::plugin_default_dirs,
             settings::plugin_scan,
+            plug::plug_status,
+            plug::plug_unblock,
             settings::cache_info,
             settings::cache_clear,
             audio::audio_play,

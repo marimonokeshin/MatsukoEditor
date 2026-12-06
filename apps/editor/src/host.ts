@@ -196,6 +196,10 @@ export interface Host {
     >;
     cacheInfo(): Promise<{ k: string; bytes: number; path: string }[]>;
     cacheClear(k: string): Promise<number>;
+    /** 鳴らしているプラグイン：止めているもの（落ちたことがある。場所）と、開けなかったもの（場所#id → 理由） */
+    plugStatus(): Promise<{ blocked: string[]; failed: Record<string, string> }>;
+    /** 止めているものを解除する（開けなかったものも、もう一度試す） */
+    plugUnblock(path: string): Promise<void>;
   };
   /** トラッキング（M6）：素材の中の四角を追う。結果は onJob（data.pts：[素材の秒, 中心の横, 縦（割合）]、data.lost） */
   track: {
@@ -347,6 +351,8 @@ const host: Host = {
     pluginScan: (dirs) => invoke('plugin_scan', { dirs }),
     cacheInfo: () => invoke('cache_info'),
     cacheClear: (k) => invoke('cache_clear', { k }),
+    plugStatus: () => invoke('plug_status'),
+    plugUnblock: (path) => invoke('plug_unblock', { path }),
   },
   track: {
     start: (req) => invoke('track_start', { req }),

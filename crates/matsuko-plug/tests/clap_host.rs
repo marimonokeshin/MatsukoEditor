@@ -93,3 +93,89 @@ fn reports_errors() {
     let j: serde_json::Value = serde_json::from_str(&matsuko_plug::scan_json(&bad)).unwrap();
     assert_eq!(j["ok"], false);
 }
+
+/// 音声エンジンのエフェクトの列で鳴らす：model の状態（音量 −6.02 dB）を読み込み、決まった遅れのあと半分になる
+#[test]
+fn plays_in_the_mixer_with_saved_state() {
+    use base64::Engine;
+    use matsuko_audio::{fx::ExtHandle, Mix, Mixer, Pcm, SR};
+    use matsuko_core::model::*;
+    use std::sync::Arc;
+    let mut p = Project::default();
+    p.tracks.push(Track {
+        id: "A1".into(),
+        kind: TrackKind::Audio,
+        ..Default::default()
+    });
+    p.media.push(Media {
+        id: "m".into(),
+        k: "音声".into(),
+        d: 10.0,
+        file: 1,
+        path: Some("/x.wav".into()),
+        ..Default::default()
+    });
+    p.clips.push(Clip {
+        id: "c".into(),
+        tr: "A1".into(),
+        kind: ClipType::Media,
+        start: 0.0,
+        src_in: 0.0,
+        src_out: 1.0,
+        m: Some("m".into()),
+        ..Default::default()
+    });
+    let g = -20.0 * 2f64.log10();
+    let mut f = Fx {
+        id: "f1".into(),
+        k: "plug".into(),
+        ..Default::default()
+    };
+    f.p.insert("fmt".into(), "clap".into());
+    f.p.insert("path".into(), plugin().to_string_lossy().into());
+    f.p.insert("pid".into(), ID.into());
+    f.p.insert(
+        "st".into(),
+        base64::engine::general_purpose::STANDARD
+            .encode(g.to_le_bytes())
+            .into(),
+    );
+    p.tracks[0].fx.push(f);
+    let pcm = Arc::new(Pcm::from_vec(vec![1.0; SR as usize * 2]));
+    let mut mix = Mix::build(&p, |_, _| Some(pcm.clone()));
+    let dir = std::env::temp_dir().join(format!("matsuko-plug-mark-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mark = dir.join("open");
+    let mut hs: Vec<ExtHandle> = vec![];
+    mix.attach(|owner, s| {
+        assert_eq!(owner, "A1");
+        let h =
+            matsuko_plug::fx::open_fx(s.plug.as_ref().unwrap(), SR as f64, Some(&mark)).unwrap();
+        hs.push(h.clone());
+        Some(h)
+    });
+    // 開き終わったら、印は消えている
+    assert!(!mark.exists());
+    assert_eq!(hs.len(), 1);
+    let mut m = Mixer::new(Arc::new(mix));
+    // 1 回の長さより長く渡しても、分けて処理する
+    let mut out = vec![0.0; 3000 * 2];
+    m.render(0, &mut out);
+    let lat = 32; // matsuko-testplug の LATENCY
+    assert_eq!(out[(lat - 1) * 2], 0.0);
+    assert!((out[lat * 2] - 0.5).abs() < 1e-3, "{}", out[lat * 2]);
+    assert!((out[2999 * 2 + 1] - 0.5).abs() < 1e-3);
+}
+
+#[test]
+fn crash_marker_is_found_once() {
+    let dir = std::env::temp_dir().join(format!("matsuko-plug-crash-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let m = dir.join("open");
+    std::fs::write(&m, "/x/bad.clap").unwrap();
+    assert_eq!(
+        matsuko_plug::fx::take_crashed(&m).as_deref(),
+        Some("/x/bad.clap")
+    );
+    assert_eq!(matsuko_plug::fx::take_crashed(&m), None);
+}

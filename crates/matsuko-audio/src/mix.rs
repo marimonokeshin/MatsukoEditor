@@ -22,7 +22,7 @@ use matsuko_core::keyframes::{interp, Kf};
 use matsuko_core::model::{ClipType, Media, Project, TrackKind};
 use matsuko_core::timeline::audible;
 
-use crate::fx::{Chain, Spec};
+use crate::fx::{Chain, ExtHandle, Spec};
 use crate::pcm::{Pcm, SR};
 use crate::stretch::Wsola;
 
@@ -333,6 +333,39 @@ pub fn denoise_of(t: &matsuko_core::model::Track) -> Option<u8> {
 }
 
 impl Mix {
+    /// プラグインのエフェクトに、鳴らすもの（`ExtHandle`）を差す。
+    /// f は（トラック・バスの id か "master"、エフェクト）を受け取る。None なら、そのエフェクトは鳴らさない
+    pub fn attach(&mut self, mut f: impl FnMut(&str, &Spec) -> Option<ExtHandle>) {
+        let mut put = |owner: &str, fx: &mut Vec<Spec>| {
+            for s in fx.iter_mut().filter(|s| s.plug.is_some()) {
+                s.ext = f(owner, s);
+            }
+            fx.retain(|s| s.plug.is_none() || s.ext.is_some());
+        };
+        for st in self.tracks.iter_mut().chain(self.buses.iter_mut()) {
+            put(&st.id, &mut st.fx);
+        }
+        put("master", &mut self.master_fx);
+    }
+    /// 差したプラグイン（同じものは 1 つ）
+    pub fn exts(&self) -> Vec<ExtHandle> {
+        let mut v: Vec<ExtHandle> = vec![];
+        for s in self
+            .tracks
+            .iter()
+            .chain(&self.buses)
+            .flat_map(|t| &t.fx)
+            .chain(&self.master_fx)
+        {
+            if let Some(h) = &s.ext {
+                if !v.contains(h) {
+                    v.push(h.clone());
+                }
+            }
+        }
+        v
+    }
+
     /// プロジェクトから作る。`pcm` は素材の音を返す（読めない素材は None で、鳴らさない）。
     /// 2 つ目はノイズ除去の強さ（%）。そのトラックにノイズ除去があるときだけ Some
     pub fn build(p: &Project, mut pcm: impl FnMut(&Media, Option<u8>) -> Option<Arc<Pcm>>) -> Self {
@@ -1212,5 +1245,52 @@ mod tests {
         p.clips.push(b);
         let m = Mix::build(&p, |_, _| Some(ones(10.0)));
         assert!((m.items[0].ed.xt - 0.2).abs() < 1e-6 && (m.items[1].ed.xh - 0.2).abs() < 1e-6);
+    }
+
+    /// 試験用の外のエフェクト：半分にする
+    struct Half(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+    impl crate::fx::ExtFx for Half {
+        fn run(&mut self, buf: &mut [f32]) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            buf.iter_mut().for_each(|v| *v *= 0.5);
+        }
+        fn reset(&mut self) {}
+    }
+
+    #[test]
+    fn plugin_effects_run_only_when_attached() {
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 0.0, 1.0));
+        let mut f = matsuko_core::model::Fx {
+            id: "f1".into(),
+            k: "plug".into(),
+            ..Default::default()
+        };
+        f.p.insert("fmt".into(), "clap".into());
+        f.p.insert("path".into(), "/x/a.clap".into());
+        f.p.insert("pid".into(), "jp.test".into());
+        p.tracks[1].fx.push(f);
+        // 差さなければ、そのまま通す
+        let mut out = vec![0.0; 256];
+        Mixer::new(Arc::new(Mix::build(&p, |_, _| Some(ones(2.0))))).render(0, &mut out);
+        assert!((out[0] - 1.0).abs() < 1e-6);
+        // 差すと鳴らす。受け取る中身は model のとおり
+        let n = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut mix = Mix::build(&p, |_, _| Some(ones(2.0)));
+        let mut seen = vec![];
+        mix.attach(|owner, s| {
+            seen.push((owner.to_string(), s.plug.clone().unwrap().pid));
+            Some(ExtHandle::new(Half(n.clone())))
+        });
+        assert_eq!(seen, vec![("A1".to_string(), "jp.test".to_string())]);
+        assert_eq!(mix.exts().len(), 1);
+        let mut m = Mixer::new(Arc::new(mix));
+        m.render(0, &mut out);
+        assert!((out[0] - 0.5).abs() < 1e-6);
+        assert!(n.load(std::sync::atomic::Ordering::Relaxed) > 0);
+        // 止めたものは、差す前に除く
+        p.tracks[1].fx[0].off = true;
+        let mut mix = Mix::build(&p, |_, _| Some(ones(2.0)));
+        mix.attach(|_, _| panic!("止めたものは呼ばない"));
     }
 }

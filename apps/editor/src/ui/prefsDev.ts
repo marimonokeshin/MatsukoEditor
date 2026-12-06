@@ -21,7 +21,7 @@ export var PREF_DEV = {
   plug: { vst3: true, clap: true, scan: false, dirs: [], off: [], list: null, at: 0 }
 };
 /** 画面だけで持つもの：機器の一覧、エンコーダー、GPU の名前、標準のフォルダー、探している途中か、キャッシュ */
-var D = { devs: null, outs: null, enc: null, gpu: null, dirs: null, scanning: false, cache: null };
+var D = { devs: null, outs: null, enc: null, gpu: null, dirs: null, scanning: false, cache: null, blocked: null };
 
 /** 読み込んだ環境設定（pf）から、足した項目を型を見て取り込む */
 export function loadDevPref(pf) {
@@ -170,7 +170,9 @@ function plugTab() {
   var pl = PREF.plug, dirs = plugDirs(), fm = function (f) { return f === 'VST3' ? pl.vst3 : pl.clap; };
   var list = (pl.list || []).filter(function (p) { return fm(p.f); });
   var at = pl.at ? new Date(pl.at) : null, two = function (n) { return String(n).padStart(2, '0'); };
-  return '<h3>プラグイン</h3>' +
+  if (!D.blocked) { D.blocked = []; HOST.sys.plugStatus().then(function (r) { D.blocked = (r && r.blocked) || []; if (D.blocked.length) again(); }, function () {}); }
+  var bl = D.blocked.length ? '<div class="pgrp">止めているプラグイン</div><div class="pdlist">' + D.blocked.map(function (p) { return '<div class="pdrow"><span class="pdpath" title="' + h(p) + '">' + h(p) + '</span>' + btn('解除', 'pdUnblock', p, 's') + '</div>'; }).join('') + '</div>' : '';
+  return '<h3>プラグイン</h3>' + bl +
     prefRow('形式', row(chk('pdPlugF', pl.vst3, 'VST3', 'vst3') + chk('pdPlugF', pl.clap, 'CLAP', 'clap'))) +
     prefRow('起動したとき', chk('pdPlugScan', pl.scan, '新しいプラグインを探す')) +
     '<div class="pgrp">探すフォルダー</div><div class="pdlist">' +
@@ -248,6 +250,7 @@ export function init() {
       });
     },
     pdDirDel: function (v) { PREF.plug.dirs.splice(+v, 1); savePref(); again(); },
+    pdUnblock: function (p) { HOST.sys.plugUnblock(p).then(function () { D.blocked = null; again(); }); },
     pdCacheDel: function (v) {
       HOST.sys.cacheClear(v).then(function (n) { toast(size(n) + ' を削除しました'); D.cache = null; again(); }, function (e) { toast(String(e && e.message || e)); });
     }

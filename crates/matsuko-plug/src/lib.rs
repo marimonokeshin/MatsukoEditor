@@ -1,11 +1,13 @@
 //! Matsuko Editor のプラグインのホスト（段階 5。計画は docs/plugin-plan.md）。
 //!
 //! - CLAP：`clap` モジュール（開く・処理・パラメーター・遅れ・状態）
+//! - 音声エンジンのエフェクトの列で鳴らす：`fx` モジュール
 //! - 検索の結果（`Info`）は、アプリが別プロセスで作って JSON で受け取る（`scan_json`）
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 pub mod clap;
+pub mod fx;
 
 /// プラグインの説明（検索の結果）
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

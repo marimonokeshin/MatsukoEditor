@@ -1567,6 +1567,7 @@ const en = {
   "ブラー": "Blur",
   "ブラウザ": "Browser",
   "ブラウザ版では使えません": "Not available in browser version",
+  "ブラウザ版では鳴りません": "Does not play in the browser version",
   "プラグイン": "Plugins",
   "プラグインを": "Plugin ",
   "プラグインを探すフォルダー": "Plugin Scan Folders",
@@ -1657,6 +1658,7 @@ const en = {
   "メニュー": "Menu",
   "メモ": "Notes",
   "メンバーと権限…": "Members & Permissions…",
+  "もう一度試す": "Try Again",
   "もう紐づいています": "Already linked",
   "モーション": "Motion",
   "モーション・不透明度": "Motion & Opacity",
@@ -1825,6 +1827,8 @@ const en = {
   "開く": "Open",
   "開く・閉じる": "Open / Close",
   "開けません": "Cannot open",
+  "開けません：": "Cannot open: ",
+  "開けません：{0}": "Cannot open: {0}",
   "開けませんでした：": "Could not open: ",
   "開始": "Start",
   "開始（秒）": "Start (s)",
@@ -2080,6 +2084,7 @@ const en = {
   "始まりの色": "Start Color",
   "始まりの不透明度": "Start Opacity",
   "指定": "Custom",
+  "止めているプラグイン": "Stopped Plugins",
   "止める": "Stop",
   "紫": "Purple",
   "試聴": "Preview",
@@ -2717,6 +2722,7 @@ const en = {
   "要確認 {0}件": "{0} to review",
   "要確認の素材": "Media Needing Review",
   "要確認の素材はありません": "No media needing review",
+  "落ちたことがあるため止めています": "Stopped because it crashed before",
   "落ち着いた": "Calm",
   "両方": "Both",
   "両方を表示": "Show Both",
@@ -7399,7 +7405,7 @@ var PREF_DEV = {
   thr: 0,
   plug: { vst3: true, clap: true, scan: false, dirs: [], off: [], list: null, at: 0 }
 };
-var D = { devs: null, outs: null, enc: null, gpu: null, dirs: null, scanning: false, cache: null };
+var D = { devs: null, outs: null, enc: null, gpu: null, dirs: null, scanning: false, cache: null, blocked: null };
 function loadDevPref(pf) {
   Object.keys(PREF_DEV).forEach(function(k) {
     var d = PREF_DEV[k];
@@ -7646,7 +7652,18 @@ function plugTab() {
   var at = pl.at ? new Date(pl.at) : null, two2 = function(n) {
     return String(n).padStart(2, "0");
   };
-  return "<h3>プラグイン</h3>" + prefRow("形式", row$2(chk("pdPlugF", pl.vst3, "VST3", "vst3") + chk("pdPlugF", pl.clap, "CLAP", "clap"))) + prefRow("起動したとき", chk("pdPlugScan", pl.scan, "新しいプラグインを探す")) + '<div class="pgrp">探すフォルダー</div><div class="pdlist">' + dirs.map(function(d, i) {
+  if (!D.blocked) {
+    D.blocked = [];
+    HOST.sys.plugStatus().then(function(r) {
+      D.blocked = r && r.blocked || [];
+      if (D.blocked.length) again();
+    }, function() {
+    });
+  }
+  var bl = D.blocked.length ? '<div class="pgrp">止めているプラグイン</div><div class="pdlist">' + D.blocked.map(function(p) {
+    return '<div class="pdrow"><span class="pdpath" title="' + h(p) + '">' + h(p) + "</span>" + btn("解除", "pdUnblock", p, "s") + "</div>";
+  }).join("") + "</div>" : "";
+  return "<h3>プラグイン</h3>" + bl + prefRow("形式", row$2(chk("pdPlugF", pl.vst3, "VST3", "vst3") + chk("pdPlugF", pl.clap, "CLAP", "clap"))) + prefRow("起動したとき", chk("pdPlugScan", pl.scan, "新しいプラグインを探す")) + '<div class="pgrp">探すフォルダー</div><div class="pdlist">' + dirs.map(function(d, i) {
     return '<div class="pdrow"><span class="pdpath" title="' + h(d.path) + '">' + h(d.path) + "</span>" + (d.std ? '<span class="pdtag">標準</span>' : '<button class="ib" aria-label="フォルダーを削除" title="フォルダーを削除"' + A("pdDirDel", i - D.dirs.length) + ">" + ic("close", 14) + "</button>") + "</div>";
   }).join("") + '</div><div class="row" style="gap:10px;margin:10px 0 4px">' + btn("＋ フォルダーを追加", "pdDirAdd", "", "s") + btn("今すぐ探す", "pdScan", "", "s") + '<span class="mu">' + (D.scanning ? "探しています…" : pl.list ? list2.length + " 個　前回 " + two2(at.getMonth() + 1) + "/" + two2(at.getDate()) + " " + two2(at.getHours()) + ":" + two2(at.getMinutes()) : "") + "</span></div>" + (list2.length ? '<div class="pgrp">見つかったプラグイン</div><div class="pdtab"><div class="pdtr pdth"><span>使う</span><span>名前</span><span>形式</span><span>作った人</span></div>' + list2.map(function(p) {
     return '<div class="pdtr"><span><input type="checkbox" data-in="pdPlugOn" data-path="' + h(plugKey(p)) + '" aria-label="' + h(p.n) + 'を使う"' + (pl.off.indexOf(plugKey(p)) < 0 ? " checked" : "") + '></span><span title="' + h(p.path + (p.id ? "\n" + p.id : "")) + '">' + h(p.n) + (p.ver ? ' <span class="mu">' + h(p.ver) + "</span>" : "") + '</span><span class="mu">' + p.f + "</span>" + (p.err ? '<span class="t-wn" title="' + h(p.err) + '">開けません</span>' : '<span class="mu">' + h(p.v || "—") + "</span>") + "</div>";
@@ -7806,6 +7823,12 @@ function init$C() {
       PREF.plug.dirs.splice(+v, 1);
       savePref();
       again();
+    },
+    pdUnblock: function(p) {
+      HOST.sys.plugUnblock(p).then(function() {
+        D.blocked = null;
+        again();
+      });
     },
     pdCacheDel: function(v) {
       HOST.sys.cacheClear(v).then(function(n) {
@@ -15514,7 +15537,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.27.0（ブラウザ版）"], ["更新日時", "2026/12/06 18:15"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.27.0（ブラウザ版）"], ["更新日時", "2026/12/06 18:22"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -25139,7 +25162,7 @@ function stripHtml(id, kind) {
   var name = kind === "master" ? "マスター" : s.name || (kind === "bus" ? "バス" : "");
   var o = '<div class="mxs ' + kind + (on ? " sel" : "") + '" data-mxs="' + h(id) + '"' + A("mxSel", id) + '><div class="mxn"><b>' + (kind === "master" ? "M" : h(id)) + "</b><span>" + h(name) + "</span></div>" + (kind === "track" ? '<span class="mxl">入力</span>' + (armTrack() === id ? '<button class="mxslot in"' + A("audRt", "tk") + ' title="入力"><span class="nm">' + h(devName()) + "</span></button>" : '<button class="mxslot e"' + A("tarm", id) + ' aria-label="' + h(id) + ' に録音">＋</button>') : "") + '<span class="mxl">エフェクト</span>' + (s.fx || []).map(function(f) {
     var on2 = S.fxSel && S.fxSel.s === id && S.fxSel.f === f.id;
-    return '<button class="mxslot fx' + (on2 ? " on" : "") + (f.off ? " off" : "") + '"' + A("fxSel", id + "|" + f.id) + ' title="' + h(fxName(f.k)) + '"><span class="p"></span><span class="nm">' + h(fxName(f.k)) + "</span></button>";
+    return '<button class="mxslot fx' + (on2 ? " on" : "") + (f.off ? " off" : "") + '"' + A("fxSel", id + "|" + f.id) + ' title="' + h(fxLabel(f)) + '"><span class="p"></span><span class="nm">' + h(fxLabel(f)) + "</span></button>";
   }).join("") + '<button class="mxslot e" data-fxadd="' + h(id) + '"' + A("fxAddMenu", id) + ' aria-label="' + h(id) + ' にエフェクトを追加">＋</button>';
   if (kind === "track") {
     var sd = s.sends || [];
@@ -25260,8 +25283,43 @@ function dnStatus() {
   if (DN.p != null) return '<div class="mxnote">処理中 ' + Math.round(DN.p * 100) + "%</div>";
   return "";
 }
+function fxLabel(f) {
+  return f.k === "plug" ? f.n || "プラグイン" : fxName(f.k);
+}
+function plugChoices() {
+  var pl = PREF.plug || {};
+  if (!HOST || !pl.clap) return [];
+  return (pl.list || []).filter(function(p) {
+    return p.fx && !p.err && p.id && String(p.f).toLowerCase() === "clap" && (pl.off || []).indexOf(plugKey(p)) < 0;
+  });
+}
+var PLST = { blocked: [], failed: {}, sig: "" };
+function plugRefresh(delay) {
+  if (!HOST || !HOST.sys || !HOST.sys.plugStatus) return;
+  setTimeout(function() {
+    HOST.sys.plugStatus().then(function(r) {
+      var sig2 = JSON.stringify(r || {});
+      if (sig2 === PLST.sig) return;
+      PLST.blocked = r && r.blocked || [];
+      PLST.failed = r && r.failed || {};
+      PLST.sig = sig2;
+      if (S.page === "audio" && S.fxSel) draw();
+    }, function() {
+    });
+  }, delay || 0);
+}
+function plugInspector(f) {
+  var o = row("名前", "<span>" + h(f.n || "—") + "</span>") + row("作った人", "<span>" + h(f.v || "—") + "</span>") + row("形式", "<span>" + h(String(f.fmt || "").toUpperCase()) + "</span>");
+  o += row("場所", '<span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="' + h(f.path || "") + '">' + h(String(f.path || "").split(/[\\/]/).pop()) + "</span>");
+  if (!HOST) return o + '<div class="mxnote t-wn">ブラウザ版では鳴りません</div>';
+  if (PLST.blocked.indexOf(f.path) >= 0) return o + '<div class="mxnote"><span class="t-er">落ちたことがあるため止めています</span>' + btn("解除", "plugUnblock", f.path, "s") + "</div>";
+  var e = PLST.failed[f.path + "#" + f.pid];
+  if (e) return o + '<div class="mxnote"><span class="t-er">開けません：' + h(e) + "</span>" + btn("もう一度試す", "plugUnblock", f.path, "s") + "</div>";
+  return o;
+}
 function fxInspector(sid, f) {
   var k = f.k, o = "";
+  if (k === "plug") o += plugInspector(f);
   if (k === "eq") o += '<div style="padding:10px 16px 4px">' + eqCurve(f) + "</div>";
   if (k === "dn") o += dnStatus();
   if (k === "duck") {
@@ -25278,7 +25336,7 @@ function fxInspector(sid, f) {
   });
   var L = stripOf(sid).fx, i = L.indexOf(f);
   var foot = '<div class="row mxfoot"><button class="b s' + (f.off ? " on" : "") + '" aria-pressed="' + !!f.off + '"' + A("fxBypass", sid + "|" + f.id) + ">バイパス</button>" + btn("上へ", "fxMove", sid + "|" + f.id + "|-1", "s" + (i <= 0 || f.k === "dn" || L[i - 1].k === "dn" ? " dis" : "")) + btn("下へ", "fxMove", sid + "|" + f.id + "|1", "s" + (i >= L.length - 1 || f.k === "dn" ? " dis" : "")) + '<span class="grow"></span>' + btn("削除", "fxDel", sid + "|" + f.id, "s") + "</div>";
-  return '<div class="ph"><span class="t">' + h(fxName(k)) + '</span><span class="x">' + stripTitle(sid) + '</span></div><div class="scroll" style="flex:1;padding-top:6px">' + o + "</div>" + foot;
+  return '<div class="ph"><span class="t">' + h(fxLabel(f)) + '</span><span class="x">' + stripTitle(sid) + '</span></div><div class="scroll" style="flex:1;padding-top:6px">' + o + "</div>" + foot;
 }
 function inspector() {
   if (S.fxSel) {
@@ -25679,6 +25737,8 @@ function init$8() {
       S.fxSel = { s: q[0], f: q[1] };
       S.audRt = "tr";
       draw();
+      var f = fxOf(q[0], q[1]);
+      if (f && f.k === "plug") plugRefresh();
     },
     fxAddMenu: function(id) {
       var el = document.querySelector('[data-fxadd="' + id + '"]'), r = el ? el.getBoundingClientRect() : { left: 200, bottom: 200 };
@@ -25691,11 +25751,45 @@ function init$8() {
           return f.k === k;
         });
       };
-      openCx(r.left, r.bottom + 2, [{ h: "エフェクトを追加" }].concat(kinds.map(function(k) {
+      var items2 = [{ h: "エフェクトを追加" }].concat(kinds.map(function(k) {
         return [fxName(k), "fxAdd@" + id + "|" + k, "", false];
       }).filter(function(x, i) {
         return !(kinds[i] === "dn" && has("dn"));
-      })));
+      }));
+      var pls = plugChoices();
+      if (pls.length) items2 = items2.concat([{ h: "プラグイン" }], pls.map(function(p) {
+        return [p.n + (p.v ? "（" + p.v + "）" : ""), "fxPlug@" + id + "|" + plugKey(p), "", false];
+      }));
+      openCx(r.left, r.bottom + 2, items2);
+    },
+    fxPlug: function(v) {
+      var i = v.indexOf("|"), sid = v.slice(0, i), key = v.slice(i + 1), s = stripOf(sid);
+      var p = plugChoices().filter(function(x) {
+        return plugKey(x) === key;
+      })[0];
+      if (!s || !p) return;
+      mark();
+      s.fx = s.fx || [];
+      var f = newFx("plug", s.fx);
+      f.fmt = String(p.f).toLowerCase();
+      f.path = p.path;
+      f.pid = p.id;
+      f.n = p.n;
+      if (p.v) f.v = p.v;
+      s.fx.push(f);
+      S.mxSel = sid;
+      S.fxSel = { s: sid, f: f.id };
+      S.audRt = "tr";
+      changed();
+      plugRefresh(1500);
+    },
+    plugUnblock: function(path) {
+      if (!HOST) return;
+      HOST.sys.plugUnblock(path).then(function() {
+        NA.sig = "";
+        naSync();
+        plugRefresh(1500);
+      });
     },
     fxAdd: function(v) {
       var q = v.split("|"), s = stripOf(q[0]);

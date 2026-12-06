@@ -11,3 +11,8 @@ clap-sys = "0.6"
 libloading = "0.8"
 serde = { workspace = true }
 serde_json.workspace = true
+matsuko-audio = { path = "../matsuko-audio" }
+base64 = "0.22"
+
+[dev-dependencies]
+matsuko-core = { path = "../matsuko-core" }

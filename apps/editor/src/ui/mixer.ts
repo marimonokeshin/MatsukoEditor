@@ -21,7 +21,8 @@ import { HOST } from './desktop';
 import { RC, armTrack } from './recorder';
 import { aiHas, aiRefresh } from './aiParts';
 import { openCx } from './menus';
-import { openPrefs } from './prefs';
+import { openPrefs, PREF } from './prefs';
+import { plugKey } from './prefsDev';
 import { setPw } from './panels';
 import { clipActs, clipSection, initClip } from './clipPanel';
 import { paintTrack, tAt, viewSel, yAt } from './audioTl';
@@ -69,7 +70,7 @@ function stripHtml(id, kind) {
   var o = '<div class="mxs ' + kind + (on ? ' sel' : '') + '" data-mxs="' + h(id) + '"' + A('mxSel', id) + '>' +
     '<div class="mxn"><b>' + (kind === 'master' ? 'M' : h(id)) + '</b><span>' + h(name) + '</span></div>' +
     (kind === 'track' ? '<span class="mxl">入力</span>' + (armTrack() === id ? '<button class="mxslot in"' + A('audRt', 'tk') + ' title="入力"><span class="nm">' + h(devName()) + '</span></button>' : '<button class="mxslot e"' + A('tarm', id) + ' aria-label="' + h(id) + ' に録音">＋</button>') : '') +
-    '<span class="mxl">エフェクト</span>' + (s.fx || []).map(function (f) { var on = S.fxSel && S.fxSel.s === id && S.fxSel.f === f.id; return '<button class="mxslot fx' + (on ? ' on' : '') + (f.off ? ' off' : '') + '"' + A('fxSel', id + '|' + f.id) + ' title="' + h(fxName(f.k)) + '"><span class="p"></span><span class="nm">' + h(fxName(f.k)) + '</span></button>'; }).join('') +
+    '<span class="mxl">エフェクト</span>' + (s.fx || []).map(function (f) { var on = S.fxSel && S.fxSel.s === id && S.fxSel.f === f.id; return '<button class="mxslot fx' + (on ? ' on' : '') + (f.off ? ' off' : '') + '"' + A('fxSel', id + '|' + f.id) + ' title="' + h(fxLabel(f)) + '"><span class="p"></span><span class="nm">' + h(fxLabel(f)) + '</span></button>'; }).join('') +
     '<button class="mxslot e" data-fxadd="' + h(id) + '"' + A('fxAddMenu', id) + ' aria-label="' + h(id) + ' にエフェクトを追加">＋</button>';
   if (kind === 'track') {
     var sd = s.sends || [];
@@ -137,8 +138,39 @@ function dnStatus() {
   if (DN.p != null) return '<div class="mxnote">処理中 ' + Math.round(DN.p * 100) + '%</div>';
   return '';
 }
+/* ---- プラグイン（段階 5-3。デスクトップ版だけ） ---- */
+function fxLabel(f) { return f.k === 'plug' ? (f.n || 'プラグイン') : fxName(f.k); }
+/** 差せるプラグイン（エフェクトで、開けて、環境設定で使うことにしているもの。いまは CLAP だけ） */
+function plugChoices() {
+  var pl = PREF.plug || {};
+  if (!HOST || !pl.clap) return [];
+  return (pl.list || []).filter(function (p) { return p.fx && !p.err && p.id && String(p.f).toLowerCase() === 'clap' && (pl.off || []).indexOf(plugKey(p)) < 0; });
+}
+/** 止めているもの・開けなかったもの（Rust から） */
+var PLST = { blocked: [], failed: {}, sig: '' };
+function plugRefresh(delay) {
+  if (!HOST || !HOST.sys || !HOST.sys.plugStatus) return;
+  setTimeout(function () {
+    HOST.sys.plugStatus().then(function (r) {
+      var sig = JSON.stringify(r || {}); if (sig === PLST.sig) return;
+      PLST.blocked = (r && r.blocked) || []; PLST.failed = (r && r.failed) || {}; PLST.sig = sig;
+      if (S.page === 'audio' && S.fxSel) draw();
+    }, function () {});
+  }, delay || 0);
+}
+function plugInspector(f) {
+  var o = row('名前', '<span>' + h(f.n || '—') + '</span>') + row('作った人', '<span>' + h(f.v || '—') + '</span>') + row('形式', '<span>' + h(String(f.fmt || '').toUpperCase()) + '</span>');
+  o += row('場所', '<span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="' + h(f.path || '') + '">' + h(String(f.path || '').split(/[\\/]/).pop()) + '</span>');
+  if (!HOST) return o + '<div class="mxnote t-wn">ブラウザ版では鳴りません</div>';
+  if (PLST.blocked.indexOf(f.path) >= 0) return o + '<div class="mxnote"><span class="t-er">落ちたことがあるため止めています</span>' + btn('解除', 'plugUnblock', f.path, 's') + '</div>';
+  var e = PLST.failed[f.path + '#' + f.pid];
+  if (e) return o + '<div class="mxnote"><span class="t-er">開けません：' + h(e) + '</span>' + btn('もう一度試す', 'plugUnblock', f.path, 's') + '</div>';
+  return o;
+}
+
 function fxInspector(sid, f) {
   var k = f.k, o = '';
+  if (k === 'plug') o += plugInspector(f);
   if (k === 'eq') o += '<div style="padding:10px 16px 4px">' + eqCurve(f) + '</div>';
   if (k === 'dn') o += dnStatus();
   if (k === 'duck') {
@@ -152,7 +184,7 @@ function fxInspector(sid, f) {
   var L = stripOf(sid).fx, i = L.indexOf(f);
   var foot = '<div class="row mxfoot">' + '<button class="b s' + (f.off ? ' on' : '') + '" aria-pressed="' + !!f.off + '"' + A('fxBypass', sid + '|' + f.id) + '>バイパス</button>' +
     btn('上へ', 'fxMove', sid + '|' + f.id + '|-1', 's' + (i <= 0 || f.k === 'dn' || L[i - 1].k === 'dn' ? ' dis' : '')) + btn('下へ', 'fxMove', sid + '|' + f.id + '|1', 's' + (i >= L.length - 1 || f.k === 'dn' ? ' dis' : '')) + '<span class="grow"></span>' + btn('削除', 'fxDel', sid + '|' + f.id, 's') + '</div>';
-  return '<div class="ph"><span class="t">' + h(fxName(k)) + '</span><span class="x">' + stripTitle(sid) + '</span></div><div class="scroll" style="flex:1;padding-top:6px">' + o + '</div>' + foot;
+  return '<div class="ph"><span class="t">' + h(fxLabel(f)) + '</span><span class="x">' + stripTitle(sid) + '</span></div><div class="scroll" style="flex:1;padding-top:6px">' + o + '</div>' + foot;
 }
 
 /** 右のパネルの「トラック」の中身（エフェクトを選んでいれば、その設定） */
@@ -351,13 +383,26 @@ export function init() {
   initClip(); initAuto(); initAtl();
   Object.assign(ACT, clipActs(), autoActs(), atlActs(), opsActs(), {
     mxSel: function (v) { if (S.mxSel === v && !S.fxSel && S.audRt !== 'tk') return; S.mxSel = v; S.fxSel = null; S.audRt = 'tr'; draw(); },
-    fxSel: function (v) { var q = v.split('|'); S.mxSel = q[0]; S.fxSel = { s: q[0], f: q[1] }; S.audRt = 'tr'; draw(); },
+    fxSel: function (v) { var q = v.split('|'); S.mxSel = q[0]; S.fxSel = { s: q[0], f: q[1] }; S.audRt = 'tr'; draw(); var f = fxOf(q[0], q[1]); if (f && f.k === 'plug') plugRefresh(); },
     fxAddMenu: function (id) {
       var el = document.querySelector('[data-fxadd="' + id + '"]'), r = el ? el.getBoundingClientRect() : { left: 200, bottom: 200 };
       var track = !!T(id), kinds = FX_KINDS.filter(function (k) { return track || TRACK_ONLY.indexOf(k) < 0; });
       var has = function (k) { var s = stripOf(id); return (s.fx || []).some(function (f) { return f.k === k; }); };
-      openCx(r.left, r.bottom + 2, [{ h: 'エフェクトを追加' }].concat(kinds.map(function (k) { return [fxName(k), 'fxAdd@' + id + '|' + k, '', false]; }).filter(function (x, i) { return !(kinds[i] === 'dn' && has('dn')); })));
+      var items = [{ h: 'エフェクトを追加' }].concat(kinds.map(function (k) { return [fxName(k), 'fxAdd@' + id + '|' + k, '', false]; }).filter(function (x, i) { return !(kinds[i] === 'dn' && has('dn')); }));
+      var pls = plugChoices();
+      if (pls.length) items = items.concat([{ h: 'プラグイン' }], pls.map(function (p) { return [p.n + (p.v ? '（' + p.v + '）' : ''), 'fxPlug@' + id + '|' + plugKey(p), '', false]; }));
+      openCx(r.left, r.bottom + 2, items);
     },
+    fxPlug: function (v) {
+      var i = v.indexOf('|'), sid = v.slice(0, i), key = v.slice(i + 1), s = stripOf(sid);
+      var p = plugChoices().filter(function (x) { return plugKey(x) === key; })[0];
+      if (!s || !p) return;
+      mark(); s.fx = s.fx || [];
+      var f = newFx('plug', s.fx); f.fmt = String(p.f).toLowerCase(); f.path = p.path; f.pid = p.id; f.n = p.n; if (p.v) f.v = p.v;
+      s.fx.push(f);
+      S.mxSel = sid; S.fxSel = { s: sid, f: f.id }; S.audRt = 'tr'; changed(); plugRefresh(1500);
+    },
+    plugUnblock: function (path) { if (!HOST) return; HOST.sys.plugUnblock(path).then(function () { NA.sig = ''; naSync(); plugRefresh(1500); }); },
     fxAdd: function (v) {
       var q = v.split('|'), s = stripOf(q[0]); if (!s) return; mark(); s.fx = s.fx || [];
       var f = newFx(q[1], s.fx);

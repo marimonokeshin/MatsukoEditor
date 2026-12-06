@@ -2359,8 +2359,11 @@ dependencies = [
 name = "matsuko-plug"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "clap-sys",
  "libloading 0.8.9",
+ "matsuko-audio",
+ "matsuko-core",
  "serde",
  "serde_json",
 ]

@@ -119,6 +119,13 @@ fn build(p: &Project, dir: &Path) -> Mix {
     })
 }
 
+/// プレビュー用：プラグインも差す
+fn build_live(p: &Project, dir: &Path) -> Mix {
+    let mut m = build(p, dir);
+    crate::plug::attach_live(&mut m);
+    m
+}
+
 /// 1 つ作る。model はノイズ除去のモデル（はじめて要るときに開く）
 fn run_job(
     app: &AppHandle,
@@ -164,7 +171,12 @@ pub fn mix_for_export(
         }
     }
     progress(1.0);
-    Ok(build(p, &dir))
+    let mut m = build(p, &dir);
+    let errs = crate::plug::attach_fresh(&mut m);
+    if !errs.is_empty() {
+        return Err(format!("プラグインを開けません（{}）", errs.join("、")));
+    }
+    Ok(m)
 }
 
 /* ---------------- プレビュー ---------------- */
@@ -414,7 +426,7 @@ pub async fn audio_set(app: AppHandle, project: Project) -> usize {
     let dir = pcm_dir(&app);
     let dn = crate::dfn::installed(&app);
     let todo = missing(&project, &dir, dn);
-    let mix = build(&project, &dir);
+    let mix = build_live(&project, &dir);
     {
         let mut g = eng.project.lock().unwrap();
         g.0 += 1;
@@ -455,13 +467,13 @@ pub async fn audio_set(app: AppHandle, project: Project) -> usize {
                 }
                 let latest = proj.lock().unwrap().1.clone();
                 if let Some(lp) = latest {
-                    app2.state::<AudioEngine>().push(build(&lp, &dir));
+                    app2.state::<AudioEngine>().push(build_live(&lp, &dir));
                 }
             }
             let _ = app2.emit("audio-prep", serde_json::json!({"left": 0}));
             busy.store(false, Ordering::SeqCst);
             if let Some(lp) = proj.lock().unwrap().1.clone() {
-                app2.state::<AudioEngine>().push(build(&lp, &dir));
+                app2.state::<AudioEngine>().push(build_live(&lp, &dir));
             }
         });
     }

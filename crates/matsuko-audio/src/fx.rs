@@ -4,12 +4,13 @@
 //! ブラウザ版は apps/editor/src/core/fxdsp.ts に同じ計算がある（AudioWorklet で動かす）。
 //! 項目と初期値・範囲は apps/editor/src/core/fxdefs.json（画面と共通）。
 //! ノイズ除去（dn）はここでは処理しない（素材ごとに先に処理したものを使う。denoise.rs）。
+//! プラグイン（plug）は、アプリが作ったもの（`ExtFx`）を `Mix::attach` で差す（docs/plugin-plan.md）。
 
 #![allow(clippy::needless_range_loop)]
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde_json::Value;
 
@@ -43,6 +44,57 @@ pub fn defs() -> &'static Defs {
     })
 }
 
+/// 外から差すエフェクト（プラグイン）。音のスレッドから呼ぶ
+pub trait ExtFx: Send {
+    /// buf（左右交互）をその場で処理する
+    fn run(&mut self, buf: &mut [f32]);
+    /// 再生の位置が飛んだとき
+    fn reset(&mut self);
+}
+
+/// 外から差すエフェクトの持ち手。同じものかは、指す先が同じかで決める
+#[derive(Clone)]
+pub struct ExtHandle(pub Arc<Mutex<Box<dyn ExtFx>>>);
+impl ExtHandle {
+    pub fn new(f: impl ExtFx + 'static) -> Self {
+        Self(Arc::new(Mutex::new(Box::new(f))))
+    }
+}
+impl std::fmt::Debug for ExtHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ExtHandle({:p})", Arc::as_ptr(&self.0))
+    }
+}
+impl PartialEq for ExtHandle {
+    fn eq(&self, o: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &o.0)
+    }
+}
+
+/// プラグインのエフェクトの中身（model の Fx の fmt・path・pid・st）
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PlugRef {
+    /// clap・vst3
+    pub fmt: String,
+    pub path: String,
+    /// プラグインの id
+    pub pid: String,
+    /// 状態（base64）
+    pub st: String,
+}
+impl PlugRef {
+    fn from_model(f: &matsuko_core::model::Fx) -> Option<Self> {
+        let s = |n: &str| f.p.get(n).and_then(Value::as_str).unwrap_or("").to_string();
+        let r = Self {
+            fmt: s("fmt"),
+            path: s("path"),
+            pid: s("pid"),
+            st: s("st"),
+        };
+        (!r.path.is_empty()).then_some(r)
+    }
+}
+
 /// 画面の 1 つのエフェクト（種類・項目）。範囲の外の値は範囲に収める
 #[derive(Debug, Clone, PartialEq)]
 pub struct Spec {
@@ -51,15 +103,28 @@ pub struct Spec {
     pub p: BTreeMap<String, f64>,
     /// ダッキングのきっかけにするトラックの番号
     pub key: Option<usize>,
+    /// プラグイン（kind が plug のとき）と、差したもの（差すまでは None で、鳴らさない）
+    pub plug: Option<PlugRef>,
+    pub ext: Option<ExtHandle>,
 }
 
 impl Spec {
     /// model の Fx から（使えない種類・止めているものは None）
     pub fn from_model(f: &matsuko_core::model::Fx) -> Option<Self> {
-        let d = defs().get(&f.k)?;
         if f.off {
             return None;
         }
+        if f.k == "plug" {
+            return Some(Self {
+                id: f.id.clone(),
+                kind: f.k.clone(),
+                p: BTreeMap::new(),
+                key: None,
+                plug: Some(PlugRef::from_model(f)?),
+                ext: None,
+            });
+        }
+        let d = defs().get(&f.k)?;
         let p = d
             .iter()
             .map(|(n, a)| {
@@ -72,6 +137,8 @@ impl Spec {
             kind: f.k.clone(),
             p,
             key: None,
+            plug: None,
+            ext: None,
         })
     }
     pub fn get(&self, n: &str) -> f64 {
@@ -594,6 +661,7 @@ enum Dsp {
     Rev(Box<Rev>),
     Dly(Dly),
     Duck(Duck),
+    Ext(ExtHandle),
 }
 
 /// 動いているエフェクト 1 つ（状態を持つ）
@@ -615,6 +683,7 @@ impl Fx {
             "rev" => Dsp::Rev(Box::default()),
             "dly" => Dsp::Dly(Dly::default()),
             "duck" => Dsp::Duck(Duck::default()),
+            "plug" => Dsp::Ext(spec.ext.clone()?),
             _ => return None,
         };
         let mut f = Self {
@@ -635,6 +704,11 @@ impl Fx {
             Dsp::Rev(d) => d.set(s),
             Dsp::Dly(d) => d.set(s),
             Dsp::Duck(d) => d.set(s),
+            Dsp::Ext(h) => {
+                if let Some(n) = &s.ext {
+                    *h = n.clone();
+                }
+            }
         }
         self.spec = s.clone();
     }
@@ -661,6 +735,11 @@ impl Fx {
                 d.det = 0.0;
                 d.g = 0.0;
             }
+            Dsp::Ext(h) => {
+                if let Ok(mut g) = h.0.lock() {
+                    g.reset();
+                }
+            }
         }
     }
     /// buf（左右交互）を処理する。key はダッキングのきっかけの音
@@ -674,11 +753,17 @@ impl Fx {
             Dsp::Rev(d) => d.run(buf),
             Dsp::Dly(d) => d.run(buf),
             Dsp::Duck(d) => d.run(buf, key),
+            // 画面の側がつかんでいる間は、そのまま通す（音のスレッドを待たせない）
+            Dsp::Ext(h) => {
+                if let Ok(mut g) = h.0.try_lock() {
+                    g.run(buf);
+                }
+            }
         }
     }
     /// 残響・やまびこのように、入力がなくても音が続くもの
     pub fn tails(&self) -> bool {
-        matches!(self.dsp, Dsp::Rev(_) | Dsp::Dly(_))
+        matches!(self.dsp, Dsp::Rev(_) | Dsp::Dly(_) | Dsp::Ext(_))
     }
 }
 
