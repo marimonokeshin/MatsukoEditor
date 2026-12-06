@@ -99,7 +99,9 @@ pub fn run() {
                 }
                 let scale = w.scale_factor().unwrap_or(1.0);
                 let pos = position.to_logical::<f64>(scale);
-                media::on_drop(w.app_handle(), paths, pos.x, pos.y);
+                // OS のドラッグの処理の中（Windows では終わるまで抜けない）で重いことをしないよう、別のスレッドで知らせる
+                let (app, paths) = (w.app_handle().clone(), paths.clone());
+                std::thread::spawn(move || media::on_drop(&app, &paths, pos.x, pos.y));
             }
         })
         .invoke_handler(tauri::generate_handler![

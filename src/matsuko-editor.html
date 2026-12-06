@@ -15586,7 +15586,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.28.0（ブラウザ版）"], ["更新日時", "2026/12/06 19:11"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.29.0（ブラウザ版）"], ["更新日時", "2026/12/06 19:58"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -19005,14 +19005,26 @@ function init$g() {
       if (S.page === "edit") draw();
     }).catch(function() {
     });
+    var dropT = 0, dropAt = 0, dropHide = function() {
+      clearTimeout(dropT);
+      document.getElementById("drop").hidden = true;
+    };
     HOST.onFileDrag(function(e) {
       var ov = document.getElementById("drop");
-      if (e.type === "over") ov.hidden = false;
-      else if (e.type === "leave") ov.hidden = true;
+      if (e.type === "over") {
+        if (Date.now() - dropAt < 800) return;
+        ov.hidden = false;
+        clearTimeout(dropT);
+        dropT = setTimeout(dropHide, 1500);
+      } else if (e.type === "leave") dropHide();
       else {
-        ov.hidden = true;
-        importPaths(e.paths || []);
-        if (S.page !== "media" && S.page !== "edit" && S.page !== "cut") go("media");
+        dropAt = Date.now();
+        dropHide();
+        var ps2 = e.paths || [];
+        setTimeout(function() {
+          importPaths(ps2);
+          if (ps2.length && S.page !== "media" && S.page !== "edit" && S.page !== "cut") go("media");
+        }, 0);
       }
     });
     addEventListener("pagehide", function() {

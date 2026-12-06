@@ -128,8 +128,14 @@ if(HOST){HOST.media.onJob(onJob);
   addEventListener('error',function(e){try{HOST.log.write('error','ui: '+(e.message||'')+' @ '+(e.filename||'')+':'+(e.lineno||''));}catch(x){}});
   addEventListener('unhandledrejection',function(e){try{var r=e.reason;HOST.log.write('error','ui promise: '+(r&&r.message?r.message:String(r)));}catch(x){}});
   if(HOST.systemFonts)HOST.systemFonts().then(function(v){setSystemFonts(v||[]);if(S.page==='edit')draw();}).catch(function(){});
-  HOST.onFileDrag(function(e){var ov=document.getElementById('drop');if(e.type==='over')ov.hidden=false;else if(e.type==='leave')ov.hidden=true;
-    else{ov.hidden=true;importPaths(e.paths||[]);if(S.page!=='media'&&S.page!=='edit'&&S.page!=='cut')go('media');}});
+  /* ドロップの枠：落としたあとに遅れて届く over では出し直さない。over が来なくなったら消す（残ったままにしない） */
+  var dropT=0,dropAt=0,dropHide=function(){clearTimeout(dropT);document.getElementById('drop').hidden=true;};
+  HOST.onFileDrag(function(e){var ov=document.getElementById('drop');
+    if(e.type==='over'){if(Date.now()-dropAt<800)return;ov.hidden=false;clearTimeout(dropT);dropT=setTimeout(dropHide,1500);}
+    else if(e.type==='leave')dropHide();
+    else{dropAt=Date.now();dropHide();var ps=e.paths||[];
+      /* 読み込みは、知らせを受け終わってから始める */
+      setTimeout(function(){importPaths(ps);if(ps.length&&S.page!=='media'&&S.page!=='edit'&&S.page!=='cut')go('media');},0);}});
   addEventListener('pagehide',function(){saveNow();});}
 else queryLocalFontsIfGranted().then(function(ok){if(ok&&S.page==='edit')draw();});
 }

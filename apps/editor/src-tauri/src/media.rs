@@ -81,6 +81,7 @@ pub fn on_drop(app: &AppHandle, paths: &[PathBuf], x: f64, y: f64) {
             list.push(p.to_string_lossy().into_owned());
         }
     }
+    log::info!("ドロップされたファイル：{} 件", list.len());
     let _ = app.emit("files-dropped", json!({"paths": list, "x": x, "y": y}));
 }
 

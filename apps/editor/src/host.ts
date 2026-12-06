@@ -438,7 +438,8 @@ const host: Host = {
     await getCurrentWebview().onDragDropEvent((e) => {
       const p = e.payload;
       if (p.type === 'enter' || p.type === 'over') fn({ type: 'over', x: p.position.x, y: p.position.y });
-      else if (p.type === 'leave') fn({ type: 'leave' });
+      // 落としたときも枠を消す（ファイルは "files-dropped" で受ける）
+      else fn({ type: 'leave' });
     });
   },
 };
