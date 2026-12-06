@@ -74,9 +74,24 @@ function level(e) {
   RC.lv = [Math.max(e.l, RC.lv[0] * 0.8), Math.max(e.r, RC.lv[1] * 0.8)]; RC.t = e.t;
   [0, 1].forEach(function (i) { var el = document.querySelector('[data-lvl="' + i + '"]'); if (el) el.style.width = lvPct(RC.lv[i]) + '%'; });
   var t = document.querySelector('[data-rec]'); if (t) t.textContent = tc(e.t);
+  /* タイムラインの録音中の帯と、プレビューの下の帯を伸ばす */
+  [].forEach.call(document.querySelectorAll('[data-reclive]'), function (el) {
+    var pps = +el.dataset.reclive; if (pps > 0) el.style.width = Math.max(2, e.t * pps).toFixed(1) + 'px';
+    else { var d = +el.dataset.dur || 1; el.style.width = Math.min(100, e.t / d * 100).toFixed(3) + '%'; }
+  });
 }
 
 /* ---------- 録る ---------- */
+/** 録音するトラック（R）。選んでいなければ、名前が NA・ナレーションの音声トラック、なければ最初の音声トラック */
+export function armTrack() {
+  var L = P.tracks.filter(function (t) { return t.kind === 'a'; });
+  if (S.recTr && L.some(function (t) { return t.id === S.recTr; })) return S.recTr;
+  var na = L.filter(function (t) { return /^(NA|ナレーション)/.test(t.name || ''); })[0] || L[0];
+  return na ? na.id : null;
+}
+/* 録音を始めたら、真ん中をプレビューにし、右のパネルをテイクにする。止めたら真ん中を元に戻す（テイクはそのまま見せる） */
+function viewRec() { if (RC.view == null) RC.view = S.audView || 'tl'; S.audView = 'pv'; S.audRt = 'tk'; }
+function viewBack() { if (RC.view == null) return; S.audView = RC.view; RC.view = null; }
 /** 今の台本行（台本がなければ null） */
 export function recRow() { var r = S.recRow && rowById(S.recRow); return r && !r.deleted ? r : null; }
 /** テイク（録った素材）。台本行を選んでいればその行のもの、なければ全部 */
@@ -95,16 +110,17 @@ export function recStart() {
   var ready = HOST ? ensureProject() : Promise.resolve();
   var count = S.countin ? 3 : 0;
   RC.row = S.recRow || null;
+  viewRec(); draw();
   ready.then(function () {
     if (!count) return go();
     /* カウントイン：3、2、1 のあとで録り始める（その間に停止を押したらやめる） */
     RC.cancel = false; RC.count = count; draw();
     var iv = setInterval(function () {
-      if (RC.cancel) { clearInterval(iv); RC.cancel = false; RC.count = 0; draw(); return; }
+      if (RC.cancel) { clearInterval(iv); RC.cancel = false; RC.count = 0; viewBack(); draw(); return; }
       RC.count--;
       if (RC.count <= 0) { clearInterval(iv); go(); } else draw();
     }, 1000);
-  }).catch(function (e) { toast(String(e)); });
+  }).catch(function (e) { viewBack(); toast(String(e)); draw(); });
   function go() {
     RC.count = 0;
     var nm = takeName(recRow());
@@ -115,13 +131,14 @@ export function recStart() {
       /* 動画に合わせて録音：再生ヘッドの位置から再生する */
       if (RC.at != null && P.clips.length) progPlay();
       draw();
-    }).catch(function (e) { toast('録音を始められませんでした：' + (e && e.message || e)); draw(); });
+    }).catch(function (e) { viewBack(); toast('録音を始められませんでした：' + (e && e.message || e)); draw(); });
   }
 }
 export function recStop() {
   if (RC.count) { RC.cancel = true; return; }
   if (!RC.on) return;
   RC.on = false; if (E.playing) progStop();
+  viewBack(); draw();
   var nm = RC.name, at = RC.at, row = RC.row;
   var p = HOST ? HOST.rec.stop() : webStop();
   p.then(function (r) {
@@ -153,8 +170,10 @@ export function playTake(id) {
   a.play().catch(function () { RC.play = null; RC.playId = null; draw(); }); draw();
 }
 export function adopt(id) { var m = M(id); if (!m) return; mark(); rowTakes(m.take && m.take.row).forEach(function (x) { delete x.adopt; }); m.adopt = 1; S.takeSel = id; changed(); }
-/** 置く音声トラック：名前が NA・ナレーションのトラック → あいている音声トラック → 新しい音声トラック */
+/** 置く音声トラック：録音するトラック（R） → 名前が NA・ナレーションのトラック → あいている音声トラック → 新しい音声トラック */
 function narrationTrack(a, b) {
+  var arm = T(armTrack());
+  if (arm && !arm.lock && !busy(P, arm.id, a, b)) return arm.id;
   var L = P.tracks.filter(function (t) { return t.kind === 'a' && !t.lock; });
   var na = L.filter(function (t) { return /^(NA|ナレーション)/.test(t.name || ''); });
   var free = na.concat(L).filter(function (t) { return !busy(P, t.id, a, b); })[0];

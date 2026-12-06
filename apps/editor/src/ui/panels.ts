@@ -17,6 +17,9 @@ export function splitter(k, side) {
   return '<div class="split ' + side + '" data-split="' + k + '" role="separator" aria-orientation="vertical" aria-label="パネルの幅" title="ドラッグで幅を変える（ダブルクリックで元に戻す）"></div>';
 }
 
+/** パネルをたたむ・開く（k：audC など。1 でたたむ） */
+export function setPw(k, v) { if (v) PW[k] = v; else delete PW[k]; save(); }
+
 /* プレビューの高さ（上下の境目をドラッグ）。k は editP・fxP。覚えるのは元の高さとの差（px） */
 export function pvd(k) { return PW[k] || 0; }
 /** 高さが変わる部品の高さ（base：元の高さ px） */
@@ -49,7 +52,7 @@ function clamp(k, w) {
 function save() { try { localStorage.setItem('matsuko.panels', JSON.stringify(PW)); } catch (e) {} }
 
 export function init() {
-  PW_DEF = { editL: 250, editR: 320, fxL: 260, fxR: 320, editP: 0, fxP: 0, fxS: 0 };
+  PW_DEF = { editL: 250, editR: 320, fxL: 260, fxR: 320, editP: 0, fxP: 0, fxS: 0, audL: 280, audR: 300, audC: 0 };
   PW = {};
   try {
     var o = JSON.parse(localStorage.getItem('matsuko.panels') || '{}');
