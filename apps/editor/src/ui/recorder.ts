@@ -191,7 +191,7 @@ export function recTop() {
 /* ---------- 試聴・採用・配置 ---------- */
 export function playTake(id) {
   if (RC.play) { try { RC.play.pause(); } catch (e) {} RC.play = null; var was = RC.playId; RC.playId = null; if (was === id || !id) { draw(); return; } }
-  var m = id && M(id); if (!m || !m.url) { draw(); return; }
+  var m = id && M(id); if (!m || !m.url) { if (m) toast('音のファイルがありません'); draw(); return; }
   var a = new Audio(m.url); RC.play = a; RC.playId = id; a.onended = function () { RC.play = null; RC.playId = null; draw(); };
   a.play().catch(function () { RC.play = null; RC.playId = null; draw(); }); draw();
 }

@@ -13361,7 +13361,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.25.0（ブラウザ版）"], ["更新日時", "2026/12/06 14:23"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.25.0（ブラウザ版）"], ["更新日時", "2026/12/06 14:42"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -14448,6 +14448,7 @@ function playTake(id) {
   }
   var m = id && M(id);
   if (!m || !m.url) {
+    if (m) toast("音のファイルがありません");
     draw();
     return;
   }
@@ -23536,8 +23537,8 @@ function audioList() {
   });
   if (!L.length) return '<div class="mu" style="padding:16px">音声ファイルがありません</div>';
   return L.map(function(m) {
-    var on = S.media === m.id;
-    return '<div class="li alst' + (on ? " selr" : "") + '" role="button" tabindex="0"' + A("audMedia", m.id) + ' title="' + h(m.f || m.n) + '"><span class="alst-n">' + h(m.n) + '</span><span class="mu">' + tc(m.d || 0) + '</span><span class="alst-w">' + waveOf(m, 0, m.d || 1, 200, "currentColor") + '</span><span class="row" style="gap:4px;justify-content:flex-end"><button class="ib" aria-label="' + h(m.n) + 'を試聴" title="試聴"' + A("mPlay", m.id) + ">" + ic("play", 12) + '</button><button class="ib" aria-label="' + h(m.n) + 'をタイムラインに配置" title="タイムラインに配置"' + A("addtl", m.id) + ">" + ic("plus", 12) + "</button></span></div>";
+    var on = S.media === m.id, pl = RC.playId === m.id;
+    return '<div class="li alst' + (on ? " selr" : "") + '" role="button" tabindex="0"' + A("audMedia", m.id) + ' title="' + h(m.f || m.n) + '"><span class="alst-n">' + h(m.n) + '</span><span class="mu">' + tc(m.d || 0) + '</span><span class="alst-w">' + waveOf(m, 0, m.d || 1, 200, "currentColor") + '</span><span class="row" style="gap:4px;justify-content:flex-end"><button class="ib' + (pl ? " on" : "") + '" aria-label="' + h(m.n) + "を" + (pl ? "止める" : "試聴") + '" title="' + (pl ? "止める" : "試聴") + '"' + A("takePlay", m.id) + ">" + ic(pl ? "stop" : "play", 12) + '</button><button class="ib" aria-label="' + h(m.n) + 'をタイムラインに配置" title="タイムラインに配置"' + A("addtl", m.id) + ">" + ic("plus", 12) + "</button></span></div>";
   }).join("") + '<div style="padding:10px 12px">' + btn("＋ 読み込み", "imp", "", "s") + "</div>";
 }
 function leftPanel() {

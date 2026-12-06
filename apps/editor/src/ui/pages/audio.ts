@@ -39,12 +39,12 @@ function audioList() {
   var L = P.media.filter(function (m) { return m.k === '音声'; });
   if (!L.length) return '<div class="mu" style="padding:16px">音声ファイルがありません</div>';
   return L.map(function (m) {
-    var on = S.media === m.id;
+    var on = S.media === m.id, pl = RC.playId === m.id;
     return '<div class="li alst' + (on ? ' selr' : '') + '" role="button" tabindex="0"' + A('audMedia', m.id) + ' title="' + h(m.f || m.n) + '">' +
       '<span class="alst-n">' + h(m.n) + '</span><span class="mu">' + tc(m.d || 0) + '</span>' +
       '<span class="alst-w">' + waveOf(m, 0, m.d || 1, 200, 'currentColor') + '</span>' +
       '<span class="row" style="gap:4px;justify-content:flex-end">' +
-      '<button class="ib" aria-label="' + h(m.n) + 'を試聴" title="試聴"' + A('mPlay', m.id) + '>' + ic('play', 12) + '</button>' +
+      '<button class="ib' + (pl ? ' on' : '') + '" aria-label="' + h(m.n) + 'を' + (pl ? '止める' : '試聴') + '" title="' + (pl ? '止める' : '試聴') + '"' + A('takePlay', m.id) + '>' + ic(pl ? 'stop' : 'play', 12) + '</button>' +
       '<button class="ib" aria-label="' + h(m.n) + 'をタイムラインに配置" title="タイムラインに配置"' + A('addtl', m.id) + '>' + ic('plus', 12) + '</button></span></div>';
   }).join('') + '<div style="padding:10px 12px">' + btn('＋ 読み込み', 'imp', '', 's') + '</div>';
 }
