@@ -803,6 +803,8 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-time{height:30px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:#111;border:1px solid var(--bd);border-radius:3px;color:#e8e8e8;font:600 16px/1 ui-monospace,"SF Mono","DejaVu Sans Mono",Menlo,monospace;letter-spacing:.03em;cursor:pointer}
 .atl-time small{font-size:10px;color:var(--mu)}
 .atl-tb .mxauto{width:auto}
+.atl-tb .atl-snapto{width:auto}
+.atl-sl .inp{flex:1;min-width:0;height:22px;font-size:11px}
 .atl-v{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
 .atl-row{display:flex;flex:none;border-bottom:1px solid var(--ln);box-sizing:border-box}
 .atl-hd{width:176px;flex:none;position:relative;box-sizing:border-box;background:var(--bg1);border-right:1px solid var(--ln);padding:5px 22px 5px 8px;display:flex;flex-direction:column;gap:3px;overflow:hidden}
@@ -1010,8 +1012,8 @@ function colorOf(c) {
 }
 function colorKey(c) {
   const v = COLOR_KEYS.map((k) => +(c[k] || 0).toFixed(3));
-  const lut = c.ccLut ? (c.ccLut.path || c.ccLut.name) + "@" + (c.ccLutAmt == null ? 100 : c.ccLutAmt) : "";
-  return v.join(",") + "|" + lut;
+  const lut2 = c.ccLut ? (c.ccLut.path || c.ccLut.name) + "@" + (c.ccLutAmt == null ? 100 : c.ccLutAmt) : "";
+  return v.join(",") + "|" + lut2;
 }
 const clamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
 function sampleCube(cube, r, g, b) {
@@ -1080,9 +1082,9 @@ function buildLut(c, cube, size = LUT_SIZE) {
       }
   return out;
 }
-function toCube(lut, size = LUT_SIZE, title = "Matsuko Editor") {
+function toCube(lut2, size = LUT_SIZE, title = "Matsuko Editor") {
   const lines = ['TITLE "' + title.replace(/"/g, "") + '"', "LUT_3D_SIZE " + size, "DOMAIN_MIN 0 0 0", "DOMAIN_MAX 1 1 1"];
-  for (let i = 0; i < lut.length; i += 3) lines.push(lut[i].toFixed(6) + " " + lut[i + 1].toFixed(6) + " " + lut[i + 2].toFixed(6));
+  for (let i = 0; i < lut2.length; i += 3) lines.push(lut2[i].toFixed(6) + " " + lut2[i + 1].toFixed(6) + " " + lut2[i + 2].toFixed(6));
   return lines.join("\n") + "\n";
 }
 function parseCube(text) {
@@ -2528,12 +2530,12 @@ function setKf(c, p, T2, v, e) {
 function delKf(c, p, T2) {
   const s = srcTime(c, T2), l = kfList(c, p);
   if (!l) return;
-  const keep = l.filter((k) => Math.abs(k.t - s) >= KF_EPS);
-  if (keep.length === l.length) return;
-  if (!keep.length) {
+  const keep2 = l.filter((k) => Math.abs(k.t - s) >= KF_EPS);
+  if (keep2.length === l.length) return;
+  if (!keep2.length) {
     c[p] = l[0].v;
     clearKf(c, p);
-  } else put$1(c, p, keep);
+  } else put$1(c, p, keep2);
 }
 function toggleKf(c, p, T2) {
   if (kfIndex(c, p, srcTime(c, T2)) >= 0) {
@@ -3515,7 +3517,7 @@ function webMeters() {
   return out;
 }
 var BUF = {};
-var Q = [], busy = false;
+var Q$1 = [], busy = false;
 function bufOn() {
   return !HOST;
 }
@@ -3528,14 +3530,14 @@ function bufFor(m) {
     return null;
   }
   BUF[k] = { st: "wait" };
-  Q.push([k, m]);
-  pump();
+  Q$1.push([k, m]);
+  pump$1();
   return null;
 }
-function pump() {
-  if (busy || !Q.length) return;
+function pump$1() {
+  if (busy || !Q$1.length) return;
   busy = true;
-  var q = Q.shift(), k = q[0], m = q[1];
+  var q = Q$1.shift(), k = q[0], m = q[1];
   decodeNow(q[2] || m.url).then(function(ab) {
     BUF[k] = { st: "ok", ab };
     if (q[3]) q[3](ab);
@@ -3544,7 +3546,7 @@ function pump() {
     if (q[4]) q[4](e);
   }).then(function() {
     busy = false;
-    pump();
+    pump$1();
   });
 }
 function decodeNow(src) {
@@ -3565,8 +3567,8 @@ function decodeForImport(m, file) {
     if ((file.size || 0) > (IOS ? 15e7 : 4e8)) return rej(new Error("skip"));
     var k = m.id + "|" + m.url;
     BUF[k] = { st: "wait" };
-    Q.unshift([k, m, file, res, rej]);
-    pump();
+    Q$1.unshift([k, m, file, res, rej]);
+    pump$1();
   });
 }
 function bufPlay(c, ab, lt, lin2) {
@@ -3633,10 +3635,10 @@ function stopSrc(id) {
   }
   delete E.src[id];
 }
-function stopOtherSrc(keep) {
+function stopOtherSrc(keep2) {
   if (!E.src) return;
   Object.keys(E.src).forEach(function(id) {
-    if (!keep[id]) stopSrc(id);
+    if (!keep2[id]) stopSrc(id);
   });
 }
 var IMP;
@@ -3874,11 +3876,11 @@ function segPrep(rgb2, stride = 3) {
   for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) x[c * n + i] = rgb2[i * stride + c] / 127.5 - 1;
   return x;
 }
-function segMaskOf(out, prev, keep) {
+function segMaskOf(out, prev, keep2) {
   const n = SEG_SIZE * SEG_SIZE, m = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     let v = Math.min(1, Math.max(0, out[n + i])) * 255;
-    if (prev) v = keep * v + (1 - keep) * prev[i];
+    if (prev) v = keep2 * v + (1 - keep2) * prev[i];
     m[i] = Math.round(v);
   }
   return m;
@@ -3926,17 +3928,17 @@ function faceDecode(outs, w, h2, conf) {
     }
   });
   v.sort((a, b) => b.score - a.score);
-  const keep = [];
+  const keep2 = [];
   v.forEach((d) => {
-    if (keep.every((q) => iou(q, d) <= 0.3)) keep.push(d);
+    if (keep2.every((q) => iou(q, d) <= 0.3)) keep2.push(d);
   });
-  return keep.map((d) => ({ x: d.x / w, y: d.y / h2, w: d.w / w, h: d.h / h2, score: d.score, kps: d.k }));
+  return keep2.map((d) => ({ x: d.x / w, y: d.y / h2, w: d.w / w, h: d.h / h2, score: d.score, kps: d.k }));
 }
 class Tracker {
-  constructor(keep) {
+  constructor(keep2) {
     __publicField(this, "next", 1);
     __publicField(this, "live", []);
-    this.keep = keep;
+    this.keep = keep2;
   }
   static from(o) {
     const t = new Tracker(o.keep);
@@ -6345,8 +6347,8 @@ var onLoad = null;
 function setCubeLoaded(fn) {
   onLoad = fn;
 }
-function cubeId(lut) {
-  return lut ? lut.path || lut.name : "";
+function cubeId(lut2) {
+  return lut2 ? lut2.path || lut2.name : "";
 }
 function cubeOf(c) {
   if (!c || !c.ccLut) return null;
@@ -6875,7 +6877,7 @@ function extraUnit(buf, x, c, u, k, r, clip) {
       }
       if (src.readyState < 2) return true;
     } else return true;
-    var keep = tmpCopy(buf), mode = (IC_MODES.filter(function(q2) {
+    var keep2 = tmpCopy(buf), mode = (IC_MODES.filter(function(q2) {
       return q2[0] === dv(c, "icB");
     })[0] || IC_MODES[0])[2];
     x.save();
@@ -6886,7 +6888,7 @@ function extraUnit(buf, x, c, u, k, r, clip) {
     x.drawImage(src, 0, 0, w, h2);
     x.globalAlpha = 1;
     x.globalCompositeOperation = "destination-in";
-    x.drawImage(keep, 0, 0);
+    x.drawImage(keep2, 0, 0);
     x.restore();
     return true;
   }
@@ -7188,7 +7190,7 @@ function srcDims(c) {
   var m = M(c.m), r = m && String(m.res || "").split(/[×x]/);
   return r && +r[0] && +r[1] ? [+r[0], +r[1]] : [1920, 1080];
 }
-function toCanvas(c, t, u, v, W2, H) {
+function toCanvas$1(c, t, u, v, W2, H) {
   var d = srcDims(c), s0 = Math.min(W2 / d[0], H / d[1]), sc = Math.max(0, valueAt(c, "scale", t)) / 100, dw = d[0] * s0 * sc, dh = d[1] * s0 * sc;
   return [W2 / 2 + valueAt(c, "x", t) / 100 * W2 + (u - 0.5) * dw, H / 2 + valueAt(c, "y", t) / 100 * H + (v - 0.5) * dh, dw, dh];
 }
@@ -7406,8 +7408,8 @@ function trackClear(c) {
 }
 function simplify(L, tol) {
   if (L.length <= 2) return L.slice();
-  var keep = new Array(L.length).fill(false);
-  keep[0] = keep[L.length - 1] = true;
+  var keep2 = new Array(L.length).fill(false);
+  keep2[0] = keep2[L.length - 1] = true;
   (function rec(a, b) {
     var best = -1, bi = -1;
     for (var i = a + 1; i < b; i++) {
@@ -7418,13 +7420,13 @@ function simplify(L, tol) {
       }
     }
     if (best > tol) {
-      keep[bi] = true;
+      keep2[bi] = true;
       rec(a, bi);
       rec(bi, b);
     }
   })(0, L.length - 1);
   return L.filter(function(_, i) {
-    return keep[i];
+    return keep2[i];
   });
 }
 function pathPct(c, a, b) {
@@ -7432,7 +7434,7 @@ function pathPct(c, a, b) {
   var at = function(t, q) {
     var v = trackAt(c, c.in + (t - c.start)) || (q ? pv(q) : null);
     if (!v) return null;
-    var p = toCanvas(c, t, v[0], v[1], W2, H);
+    var p = toCanvas$1(c, t, v[0], v[1], W2, H);
     return { t, x: (p[0] - W2 / 2) / W2 * 100, y: (p[1] - H / 2) / H * 100, s: v[2], r: v[3] };
   };
   var lo = Math.max(c.start, a == null ? -Infinity : a), hi = Math.min(cEnd(c), b == null ? Infinity : b);
@@ -7484,7 +7486,7 @@ function hideTrack(c, kind, outside) {
   var L = pathPct(c);
   if (L.length < 2) return toast("先に追跡してください");
   var wh = seqWH(), W2 = wh[0], H = wh[1], t0 = L[0].t, t1 = L[L.length - 1].t, b = c.track.box || [0.1, 0.1];
-  var sz = toCanvas(c, t0, 0.5, 0.5, W2, H);
+  var sz = toCanvas$1(c, t0, 0.5, 0.5, W2, H);
   mark();
   var mw0 = b[0] * sz[2] / W2 * 100 * 1.15, mh0 = b[1] * sz[3] / H * 100 * 1.15, pose = L.some(function(q) {
     return Math.abs(q.s - 1) > 1e-3 || Math.abs(q.r) > 0.01;
@@ -7562,7 +7564,7 @@ function faceStamp(c, mid, part) {
       if (t < c.start - 1e-6 || t > cEnd(c) + 1e-6) return;
       fr.forEach(function(q) {
         if (ids2.indexOf(q[0]) < 0 || q.length < 15) return;
-        var ps0 = stampPose(q, part, ar), p = toCanvas(c, t, ps0.u, ps0.v, W2, H), sz = ps0.s * p[2];
+        var ps0 = stampPose(q, part, ar), p = toCanvas$1(c, t, ps0.u, ps0.v, W2, H), sz = ps0.s * p[2];
         (by[q[0]] = by[q[0]] || []).push({ t, x: (p[0] - W2 / 2) / W2 * 100, y: (p[1] - H / 2) / H * 100, s: sz / (iw * Math.min(W2 / iw, H / ih)) * 100, r: ps0.r });
       });
     });
@@ -7615,7 +7617,7 @@ function drawOverlay() {
     if (i % 2) return;
     var T0 = c.start + (q[0] - c.in);
     if (Math.abs(T0 - t) > 2) return;
-    var p = toCanvas(c, t, q[1], q[2], W2, H);
+    var p = toCanvas$1(c, t, q[1], q[2], W2, H);
     x.fillRect(p[0] - 1.5, p[1] - 1.5, 3, 3);
   });
   var bx = null;
@@ -7626,7 +7628,7 @@ function drawOverlay() {
     if (p0 && bb) bx = { u: p0[0], v: p0[1], w: bb[0] * p0[2], h: bb[1] * p0[2], r: p0[3] };
   }
   if (bx) {
-    var ctr = toCanvas(c, t, bx.u, bx.v, W2, H), bw = bx.w * ctr[2], bh = bx.h * ctr[3];
+    var ctr = toCanvas$1(c, t, bx.u, bx.v, W2, H), bw = bx.w * ctr[2], bh = bx.h * ctr[3];
     x.save();
     x.translate(ctr[0], ctr[1]);
     x.rotate(bx.r * Math.PI / 180);
@@ -7642,7 +7644,7 @@ function drawOverlay() {
     x.font = Math.max(11, Math.round(W2 / 70)) + "px sans-serif";
     x.textBaseline = "bottom";
     dts.forEach(function(q) {
-      var a = toCanvas(c, t, q.x, q.y, W2, H), b = toCanvas(c, t, q.x + q.w, q.y + q.h, W2, H), lab = q.name + " " + Math.round(q.score * 100) + "%";
+      var a = toCanvas$1(c, t, q.x, q.y, W2, H), b = toCanvas$1(c, t, q.x + q.w, q.y + q.h, W2, H), lab = q.name + " " + Math.round(q.score * 100) + "%";
       x.strokeStyle = "#5ad1ff";
       x.setLineDash([5, 3]);
       x.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
@@ -7663,7 +7665,7 @@ function drawOverlay() {
       x.font = "bold " + Math.max(12, Math.round(W2 / 50)) + "px sans-serif";
       x.textBaseline = "bottom";
       fb.forEach(function(q) {
-        var a = toCanvas(c, t, q[1], q[2], W2, H), b = toCanvas(c, t, q[1] + q[3], q[2] + q[4], W2, H), on = sel3.indexOf(q[0]) >= 0;
+        var a = toCanvas$1(c, t, q[1], q[2], W2, H), b = toCanvas$1(c, t, q[1] + q[3], q[2] + q[4], W2, H), on = sel3.indexOf(q[0]) >= 0;
         x.strokeStyle = on ? "#ffb454" : "#5ad1ff";
         x.setLineDash(on ? [] : [5, 3]);
         x.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
@@ -9013,11 +9015,11 @@ function pickLut(cid) {
     } catch (e) {
       return toast("LUT を読めませんでした：" + e.message);
     }
-    var lut = path ? { name, path } : { name };
-    CUBES[cubeId(lut)] = cube;
+    var lut2 = path ? { name, path } : { name };
+    CUBES[cubeId(lut2)] = cube;
     mark();
     fillAdj(c);
-    c.ccLut = lut;
+    c.ccLut = lut2;
     if (c.ccLutAmt == null) c.ccLutAmt = 100;
     changed();
   };
@@ -10835,13 +10837,13 @@ function handleAt(f) {
 }
 var CURS = ["nwse-resize", "ns-resize", "nesw-resize", "ew-resize", "nwse-resize", "ns-resize", "nesw-resize", "ew-resize"];
 var ED = null;
-function closeEditor(keep) {
+function closeEditor(keep2) {
   if (!ED) return;
   var e = ED;
   ED = null;
   removeEventListener("pointerdown", e.out, true);
   closePicker();
-  if (!keep) {
+  if (!keep2) {
     e.c.label = e.old;
     if (e.oldRuns) e.c.runs = e.oldRuns;
     else delete e.c.runs;
@@ -11832,12 +11834,12 @@ function asrPanel() {
     return '<div class="asrr' + (on ? " on" : "") + (now ? " now" : "") + '" data-asrrow="' + c.id + '" data-a="' + c.start + '" data-b="' + cEnd(c) + '"' + (hit(c, q) ? "" : " hidden") + '><span class="mu">' + tc2(c.start) + '</span><span class="mu" style="text-align:right">' + (cEnd(c) - c.start).toFixed(1) + ' 秒</span><textarea class="asrt" data-in="asrText" data-cid="' + c.id + '" rows="1" aria-label="テロップの文字">' + h(String(c.label || "")) + "</textarea></div>";
   }).join("") + "</div>";
 }
-function asrPick(cid, keep) {
+function asrPick(cid, keep2) {
   var c = C(cid);
   if (!c) return;
   setProg(c.start);
   S.sel = [cid];
-  if (!keep) {
+  if (!keep2) {
     draw();
     return;
   }
@@ -12928,7 +12930,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.24.0（ブラウザ版）"], ["更新日時", "2026/12/06 13:30"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.24.0（ブラウザ版）"], ["更新日時", "2026/12/06 13:48"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -14680,13 +14682,13 @@ function tlFoot() {
   return '<div class="tlfoot"><button aria-label="縮小" title="縮小（' + keyOf$3("zout") + '）"' + A("zout") + '>−</button><input type="range" min="0" max="100" value="' + zoomVal() + '" data-in="zoom" aria-label="タイムラインの拡大率"><button aria-label="拡大" title="拡大（' + keyOf$3("zin") + '）"' + A("zin") + ">＋</button></div>";
 }
 function inspectorSecs(c) {
-  var keep = S.sel;
+  var keep2 = S.sel;
   if (c && primary() !== c) S.sel = [c.id];
   var r;
   try {
     r = inspector$1();
   } finally {
-    S.sel = keep;
+    S.sel = keep2;
   }
   return r.html.split('<div class="fs">').slice(1).map(function(x) {
     var m = /data-a="sec" data-v="([^"]*)"/.exec(x);
@@ -15524,8 +15526,8 @@ function sameContent(a, b) {
   if (!a) return false;
   return JSON.stringify(a.clips) === JSON.stringify(b.clips) && JSON.stringify(a.tracks) === JSON.stringify(b.tracks) && JSON.stringify(a.media.map((m) => [m.id, m.inP, m.outP, m.r, m.marks])) === JSON.stringify(b.media.map((m) => [m.id, m.inP, m.outP, m.r, m.marks])) && a.pin === b.pin && a.pout === b.pout;
 }
-function toPrune(list2, keep = SNAPSHOT_KEEP) {
-  return list2.slice().sort((a, b) => b.at - a.at || b.id - a.id).slice(keep).map((s) => s.id);
+function toPrune(list2, keep2 = SNAPSHOT_KEEP) {
+  return list2.slice().sort((a, b) => b.at - a.at || b.id - a.id).slice(keep2).map((s) => s.id);
 }
 function restoreFrom(cur, snap2) {
   const now = new Map(cur.media.map((m) => [m.id, m]));
@@ -15585,7 +15587,7 @@ var store = {
     });
   }
 };
-function ready() {
+function ready$1() {
   return HOST ? !!HOST.project.current : !!(IDB && IDB.db);
 }
 function historyReset() {
@@ -15594,7 +15596,7 @@ function historyReset() {
 }
 function historyTick(kind) {
   kind = kind || "auto";
-  if (!ready()) return Promise.resolve(null);
+  if (!ready$1()) return Promise.resolve(null);
   var now = Date.now();
   if (kind === "auto" && !dueForSnapshot(lastAt, now)) return Promise.resolve(null);
   var s = slimForSnapshot(P);
@@ -15612,7 +15614,7 @@ function historyTick(kind) {
   });
 }
 function openHistory() {
-  if (!ready()) return toast(HOST ? "プロジェクトを開くと、変更履歴が残るようになります" : "このブラウザでは変更履歴を使えません");
+  if (!ready$1()) return toast(HOST ? "プロジェクトを開くと、変更履歴が残るようになります" : "このブラウザでは変更履歴を使えません");
   var d = document.getElementById("dlg");
   d.innerHTML = '<div class="dlg hist" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h2 id="dlgT">変更履歴・復元</h2><div class="hlist" data-hlist><div class="mu" style="padding:16px">読み込んでいます…</div></div><div class="row" style="justify-content:flex-end;margin-top:16px">' + btn("閉じる", "dlgNo", "", "pri") + "</div></div>";
   d.hidden = false;
@@ -18876,6 +18878,256 @@ function clipActs() {
 function initClip$1() {
   document.addEventListener("change", onChange$3);
 }
+function colRange(a, b, cols, x, sr) {
+  const s0 = Math.floor((a + (b - a) * x / cols) * sr);
+  const s1 = Math.max(s0 + 1, Math.floor((a + (b - a) * (x + 1) / cols) * sr));
+  return [s0, s1];
+}
+function samplePeaks(src, a, b, cols) {
+  const n = Math.max(1, Math.round(cols)), ch = src.ch;
+  const max = new Float32Array(n * ch), min = new Float32Array(n * ch), rms = new Float32Array(n * ch);
+  for (let x = 0; x < n; x++) {
+    const [s0, s1] = colRange(a, b, n, x, src.sr);
+    for (let c = 0; c < ch; c++) {
+      let hi = 0, lo = 0, sq = 0;
+      for (let i = s0; i < s1; i++) {
+        const v = i < 0 || i >= src.len ? 0 : src.get(c, i);
+        if (v > hi) hi = v;
+        if (v < lo) lo = v;
+        sq += v * v;
+      }
+      const j = x * ch + c;
+      max[j] = hi;
+      min[j] = lo;
+      rms[j] = Math.sqrt(sq / (s1 - s0));
+    }
+  }
+  return { ch, n, max, min, rms };
+}
+function peaksFromF32(f, cols) {
+  const max = new Float32Array(cols * 2), min = new Float32Array(cols * 2), rms = new Float32Array(cols * 2);
+  for (let j = 0; j < cols * 2; j++) {
+    max[j] = f[j * 3] ?? 0;
+    min[j] = f[j * 3 + 1] ?? 0;
+    rms[j] = f[j * 3 + 2] ?? 0;
+  }
+  return { ch: 2, n: cols, max, min, rms };
+}
+const SPEC_N = 2048;
+const SPEC_FMIN = 40;
+const SPEC_FMAX = 2e4;
+const SPEC_RANGE = 100;
+function specEdges(bins2, sr) {
+  const hi = Math.min(SPEC_FMAX, sr / 2), lo = SPEC_FMIN, e = [];
+  for (let k = 0; k <= bins2; k++) e.push(lo * Math.pow(hi / lo, k / bins2));
+  return e;
+}
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      let t = re[i];
+      re[i] = re[j];
+      re[j] = t;
+      t = im[i];
+      im[i] = im[j];
+      im[j] = t;
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a), h2 = len >> 1;
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < h2; k++) {
+        const p = i + k, q = p + h2, xr = re[q] * cr - im[q] * ci, xi = re[q] * ci + im[q] * cr;
+        re[q] = re[p] - xr;
+        im[q] = im[p] - xi;
+        re[p] += xr;
+        im[p] += xi;
+        const t = cr * wr - ci * wi;
+        ci = cr * wi + ci * wr;
+        cr = t;
+      }
+    }
+  }
+}
+function specColumn(pow, bins2, sr, out, at) {
+  const e = specEdges(bins2, sr), hz = sr / SPEC_N, ref = SPEC_N / 4 * (SPEC_N / 4), half = SPEC_N / 2;
+  for (let k = 0; k < bins2; k++) {
+    let i0 = Math.floor(e[k] / hz), i1 = Math.ceil(e[k + 1] / hz);
+    i0 = Math.max(1, Math.min(half, i0));
+    i1 = Math.max(i0 + 1, Math.min(half + 1, i1));
+    let m = 0;
+    for (let i = i0; i < i1; i++) if (pow[i] > m) m = pow[i];
+    const db = m > 0 ? 10 * Math.log10(m / ref) : -999;
+    out[at + k] = Math.round(Math.max(0, Math.min(1, (db + SPEC_RANGE) / SPEC_RANGE)) * 255);
+  }
+}
+function spectrogram(mono, sr, a, b, cols, bins2) {
+  const out = new Uint8Array(cols * bins2), re = new Float64Array(SPEC_N), im = new Float64Array(SPEC_N), pow = new Float64Array(SPEC_N / 2 + 1);
+  const win = new Float64Array(SPEC_N);
+  for (let i = 0; i < SPEC_N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (SPEC_N - 1));
+  for (let x = 0; x < cols; x++) {
+    const c = Math.round((a + (b - a) * (x + 0.5) / cols) * sr) - SPEC_N / 2;
+    for (let i = 0; i < SPEC_N; i++) {
+      re[i] = mono(c + i) * win[i];
+      im[i] = 0;
+    }
+    fft(re, im);
+    for (let i = 0; i <= SPEC_N / 2; i++) pow[i] = re[i] * re[i] + im[i] * im[i];
+    specColumn(pow, bins2, sr, out, x * bins2);
+  }
+  return out;
+}
+var READY = null, RAF$1 = 0;
+function onViewReady(fn) {
+  READY = fn;
+}
+function ready() {
+  if (RAF$1 || !READY) return;
+  RAF$1 = requestAnimationFrame(function() {
+    RAF$1 = 0;
+    READY();
+  });
+}
+function keep(map, k, v, max) {
+  map.delete(k);
+  map.set(k, v);
+  while (map.size > max) map.delete(map.keys().next().value);
+}
+var FINE = /* @__PURE__ */ new Map(), INFL = 0;
+function srcOf(ab) {
+  var ch = Math.min(2, ab.numberOfChannels), d = [];
+  for (var c = 0; c < ch; c++) d.push(ab.getChannelData(c));
+  return { ch, sr: ab.sampleRate, len: ab.length, get: function(c2, i) {
+    return d[c2][i];
+  } };
+}
+function fineCols(m, a, b, n) {
+  var rate = m.wf && m.wf.d ? m.wf.r : m.peaks ? 10 : 0;
+  if (!rate || (b - a) * rate >= n * 0.9) return null;
+  if (HOST) {
+    if (!m.path || !HOST.audio.peaks) return null;
+    var k = m.id + "|" + a.toFixed(5) + "|" + b.toFixed(5) + "|" + n, v = FINE.get(k);
+    if (v) return v === "busy" ? null : v;
+    if (INFL >= 4) return null;
+    FINE.set(k, "busy");
+    INFL++;
+    HOST.audio.peaks(m.path, a, b, n).then(function(buf) {
+      INFL--;
+      keep(FINE, k, peaksFromF32(new Float32Array(buf), n), 120);
+      ready();
+    }, function() {
+      INFL--;
+      FINE.delete(k);
+    });
+    return null;
+  }
+  var ab = bufFor(m);
+  if (!ab) return null;
+  return samplePeaks(srcOf(ab), a, b, n);
+}
+var TILE = 256, BINS = 96;
+var SPEC = /* @__PURE__ */ new Map(), Q = [], RUN = false, LUT = null;
+function lut() {
+  if (LUT) return LUT;
+  var stops = [[0, 0, 0, 4], [0.25, 59, 15, 112], [0.5, 140, 41, 129], [0.7, 222, 73, 104], [0.85, 254, 159, 109], [1, 252, 253, 191]];
+  LUT = new Uint8Array(256 * 3);
+  for (var i = 0; i < 256; i++) {
+    var u = i / 255, j = 1;
+    while (j < stops.length - 1 && stops[j][0] < u) j++;
+    var A0 = stops[j - 1], B0 = stops[j], k = (u - A0[0]) / (B0[0] - A0[0]);
+    for (var q = 0; q < 3; q++) LUT[i * 3 + q] = Math.round(A0[q + 1] + (B0[q + 1] - A0[q + 1]) * k);
+  }
+  return LUT;
+}
+function toCanvas(u8) {
+  var cv = document.createElement("canvas");
+  cv.width = TILE;
+  cv.height = BINS;
+  var g = cv.getContext("2d");
+  if (!g) return null;
+  var im = g.createImageData(TILE, BINS), d = im.data, T3 = lut();
+  for (var x = 0; x < TILE; x++) for (var k = 0; k < BINS; k++) {
+    var v = u8[x * BINS + k] || 0, p = ((BINS - 1 - k) * TILE + x) * 4;
+    d[p] = T3[v * 3];
+    d[p + 1] = T3[v * 3 + 1];
+    d[p + 2] = T3[v * 3 + 2];
+    d[p + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  return cv;
+}
+function tileSec(pps) {
+  var q = Math.pow(2, Math.round(Math.log(Math.max(1e-3, pps)) / Math.LN2));
+  return TILE / q;
+}
+function pump() {
+  if (RUN || !Q.length) return;
+  RUN = true;
+  var job = Q.shift(), done2 = function(u8) {
+    RUN = false;
+    if (u8) {
+      keep(SPEC, job.k, toCanvas(u8), 160);
+      ready();
+    } else SPEC.delete(job.k);
+    setTimeout(pump, 0);
+  };
+  var a = job.i * job.s, b = a + job.s, m = job.m;
+  if (HOST) {
+    if (!m.path || !HOST.audio.spec) return done2(null);
+    HOST.audio.spec(m.path, a, b, TILE, BINS).then(function(buf) {
+      done2(new Uint8Array(buf));
+    }, function() {
+      done2(null);
+    });
+    return;
+  }
+  var ab = bufFor(m);
+  if (!ab) return done2(null);
+  setTimeout(function() {
+    var L0 = ab.getChannelData(0), R0 = ab.numberOfChannels > 1 ? ab.getChannelData(1) : L0, n = L0.length;
+    done2(spectrogram(function(i) {
+      return i < 0 || i >= n ? 0 : (L0[i] + R0[i]) * 0.5;
+    }, ab.sampleRate, a, b, TILE, BINS));
+  }, 0);
+}
+function specTile(m, s, i) {
+  var k = m.id + "|" + s + "|" + i, v = SPEC.get(k);
+  if (v) return v === "busy" ? null : v;
+  if (!HOST && !bufFor(m)) return null;
+  SPEC.set(k, "busy");
+  Q.push({ k, m, s, i });
+  pump();
+  return null;
+}
+function paintSpec(g, m, ma, mb2, x0, x1, y, hh, rev2) {
+  if (!(mb2 > ma) || x1 <= x0) return;
+  var px = (x1 - x0) / (mb2 - ma), s = tileSec(px), k0 = Math.floor(ma / s), k1 = Math.floor(mb2 / s);
+  g.save();
+  g.beginPath();
+  g.rect(x0, y, x1 - x0, hh);
+  g.clip();
+  g.fillStyle = "#000004";
+  g.fillRect(x0, y, x1 - x0, hh);
+  g.imageSmoothingEnabled = true;
+  for (var i = k0; i <= k1 && i - k0 < 200; i++) {
+    var cv = specTile(m, s, i);
+    if (!cv) continue;
+    var ta = i * s, xa = rev2 ? x1 - (ta + s - ma) * px : x0 + (ta - ma) * px, w = s * px;
+    if (rev2) {
+      g.save();
+      g.translate(xa + w, y);
+      g.scale(-1, 1);
+      g.drawImage(cv, 0, 0, w, hh);
+      g.restore();
+    } else g.drawImage(cv, xa, y, w, hh);
+  }
+  g.restore();
+}
 const TIME_FMTS = [
   ["hms", "時・分・秒"],
   ["tc", "タイムコード"],
@@ -18924,24 +19176,70 @@ function rulerText(t, step) {
   if (dec) o += "." + String(frac).padStart(dec, "0");
   return o;
 }
-var HDW = 176, DEF_AH = 72, HB = 18, MIN_AH = 40, MAX_AH = 400, MAX_PPS = 1e3, MIX_H = 390;
+var HDW = 176, DEF_AH = 72, HB = 18, MIN_AH = 40, MAX_AH = 400, MAX_PPS = 1e5, MIX_H = 390;
 function atl() {
   if (!S.atl) {
-    var f = "hms";
+    var o = {};
     try {
-      var o = JSON.parse(localStorage.getItem("matsuko.atl") || "{}");
-      if (["hms", "tc", "sec", "smp"].indexOf(o.fmt) >= 0) f = o.fmt;
+      o = JSON.parse(localStorage.getItem("matsuko.atl") || "{}") || {};
     } catch (e) {
     }
-    S.atl = { t0: 0, pps: null, fmt: f, sel: null, loop: false, gainPop: false, gainDb: -6, tool: "sel", envPt: null };
+    S.atl = {
+      t0: 0,
+      pps: null,
+      fmt: ["hms", "tc", "sec", "smp"].indexOf(o.fmt) >= 0 ? o.fmt : "hms",
+      sel: null,
+      loop: false,
+      gainPop: false,
+      gainDb: -6,
+      tool: "sel",
+      envPt: null,
+      wdb: !!o.wdb,
+      vz: VZ.indexOf(o.vz) >= 0 ? o.vz : 1,
+      snapTo: SNAPS.some(function(x) {
+        return x[0] === o.snapTo;
+      }) ? o.snapTo : "edge"
+    };
   }
   return S.atl;
 }
 function saveFmt() {
+  var a = atl();
   try {
-    localStorage.setItem("matsuko.atl", JSON.stringify({ fmt: atl().fmt }));
+    localStorage.setItem("matsuko.atl", JSON.stringify({ fmt: a.fmt, wdb: a.wdb, vz: a.vz, snapTo: a.snapTo }));
   } catch (e) {
   }
+}
+var VZ = [1, 2, 4, 8, 16, 32];
+var SNAPS = [["edge", "クリップの端"], ["grid", "目盛り"], ["mark", "マーカー"], ["head", "再生位置"]];
+var VIEWS = [["w", "波形"], ["s", "スペクトル"], ["ws", "両方"]];
+function snapBy$1(times, skip) {
+  if (!S.snap) return 0;
+  var a = atl(), lim2 = 8 / a.pps, k = a.snapTo || "edge", pts = [], best = null;
+  if (k === "edge") {
+    pts.push(0);
+    P.clips.forEach(function(c) {
+      if (!skip || !skip[c.id]) pts.push(c.start, cEnd(c));
+    });
+  } else if (k === "head") pts.push(S.t.edit);
+  else if (k === "mark") (P.marks || []).forEach(function(m) {
+    pts.push(m.t);
+  });
+  var step = k === "grid" ? rulerStep(a.pps) / 5 : 0;
+  times.forEach(function(t) {
+    var L = step ? [Math.round(t / step) * step] : pts;
+    L.forEach(function(p) {
+      var d = p - t;
+      if (Math.abs(d) <= lim2 && (best == null || Math.abs(d) < Math.abs(best))) best = d;
+    });
+  });
+  return best || 0;
+}
+function ampH(v) {
+  var a = atl();
+  v = Math.abs(v) * (a.vz || 1);
+  if (!a.wdb) return Math.min(1, v);
+  return v <= 1e-6 ? 0 : Math.max(0, Math.min(1, (20 * Math.log10(v) + 60) / 60));
 }
 function aTracks$2() {
   return P.tracks.filter(function(t) {
@@ -18962,7 +19260,9 @@ function toolbar() {
   return '<div class="atl-tb"><span class="atl-g">' + playBtn(E.playing) + ibtn("stop", "停止", "atlStop") + rec + ibtn("toStart", "先頭へ（Home）", "top") + ibtn("nextCut", "最後へ（End）", "end") + '<button class="ib' + (atl().loop ? " on" : "") + '" aria-pressed="' + !!atl().loop + '" aria-label="選択範囲をループ再生" title="選択範囲をループ再生"' + A("atlLoop") + ">" + ic("loop") + '</button></span><span class="atl-g">' + ATOOLS.map(function(t) {
     var on = (atl().tool || "sel") === t[0];
     return '<button class="ib' + (on ? " on" : "") + '" aria-pressed="' + on + '" aria-label="' + t[2] + '" title="' + t[2] + '"' + A("atlTool", t[0]) + ">" + ic(t[1]) + "</button>";
-  }).join("") + '</span><span class="atl-g">' + ibtn("zin", "拡大", "atlZin") + ibtn("zout", "縮小", "atlZout") + ibtn("zfit", "全体を表示", "atlZfit") + '</span><button class="atl-time" aria-label="時間の表示の形式" title="時間の表示の形式"' + A("atlFmt") + "><span data-atlt>" + timeText(S.t.edit) + '</span><small>▾</small></button><button class="b s' + (S.snap ? " on" : "") + '" aria-pressed="' + !!S.snap + '"' + A("snapT") + ' title="スナップ（N キー）">スナップ</button><select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + [["", "なし"], ["vol", "音量"], ["pan", "パン"]].map(function(x) {
+  }).join("") + '</span><span class="atl-g">' + ibtn("zin", "拡大", "atlZin") + ibtn("zout", "縮小", "atlZout") + ibtn("zfit", "全体を表示", "atlZfit") + '</span><button class="atl-time" aria-label="時間の表示の形式" title="時間の表示の形式"' + A("atlFmt") + "><span data-atlt>" + timeText(S.t.edit) + '</span><small>▾</small></button><button class="b s" aria-label="波形の表示" title="波形の表示"' + A("atlVmenu") + ">" + (atl().wdb ? "dB" : "直線") + (atl().vz > 1 ? " ×" + atl().vz : "") + ' <small>▾</small></button><span class="row" style="gap:4px"><button class="b s' + (S.snap ? " on" : "") + '" aria-pressed="' + !!S.snap + '"' + A("snapT") + ' title="スナップ（N キー）">スナップ</button><select class="inp atl-snapto" data-in="atlSnapTo" aria-label="スナップの対象">' + SNAPS.map(function(x) {
+    return '<option value="' + x[0] + '"' + (x[0] === atl().snapTo ? " selected" : "") + ">" + x[1] + "</option>";
+  }).join("") + '</select></span><select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + [["", "なし"], ["vol", "音量"], ["pan", "パン"]].map(function(x) {
     return '<option value="' + x[0] + '"' + (x[0] === au ? " selected" : "") + ">オートメーション：" + x[1] + "</option>";
   }).join("") + '</select><span class="grow"></span><span class="seg">' + btn("動画に合わせて", "rmode", "sync", sync2 ? "on" : "") + btn("自由に", "rmode", "free", sync2 ? "" : "on") + '</span><label class="row" style="gap:5px;white-space:nowrap"><input type="checkbox" data-in="countin"' + (S.countin ? " checked" : "") + (lv ? " disabled" : "") + ' style="margin:0">カウントイン</label></div>';
 }
@@ -18971,7 +19271,13 @@ function slider(k, id, pos, label, val, vk) {
 }
 function header(tr) {
   var H = trH(tr), v = stripVal(tr, "vol", S.t.edit), p = stripVal(tr, "pan", S.t.edit), sel3 = S.mxSel === tr.id;
-  return '<div class="atl-hd' + (tr.lock ? " lk" : "") + (audible(tr) ? "" : " off") + (sel3 ? " atl-cur" : "") + '" data-atlhd="' + h(tr.id) + '"><div class="atl-hn"><button class="atl-nm"' + A("mxSel", tr.id) + ' title="' + h(tr.id + (tr.name ? " " + tr.name : "")) + '"><b>' + h(tr.id) + "</b><span>" + h(tr.name || "") + '</span></button><span class="atl-hbt">' + tbtn("tarm", tr.id, armTrack() === tr.id, "録音するトラック", "R", "r") + tbtn("tmute", tr.id, tr.mute, "ミュート", "M", "m") + tbtn("tsolo", tr.id, tr.solo, "ソロ", "S", "s") + tbtn("tlock", tr.id, tr.lock, tr.lock ? "ロックを解除" : "ロック", LOCK, "l") + "</span></div>" + (H >= 64 ? slider("atlVol", tr.id, Math.round(faderPos(v) * 1e3), "音量", dbText(v) + " dB", "vol") : "") + (H >= 84 ? slider("atlPan", tr.id, Math.round((p + 100) * 5), "パン", panText(p), "pan") : "") + '<div class="mxmt atl-mt" data-meter="' + h(tr.id) + '"><span><i></i></span><span><i></i></span></div><div class="atl-rs" data-atlrs="' + h(tr.id) + '" role="separator" aria-orientation="horizontal" aria-label="' + h(tr.id) + ' の高さ" title="ドラッグで高さを変える"></div></div>';
+  return '<div class="atl-hd' + (tr.lock ? " lk" : "") + (audible(tr) ? "" : " off") + (sel3 ? " atl-cur" : "") + '" data-atlhd="' + h(tr.id) + '"><div class="atl-hn"><button class="atl-nm"' + A("mxSel", tr.id) + ' title="' + h(tr.id + (tr.name ? " " + tr.name : "")) + '"><b>' + h(tr.id) + "</b><span>" + h(tr.name || "") + '</span></button><span class="atl-hbt">' + tbtn("tarm", tr.id, armTrack() === tr.id, "録音するトラック", "R", "r") + tbtn("tmute", tr.id, tr.mute, "ミュート", "M", "m") + tbtn("tsolo", tr.id, tr.solo, "ソロ", "S", "s") + tbtn("tlock", tr.id, tr.lock, tr.lock ? "ロックを解除" : "ロック", LOCK, "l") + "</span></div>" + (H >= 64 ? slider("atlVol", tr.id, Math.round(faderPos(v) * 1e3), "音量", dbText(v) + " dB", "vol") : "") + (H >= 84 ? slider("atlPan", tr.id, Math.round((p + 100) * 5), "パン", panText(p), "pan") : "") + (H >= 110 ? '<label class="atl-sl"><span>表示</span>' + viewSel(tr) + "</label>" : "") + '<div class="mxmt atl-mt" data-meter="' + h(tr.id) + '"><span><i></i></span><span><i></i></span></div><div class="atl-rs" data-atlrs="' + h(tr.id) + '" role="separator" aria-orientation="horizontal" aria-label="' + h(tr.id) + ' の高さ" title="ドラッグで高さを変える"></div></div>';
+}
+function viewSel(tr) {
+  var v = tr.view || "w";
+  return '<select class="inp" data-in="atlView" data-id="' + h(tr.id) + '" aria-label="' + h(tr.id) + ' の表示">' + VIEWS.map(function(x) {
+    return '<option value="' + x[0] + '"' + (x[0] === v ? " selected" : "") + ">" + x[1] + "</option>";
+  }).join("") + "</select>";
 }
 function mixerPart() {
   var open2 = !!pw("audMix"), H = pw("audMixH") || MIX_H;
@@ -19016,6 +19322,9 @@ function xOf(t) {
   var a = atl();
   return (t - a.t0) * a.pps;
 }
+onViewReady(function() {
+  if (S.page === "audio") paintAtl();
+});
 function paintAtl() {
   var v = document.querySelector("[data-atlv]");
   if (!v) return;
@@ -19188,8 +19497,18 @@ function paintClip(g, c, W2, H) {
     ma = mediaAt(c, c.in + s0);
     mb2 = mediaAt(c, c.in + s1);
   }
-  var cols = waveCols(m, ma, mb2, n, 1);
-  if (!cols) return;
+  var view = (T(c.tr) || {}).view || "w", wwh = wh;
+  if (view !== "w") {
+    var sy = view === "s" ? top : top + Math.round(wh / 2);
+    paintSpec(g, m, ma, mb2, x0, x0 + n, sy, top + wh - sy, !!c.rev);
+    wwh = sy - top;
+  }
+  var cols = wwh > 0 ? fineCols(m, ma, mb2, n) || waveCols(m, ma, mb2, n, 1) : null;
+  if (cols) paintWave(g, c, cols, s0, s1, x0, n, top, wwh, col);
+  paintMarks(g, c, s0, s1, L, top, wh);
+}
+function paintWave(g, c, cols, s0, s1, x0, n, top, wh, col) {
+  cols = { ch: cols.ch, n: cols.n, max: cols.max.slice(), min: cols.min.slice(), rms: cols.rms.slice() };
   if (c.rev) revCols(cols);
   if (c.ch && cols.ch === 2) chCols(cols, c.ch);
   var ch = cols.ch, lanes = ch === 2 && wh >= 36 ? 2 : 1, LH = wh / lanes;
@@ -19219,14 +19538,14 @@ function paintClip(g, c, W2, H) {
       hi *= k;
       lo *= k;
       rr *= k;
-      var hc = Math.min(1, hi), lc = Math.max(-1, lo), y0 = cy - hc * hh, y1 = cy - lc * hh;
+      var hc = ampH(Math.max(0, hi)), lc = -ampH(Math.min(0, lo)), y0 = cy - hc * hh, y1 = cy - lc * hh;
       if (y1 - y0 < 1) {
         y0 = cy - 0.5;
         y1 = cy + 0.5;
       }
       g.fillStyle = col;
       g.fillRect(x0 + x, y0, 1, y1 - y0);
-      var rh = Math.min(rr, Math.max(hc, -lc)) * hh;
+      var rh = Math.min(ampH(rr), Math.max(hc, -lc)) * hh;
       if (rh > 0.5) {
         g.fillStyle = "rgba(255,255,255,.55)";
         g.fillRect(x0 + x, cy - rh, 1, rh * 2);
@@ -19238,6 +19557,9 @@ function paintClip(g, c, W2, H) {
       }
     }
   }
+}
+function paintMarks(g, c, s0, s1, L, top, wh) {
+  var a = atl(), x0 = Math.round(xOf(c.start + s0)), n = Math.max(1, Math.round(xOf(c.start + s1)) - x0);
   (c.sil || []).forEach(function(r) {
     var sa = Math.max(s0, Math.min(r[0], r[1]) - c.in), sb = Math.min(s1, Math.max(r[0], r[1]) - c.in);
     if (sb <= sa) return;
@@ -19493,8 +19815,8 @@ function silenceRange(p, tids, a, b) {
   return n;
 }
 function envReplace(c, ua, ub, pts) {
-  const keep = (c.env || []).filter((q) => q.t < ua - 1e-4 || q.t > ub + 1e-4);
-  const all = keep.concat(pts.map((q) => ({ t: r3(q.t), v: r1$1(clamp$1(q.v, ENV_MIN, ENV_MAX)) }))).sort((q, w) => q.t - w.t);
+  const keep2 = (c.env || []).filter((q) => q.t < ua - 1e-4 || q.t > ub + 1e-4);
+  const all = keep2.concat(pts.map((q) => ({ t: r3(q.t), v: r1$1(clamp$1(q.v, ENV_MIN, ENV_MAX)) }))).sort((q, w) => q.t - w.t);
   const out = all.filter((q, i) => i === 0 || q.t - all[i - 1].t > 1e-4);
   if (out.length && out.every((q) => Math.abs(q.v) < 0.05)) delete c.env;
   else c.env = out;
@@ -19932,7 +20254,7 @@ function snapPts(skip) {
   p.hard = hard;
   return p;
 }
-function snapBy$1(times, pts) {
+function snapBy(times, pts) {
   if (!S.snap) return null;
   var thr = 10 / (S.pps || 10), hard = pts.hard == null ? pts.length : pts.hard;
   var pick2 = function(a, b) {
@@ -20094,7 +20416,7 @@ function init$9() {
     if (S.tool === "split") {
       var tt = t;
       if (S.snap) {
-        var sb = snapBy$1([tt], [S.t.edit]);
+        var sb = snapBy([tt], [S.t.edit]);
         if (sb) tt += sb.d;
       }
       splitAt(tt, ids2);
@@ -20254,7 +20576,7 @@ function init$9() {
         return c.start;
       }));
       if (mn + dt < 0) dt = -mn;
-      var sb = snapBy$1([].concat.apply([], L.map(function(c) {
+      var sb = snapBy([].concat.apply([], L.map(function(c) {
         return [c.start + dt, cEnd(c) + dt];
       })), snapPts(skip));
       if (sb && mn + dt + sb.d >= 0) {
@@ -20325,7 +20647,7 @@ function init$9() {
       });
       var edge = d.side === "l" ? c0.start : cEnd(c0), snapped = false;
       if (!(d.side === "l" && d.ripple)) {
-        var sb2 = snapBy$1([edge + dt], snapPts(skip));
+        var sb2 = snapBy([edge + dt], snapPts(skip));
         if (sb2 && dt + sb2.d >= lo && dt + sb2.d <= hi) {
           dt += sb2.d;
           sp = sb2.p;
@@ -20501,22 +20823,8 @@ function tool() {
   var t = atl().tool;
   return TOOLS.indexOf(t) >= 0 ? t : "sel";
 }
-function snapBy(times, skip) {
-  if (!S.snap) return 0;
-  var a = atl(), lim2 = 8 / a.pps, best = null, pts = [0, S.t.edit];
-  P.clips.forEach(function(c) {
-    if (!skip[c.id]) pts.push(c.start, cEnd(c));
-  });
-  times.forEach(function(t) {
-    pts.forEach(function(p) {
-      var d = p - t;
-      if (Math.abs(d) <= lim2 && (best == null || Math.abs(d) < Math.abs(best))) best = d;
-    });
-  });
-  return best || 0;
-}
 function snapOne(t) {
-  return t + snapBy([t], {});
+  return t + snapBy$1([t], {});
 }
 function repaint() {
   if (RAF) return;
@@ -20703,7 +21011,7 @@ function onMove$3(e) {
       return x.start;
     }));
     if (mn + dt2 < 0) dt2 = -mn;
-    var sd = snapBy([].concat.apply([], G2.map(function(x) {
+    var sd = snapBy$1([].concat.apply([], G2.map(function(x) {
       return [x.start + dt2, cEnd(x) + dt2];
     })), skip);
     if (mn + dt2 + sd >= 0) dt2 += sd;
@@ -20734,7 +21042,7 @@ function onMove$3(e) {
         hi = Math.min(hi, srcMax(x) - x.out, nextStart(x) - cEnd(x));
       }
     });
-    var edge = d.side === "l" ? c0.start : cEnd(c0), sd2 = snapBy([edge + dt2], skip);
+    var edge = d.side === "l" ? c0.start : cEnd(c0), sd2 = snapBy$1([edge + dt2], skip);
     if (dt2 + sd2 >= lo && dt2 + sd2 <= hi) dt2 += sd2;
     dt2 = Math.max(lo, Math.min(hi, dt2));
     G2.forEach(function(x) {
@@ -20939,21 +21247,7 @@ function onDown$2(e) {
   }
 }
 function snapT$1(t) {
-  if (!S.snap) return t;
-  var a = atl(), lim2 = 8 / a.pps, best = t, bd = lim2, try1 = function(v) {
-    var d = Math.abs(v - t);
-    if (d < bd) {
-      bd = d;
-      best = v;
-    }
-  };
-  try1(0);
-  try1(S.t.edit);
-  P.clips.forEach(function(c) {
-    try1(c.start);
-    try1(cEnd$1(c));
-  });
-  return best;
+  return t + snapBy$1([t]);
 }
 function setSel(d, t, tid) {
   var L = aTracks$2().map(function(x) {
@@ -21050,6 +21344,19 @@ function onWheel$1(e) {
     zoomAtl(a.pps * wheelZoom(e), tAt(e));
     return;
   }
+  if (e.altKey) {
+    e.preventDefault();
+    var d0 = e.deltaY || e.deltaX;
+    if (!d0) return;
+    var i = VZ.indexOf(a.vz || 1);
+    i = Math.max(0, Math.min(VZ.length - 1, i + (d0 < 0 ? 1 : -1)));
+    if (VZ[i] !== a.vz) {
+      a.vz = VZ[i];
+      saveFmt();
+      draw();
+    }
+    return;
+  }
   var dx = wheelPx(e, e.deltaX), dy = wheelPx(e, e.deltaY);
   if (e.shiftKey && !dx) {
     dx = dy;
@@ -21088,6 +21395,20 @@ function onChange$2(e) {
   if (!d) return;
   if (d.in === "atlSelA" || d.in === "atlSelB" || d.in === "atlSelL") {
     onSelField(d.in, e.target.value);
+    return;
+  }
+  if (d.in === "atlSnapTo") {
+    atl().snapTo = e.target.value;
+    saveFmt();
+    return;
+  }
+  if (d.in === "atlView") {
+    var tv = T(d.id);
+    if (!tv) return;
+    mark();
+    if (e.target.value === "w") delete tv.view;
+    else tv.view = e.target.value;
+    changed();
     return;
   }
   if (d.in === "atlGainDb") {
@@ -21174,44 +21495,30 @@ function atlActs() {
       saveFmt();
       draw();
     },
+    atlVmenu: function() {
+      var a = atl(), el = document.querySelector('[data-a="atlVmenu"]'), r = el ? el.getBoundingClientRect() : { left: 200, bottom: 200 };
+      openCx(r.left, r.bottom + 2, [{ h: "波形の縦" }, ["直線", "atlVset@lin", "", !a.wdb], ["dB", "atlVset@db", "", !!a.wdb], "-", { h: "縦の拡大（Alt＋ホイール）" }].concat(VZ.map(function(z) {
+        return [z + " 倍", "atlVz@" + z, "", (a.vz || 1) === z];
+      })));
+    },
+    atlVset: function(v) {
+      atl().wdb = v === "db";
+      saveFmt();
+      draw();
+    },
+    atlVz: function(v) {
+      var z = +v;
+      if (VZ.indexOf(z) < 0) return;
+      atl().vz = z;
+      saveFmt();
+      draw();
+    },
     atlMix: function() {
       setPw("audMix", pw("audMix") ? 0 : 1);
       draw();
     }
   };
   return Object.assign(o, toolActs());
-}
-function fft(re, im) {
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) {
-      let t = re[i];
-      re[i] = re[j];
-      re[j] = t;
-      t = im[i];
-      im[i] = im[j];
-      im[j] = t;
-    }
-  }
-  for (let len = 2; len <= n; len <<= 1) {
-    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a), h2 = len >> 1;
-    for (let i = 0; i < n; i += len) {
-      let cr = 1, ci = 0;
-      for (let k = 0; k < h2; k++) {
-        const p = i + k, q = p + h2, xr = re[q] * cr - im[q] * ci, xi = re[q] * ci + im[q] * cr;
-        re[q] = re[p] - xr;
-        im[q] = im[p] - xi;
-        re[p] += xr;
-        im[p] += xi;
-        const t = cr * wr - ci * wi;
-        ci = cr * wi + ci * wr;
-        cr = t;
-      }
-    }
-  }
 }
 const AB_RATE = 10;
 const AB_N = 2048;
@@ -22071,6 +22378,7 @@ function inspector() {
   }).join("") + "</select>");
   o += row("音量（dB）", numIn("mxVol", id, nowVal(s, "vol").toFixed(1), FADER_MIN, FADER_MAX, 0.1));
   if (kind !== "master") o += row("パン", numIn("mxPan", id, Math.round(nowVal(s, "pan")), -100, 100, 1));
+  if (kind === "track" && T(id)) o += row("表示", viewSel(T(id)));
   if (kind === "track") {
     o += '<div class="mxh2">センド</div>';
     (s.sends || []).forEach(function(x, i) {
@@ -22758,7 +23066,7 @@ function ghostAt(e) {
     return;
   }
   var m = i.m, len = m ? m.k === "画像" ? 5 : (m.outP != null ? m.outP : m.d) - (m.inP || 0) : 4, t = i.t, sk = {};
-  var sb = snapBy$1([t, t + len], snapPts(sk));
+  var sb = snapBy([t, t + len], snapPts(sk));
   if (sb) t += sb.d;
   S.dropT = t;
   g.hidden = false;
@@ -22786,7 +23094,7 @@ function ghostTitle(e) {
     S.dropT = null;
     return;
   }
-  var t = i.t, sb = snapBy$1([t, t + 4], snapPts({}));
+  var t = i.t, sb = snapBy([t, t + 4], snapPts({}));
   if (sb) t = Math.max(0, t + sb.d);
   S.dropT = t;
   S.dropRow = i.row.id;

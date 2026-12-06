@@ -2,7 +2,6 @@
 /* オーディオページの音声タイムライン（docs/audio-timeline-plan.md の段階 A・B）：マウス・ホイール・ボタン。
    描画は audioTl.ts。クリップの操作と道具は audioTlClip.ts。オートメーションの点の編集は mixer.ts */
 import { P, T } from './project';
-import { cEnd } from '../core/timeline';
 import { initOps, onPlayHead, onPlayStart, onSelField } from './audioTlOps';
 import { S } from './state';
 import { changed, mark, HIST } from './store';
@@ -15,7 +14,7 @@ import { pw, setPw } from './panels';
 import { naOn, naSync } from './nativeAudio';
 import { mixAt } from './webMix';
 import { moveFader, moveKnob, shiftProp } from './mixer';
-import { MAX_AH, MAX_PPS, MIN_AH, MIX_H, aTracks, atl, paintSel, atlOnHead, fitPps, laneW, minPps, onHScroll, paintAtl, paintTrack, saveFmt, tAt, trH, trackAtY } from './audioTl';
+import { MAX_AH, MAX_PPS, MIN_AH, MIX_H, aTracks, atl, paintSel, atlOnHead, fitPps, laneW, minPps, onHScroll, paintAtl, paintTrack, saveFmt, snapBy, tAt, trH, trackAtY, VZ } from './audioTl';
 import { clipDown, initClip, toolActs } from './audioTlClip';
 import { faderDb, stripVal } from '../core/mix';
 import { TIME_FMTS } from '../core/timefmt';
@@ -63,14 +62,8 @@ function onDown(e) {
     }
   }
 }
-/* スナップ：クリップの端・再生位置・0 に、8px 以内なら合わせる */
-function snapT(t) {
-  if (!S.snap) return t;
-  var a = atl(), lim = 8 / a.pps, best = t, bd = lim, try1 = function (v) { var d = Math.abs(v - t); if (d < bd) { bd = d; best = v; } };
-  try1(0); try1(S.t.edit);
-  P.clips.forEach(function (c) { try1(c.start); try1(cEnd(c)); });
-  return best;
-}
+/* スナップ（対象は道具の帯の select。audioTl.ts の snapBy） */
+function snapT(t) { return t + snapBy([t]); }
 function setSel(d, t, tid) {
   var L = aTracks().map(function (x) { return x.id; }), i0 = L.indexOf(d.tid0), i1 = L.indexOf(tid);
   if (i0 < 0) i0 = 0; if (i1 < 0) i1 = i0;
@@ -118,6 +111,8 @@ function onWheel(e) {
   if (S.page !== 'audio' || !e.target.closest || !e.target.closest('[data-atlv]')) return;
   var a = atl();
   if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomAtl(a.pps * wheelZoom(e), tAt(e)); return; }
+  /* Alt：波形の縦の拡大 */
+  if (e.altKey) { e.preventDefault(); var d0 = e.deltaY || e.deltaX; if (!d0) return; var i = VZ.indexOf(a.vz || 1); i = Math.max(0, Math.min(VZ.length - 1, i + (d0 < 0 ? 1 : -1))); if (VZ[i] !== a.vz) { a.vz = VZ[i]; saveFmt(); draw(); } return; }
   var dx = wheelPx(e, e.deltaX), dy = wheelPx(e, e.deltaY);
   if (e.shiftKey && !dx) { dx = dy; dy = 0; }
   if (Math.abs(dx) > Math.abs(dy)) { e.preventDefault(); a.t0 = Math.max(0, a.t0 + dx / a.pps); paintAtl(); }
@@ -137,6 +132,8 @@ function onInput(e) {
 function onChange(e) {
   var d = e.target.dataset; if (!d) return;
   if (d.in === 'atlSelA' || d.in === 'atlSelB' || d.in === 'atlSelL') { onSelField(d.in, e.target.value); return; }
+  if (d.in === 'atlSnapTo') { atl().snapTo = e.target.value; saveFmt(); return; }
+  if (d.in === 'atlView') { var tv = T(d.id); if (!tv) return; mark(); if (e.target.value === 'w') delete tv.view; else tv.view = e.target.value; changed(); return; }
   if (d.in === 'atlGainDb') { var v = parseFloat(e.target.value); if (isFinite(v)) atl().gainDb = v; return; }
   if (d.in !== 'atlVol' && d.in !== 'atlPan') return; if (SL) { SL = null; changed(); }
 }
@@ -176,6 +173,12 @@ export function atlActs() {
       openCx(r.left, r.bottom + 2, [{ h: '時間の表示' }].concat(TIME_FMTS.map(function (x) { return [x[1], 'atlFmtSet@' + x[0], '', atl().fmt === x[0]]; })));
     },
     atlFmtSet: function (v) { atl().fmt = v; saveFmt(); draw(); },
+    atlVmenu: function () {
+      var a = atl(), el = document.querySelector('[data-a="atlVmenu"]'), r = el ? el.getBoundingClientRect() : { left: 200, bottom: 200 };
+      openCx(r.left, r.bottom + 2, [{ h: '波形の縦' }, ['直線', 'atlVset@lin', '', !a.wdb], ['dB', 'atlVset@db', '', !!a.wdb], '-', { h: '縦の拡大（Alt＋ホイール）' }].concat(VZ.map(function (z) { return [z + ' 倍', 'atlVz@' + z, '', (a.vz || 1) === z]; })));
+    },
+    atlVset: function (v) { atl().wdb = v === 'db'; saveFmt(); draw(); },
+    atlVz: function (v) { var z = +v; if (VZ.indexOf(z) < 0) return; atl().vz = z; saveFmt(); draw(); },
     atlMix: function () { setPw('audMix', pw('audMix') ? 0 : 1); draw(); },
   };
   return Object.assign(o, toolActs());

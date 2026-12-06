@@ -16,6 +16,7 @@ pub mod fx;
 pub mod loud;
 pub mod mix;
 pub mod pcm;
+pub mod peaks;
 pub mod render;
 pub mod spec;
 pub mod stretch;

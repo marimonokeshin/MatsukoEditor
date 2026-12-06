@@ -467,6 +467,33 @@ pub async fn audio_spec(
     .map_err(|e| e.to_string())?
 }
 
+/// 細かい波形（オーディオページの音声タイムライン、段階 D）：素材のデコード済みの音の a〜b 秒を cols 列にした
+/// 列ごと・左右ごとの [上, 下, 実効値]（f32 の little-endian）。まだデコードしていなければ Err
+#[tauri::command]
+pub async fn audio_peaks(
+    app: AppHandle,
+    path: String,
+    a: f64,
+    b: f64,
+    cols: usize,
+) -> Result<tauri::ipc::Response, String> {
+    let c = decode::cache_path(&pcm_dir(&app), Path::new(&path));
+    if !c.exists() {
+        return Err("まだ読み込んでいます".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = Pcm::open(&c).map_err(|e| e.to_string())?;
+        let v = matsuko_audio::peaks::peaks(&p, a, b, cols);
+        let mut out = Vec::with_capacity(v.len() * 4);
+        for x in v {
+            out.extend_from_slice(&x.to_le_bytes());
+        }
+        Ok(tauri::ipc::Response::new(out))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// 自動調整の解析（段階 7）：素材のデコード済みの音を 0.1 秒ごとに解析した f32 の並び（matsuko_audio::analyze）。
 /// まだデコードしていなければ Err
 #[tauri::command]

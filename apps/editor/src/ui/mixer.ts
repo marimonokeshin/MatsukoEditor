@@ -24,7 +24,7 @@ import { openCx } from './menus';
 import { openPrefs } from './prefs';
 import { setPw } from './panels';
 import { clipActs, clipSection, initClip } from './clipPanel';
-import { paintTrack, tAt, yAt } from './audioTl';
+import { paintTrack, tAt, viewSel, yAt } from './audioTl';
 import { atlActs, initAtl } from './audioTlInput';
 import { opsActs } from './audioTlOps';
 import { autoActs, initAuto } from './autoMix';
@@ -164,6 +164,7 @@ export function inspector() {
   if (kind === 'track') o += row('出力先', '<select class="inp" data-in="mxOut" data-id="' + h(id) + '" aria-label="' + h(id) + ' の出力先"><option value="">マスター</option>' + buses().map(function (b) { return '<option value="' + h(b.id) + '"' + (s.out === b.id ? ' selected' : '') + '>' + h(b.name || b.id) + '</option>'; }).join('') + '</select>');
   o += row('音量（dB）', numIn('mxVol', id, nowVal(s, 'vol').toFixed(1), FADER_MIN, FADER_MAX, 0.1));
   if (kind !== 'master') o += row('パン', numIn('mxPan', id, Math.round(nowVal(s, 'pan')), -100, 100, 1));
+  if (kind === 'track' && T(id)) o += row('表示', viewSel(T(id)));
   if (kind === 'track') {
     o += '<div class="mxh2">センド</div>';
     (s.sends || []).forEach(function (x, i) {

@@ -14,7 +14,7 @@ import { toast } from './menus';
 import { SCALE } from './fit';
 import { ctx, linked, locked } from './editOps';
 import { nextStart, prevEnd } from './pointer';
-import { HB, aTracks, atl, paintAtl, paintTrack, tAt, trH, trackAtY, xOf, yAt } from './audioTl';
+import { HB, aTracks, atl, paintAtl, paintTrack, snapBy, tAt, trH, trackAtY, xOf, yAt } from './audioTl';
 import { settleMoved } from '../core/clipMove';
 import { ENV_MAX, ENV_MIN, silenceRange, splitRange } from '../core/rangeEdit';
 
@@ -22,14 +22,6 @@ var CD = null, RAF = 0;
 var TOOLS = ['sel', 'env', 'split', 'sil'];
 export function tool() { var t = atl().tool; return TOOLS.indexOf(t) >= 0 ? t : 'sel'; }
 
-/* スナップ：動かすクリップ（skip）以外の端・再生位置・0 に、8px 以内なら合わせる。ずらす量を返す */
-function snapBy(times, skip) {
-  if (!S.snap) return 0;
-  var a = atl(), lim = 8 / a.pps, best = null, pts = [0, S.t.edit];
-  P.clips.forEach(function (c) { if (!skip[c.id]) pts.push(c.start, cEnd(c)); });
-  times.forEach(function (t) { pts.forEach(function (p) { var d = p - t; if (Math.abs(d) <= lim && (best == null || Math.abs(d) < Math.abs(best))) best = d; }); });
-  return best || 0;
-}
 function snapOne(t) { return t + snapBy([t], {}); }
 function repaint() { if (RAF) return; RAF = requestAnimationFrame(function () { RAF = 0; paintAtl(); }); }
 function resync() { sync(S.t.edit, E.playing); }

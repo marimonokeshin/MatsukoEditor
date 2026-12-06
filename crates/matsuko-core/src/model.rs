@@ -190,6 +190,9 @@ pub struct Track {
     /// オーディオページの音声タイムラインでの高さ（px）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ah: Option<f64>,
+    /// オーディオページの音声タイムラインの表示：w 波形・s スペクトル・ws 両方
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub view: Option<String>,
 }
 
 /// 素材
@@ -671,10 +674,15 @@ mod null_tests {
     }
     #[test]
     fn track_role_and_height_round_trip() {
-        let p = Project::from_json(r#"{"v":2,"media":[],"tracks":[{"id":"A1","kind":"a","h":40,"role":"v","ah":96}],"clips":[]}"#).unwrap();
+        let p = Project::from_json(r#"{"v":2,"media":[],"tracks":[{"id":"A1","kind":"a","h":40,"role":"v","ah":96,"view":"ws"}],"clips":[]}"#).unwrap();
         assert_eq!(p.tracks[0].role.as_deref(), Some("v"));
         assert_eq!(p.tracks[0].ah, Some(96.0));
+        assert_eq!(p.tracks[0].view.as_deref(), Some("ws"));
         let j = serde_json::to_string(&p.tracks[0]).unwrap();
-        assert!(j.contains("\"role\":\"v\"") && j.contains("\"ah\":96"));
+        assert!(
+            j.contains("\"role\":\"v\"")
+                && j.contains("\"ah\":96")
+                && j.contains("\"view\":\"ws\"")
+        );
     }
 }
