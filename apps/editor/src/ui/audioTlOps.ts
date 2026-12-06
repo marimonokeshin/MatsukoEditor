@@ -88,7 +88,7 @@ export function opsActs() {
     atlRdel: function () {
       var s = need(); if (!s) return; mark();
       var r = rippleDelete(ctx(), s.a, s.b);
-      if (r === 'locked') { HISTpop(); return toast('ロックしたトラックがあるため、詰められません'); }
+      if (r === 'locked') { HISTpop(); return toast('ロックされたトラックがあるため、詰められません'); }
       S.t.edit = s.a; done(false);
     },
     atlDel: function () { var s = need(); if (!s) return; mark(); carveRange(ctx(), withV(s), s.a, s.b); done(true); },
@@ -114,8 +114,8 @@ export function opsActs() {
     },
     atlRev: function () {
       var s = need(); if (!s) return; mark(); var r = reverseRange(ctx(), s.tr, s.a, s.b);
-      if (!r.done) { HISTpop(); return toast(r.skipped ? '速度を変えたクリップは逆再生できません' : '範囲に音声クリップがありません'); }
-      done(true); if (r.skipped) toast('速度を変えたクリップは逆再生しませんでした');
+      if (!r.done) { HISTpop(); return toast(r.skipped ? '速度を変更したクリップは逆再生できません' : '範囲に音声クリップがありません'); }
+      done(true); if (r.skipped) toast('速度を変更したクリップは逆再生しませんでした');
     },
     atlCopy: function () { var s = need(); if (!s) return; var cb = copyRange(P, withV(s), s.a, s.b); if (!cb.clips.length) return toast('範囲にクリップがありません'); S.clipboard = cb; toast('コピーしました'); },
     atlCut: function () { var s = need(); if (!s) return; var cb = copyRange(P, withV(s), s.a, s.b); if (!cb.clips.length) return toast('範囲にクリップがありません'); S.clipboard = cb; mark(); carveRange(ctx(), withV(s), s.a, s.b); done(false); toast('切り取りました'); },

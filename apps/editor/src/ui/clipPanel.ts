@@ -44,7 +44,7 @@ export function clipSection() {
     row('フェードアウト', sel2('weFoc', c.foc || 'lin', FADE_CURVES, 'フェードアウトの曲線')) +
     row('クロスフェード', sel2('weXa', xa, xaL, 'クロスフェード', !pv) + (pv && xa && Math.abs(xr - xa) > 1e-3 ? '<span class="mu" style="white-space:nowrap">' + xr.toFixed(2) + ' 秒</span>' : '')) +
     row('チャンネル', sel2('weCh', c.ch || '', CH_MODES, 'チャンネル')) +
-    '<div class="row clpb">' + b2('ノーマライズ', 'weNorm') + b2('逆再生', 'weRev', !!c.rev, sp && !c.rev, sp ? '速度を変えたクリップは逆再生できません' : '') +
+    '<div class="row clpb">' + b2('ノーマライズ', 'weNorm') + b2('逆再生', 'weRev', !!c.rev, sp && !c.rev, sp ? '速度を変更したクリップは逆再生できません' : '') +
     b2('無音化を解除', 'weUnsil', false, !(c.sil && c.sil.length)) + b2('エンベロープを削除', 'weEnvClr', false, !(c.env && c.env.length)) + '</div>';
 }
 
@@ -73,7 +73,7 @@ export function clipActs() {
   return {
     weNorm: function () {
       var c = wClip(); if (!c) return; var p = peakOf(c);
-      if (p == null) return toast(M(c.m) && M(c.m).file ? '音を読み込んでいます' : '見本の素材はノーマライズできません');
+      if (p == null) return toast(M(c.m) && M(c.m).file ? '音を読み込んでいます' : 'サンプル素材はノーマライズできません');
       if (!(p > 1e-5)) return toast('音がありません');
       var me = (c.env || []).reduce(function (a, k) { return Math.max(a, k.v); }, c.env && c.env.length ? -60 : 0);
       var v = Math.round(Math.max(-60, Math.min(15, -1 - 20 * Math.log10(p) - me)) * 10) / 10;

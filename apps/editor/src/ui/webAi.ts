@@ -59,7 +59,7 @@ function install(id) {
       .catch(function (e) { if (ac.signal.aborted) throw new Error('中止しました'); return tryAt(i + 1); });
   };
   /* すぐに戻し、結果は onJob で（デスクトップ版と同じ） */
-  tryAt(0).then(function (b) { return put('part:' + id, b).then(function (ok) { if (!ok) throw new Error('保存できませんでした（ブラウザの空き容量を確かめてください）'); return installed(); }); })
+  tryAt(0).then(function (b) { return put('part:' + id, b).then(function (ok) { if (!ok) throw new Error('保存できませんでした（ブラウザの空き容量を確認してください）'); return installed(); }); })
     .then(function (L) { L[id] = c.sha; return put('installed', L); })
     .then(function () { delete DL[id]; BUS.ai.emit({ id: id, state: 'done', p: 1, data: null }); })
     .catch(function (e) { delete DL[id]; BUS.ai.emit({ id: id, state: 'error', p: 0, data: { message: String(e && e.message || e) } }); });

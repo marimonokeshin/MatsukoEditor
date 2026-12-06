@@ -46,7 +46,7 @@ export function splitChars(c) {
   /* 記録した文字は、改行を除いた文字の順 */
   var list = [], j = 0, pos = 0;
   cs.forEach(function (ch) { if (ch !== '\n') { var r = rec[j++]; if (r && ch.trim()) list.push({ ch: ch, at: pos, x: r.x, y: r.y }); } pos += ch.length; });
-  if (list.length < 2) return toast('文字の位置を調べられませんでした');
+  if (list.length < 2) return toast('文字の位置を特定できませんでした');
   /* 元のテロップの動き（いまの時刻の値）：中心 (W/2+x, H/2+y) で回転・拡大 */
   var t = S.t.edit, ox = valueAt(c, 'x', t), oy = valueAt(c, 'y', t), sc = Math.max(0, valueAt(c, 'scale', t)) / 100, rot = valueAt(c, 'rot', t), op = valueAt(c, 'op', t);
   var ca = Math.cos(rot * Math.PI / 180), sa = Math.sin(rot * Math.PI / 180);
@@ -80,5 +80,5 @@ export function splitChars(c) {
   P.clips.splice(P.clips.indexOf(c), 1);
   made.forEach(function (o) { P.clips.push(o); });
   S.sel = made.map(function (o) { return o.id; });
-  changed(); toast(made.length + ' 文字に分けて、グループにしました');
+  changed(); toast(made.length + ' 文字ごとに分割してグループ化しました');
 }

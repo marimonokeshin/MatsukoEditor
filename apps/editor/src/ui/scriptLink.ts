@@ -145,7 +145,7 @@ export function renderImport() {
   dl.innerHTML = '<div class="dlg imp" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="ph2"><h2 id="dlgT">台本の取り込み</h2>' + btn('閉じる', 'impNo', '', 's') + '</div>' +
     '<div class="mu" style="margin:-4px 0 12px">' + h(im.name || '') + (f && f.project ? '　' + h(f.project.title || '') : '') + (typeof (f && f.exportSeq) === 'number' ? '　書き出し #' + f.exportSeq : '') + (prevScript() ? '（前回 #' + P.script.exportSeq + '）' : '') + '</div>' +
     '<div class="impl">' + body + '</div>' +
-    '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">' + btn('やめる', 'impNo') + (stop ? '' : '<button class="b pri"' + A('impGo') + (canGo ? '' : ' disabled') + '>反映する</button>') + '</div></div>';
+    '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">' + btn('中止', 'impNo') + (stop ? '' : '<button class="b pri"' + A('impGo') + (canGo ? '' : ' disabled') + '>反映する</button>') + '</div></div>';
   dl.hidden = false;
 }
 export function closeImport() { S.imp = null; var dl = document.getElementById('dlg'); dl.hidden = true; dl.innerHTML = ''; }
@@ -179,7 +179,7 @@ export function undoImport() {
 export function linkClips(rowId, clipIds) {
   var r = rowById(rowId); if (!r || r.deleted) return toast('この行には紐づけられません');
   var ids = (clipIds || []).filter(function (id) { var c = C(id); return c && !links().some(function (l) { return l.clipId === id && l.rowId === rowId; }); });
-  if (!ids.length) return toast((clipIds || []).length ? 'もう紐づいています' : '編集ページでクリップを選んでから押してください');
+  if (!ids.length) return toast((clipIds || []).length ? 'もう紐づいています' : '編集ページでクリップを選択してから実行してください');
   mark();
   ids.forEach(function (id) { links().push({ id: uid('lk'), clipId: id, rowId: rowId, rev: r.rev || 0, seen: rowText(r) }); });
   changed();

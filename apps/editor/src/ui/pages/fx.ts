@@ -165,7 +165,7 @@ function kfRail(c) {
   var b = function (act, v, icon, label, on, dis) { return '<button class="kfr' + (on ? ' on' : '') + '" aria-label="' + label + '" title="' + label + '"' + (on != null ? ' aria-pressed="' + !!on + '"' : '') + A(act, v) + (dis ? ' disabled' : '') + '>' + icon + '</button>'; };
   var mode = function (v, icon, label) { return b('kfEase', v, ic(icon, 16), label, e === v, !k); };
   return '<div class="kfrail">' + b('kfPrev', '', TRI.l, '前のキーフレーム', null, !ok) + b('kfToggle', '', diamond(!!k), 'キーフレームを追加／削除', null, !ok).replace('class="kfr"', 'class="kfr' + (k ? ' key' : '') + '"') + b('kfNext', '', TRI.r, '次のキーフレーム', null, !ok) +
-    '<span class="hs"></span>' + mode('linear', 'ezLin', 'リニア：一定の速さで変える') + mode('ease', 'ezBez', 'ベジェ：始めと終わりをゆっくり') + mode('hold', 'ezHold', '停止：次のキーフレームまで変えない') + mode('in', 'ezIn', 'イン：だんだん速く') + mode('out', 'ezOut', 'アウト：だんだん遅く') + '</div>';
+    '<span class="hs"></span>' + mode('linear', 'ezLin', 'リニア：一定の速度で変化') + mode('ease', 'ezBez', 'ベジェ：開始と終了を滑らかに') + mode('hold', 'ezHold', 'ホールド：次のキーフレームまで変えない') + mode('in', 'ezIn', 'イン：徐々に加速') + mode('out', 'ezOut', 'アウト：徐々に減速') + '</div>';
 }
 function kfTitleTools(c) {
   var ok = canKf(c), p = curProp(c), dis = ok ? '' : ' disabled';
@@ -180,11 +180,11 @@ function segForm(c) {
   return '<div class="fg"><span>マスク</span><span class="row" style="gap:8px;min-width:0">' +
       (run ? '<span class="prog" style="flex:1"><i data-segbar style="width:' + Math.round(SEG.job.p * 100) + '%"></i></span>' + btn('中止', 'segStop', '', 's') :
        !ok ? '<span class="mu">未インストール</span>' + btn('環境設定', 'segPrefs', '', 's') :
-       (has ? '<span class="t-ok">作成済み</span>' : '<span class="mu">なし</span>') + btn(has ? '作り直す' : '人物を探す', 'segGo', '', 's')) + '</span></div>' +
+       (has ? '<span class="t-ok">作成済み</span>' : '<span class="mu">なし</span>') + btn(has ? '再作成' : '人物を探す', 'segGo', '', 's')) + '</span></div>' +
     (has && !run ? aiRecord(c.sg.ai) : '') +
-    '<div class="fg"><span>掛け方</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="sgM" aria-label="人物の切り抜きの掛け方">' + SEG_MODES.map(function (x) { return '<option value="' + x[0] + '"' + (mode === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
+    '<div class="fg"><span>適用方法</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="sgM" aria-label="人物の切り抜きの適用方法">' + SEG_MODES.map(function (x) { return '<option value="' + x[0] + '"' + (mode === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
     (mode === 'blur' || mode === 'dark' ? numRow('強さ', c, 'sgA') : '') +
-    '<div class="fg"><span>反転</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="sgI"' + (+c.sgI ? ' checked' : '') + ' aria-label="人物の側に掛ける">人物の側に掛ける</label></div>';
+    '<div class="fg"><span>反転</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="sgI"' + (+c.sgI ? ' checked' : '') + ' aria-label="人物側に適用">人物側に適用</label></div>';
 }
 
 /* 顔を隠す：顔を探し、全員か選んだ顔に掛ける。顔の番号はプレビューの枠と同じ */
@@ -223,7 +223,7 @@ function trackForm(c) {
       '<option value="det"' + (S.trMethod === 'det' ? ' selected' : '') + (detModels().length ? '' : ' disabled') + '>AI（物を見つけて追う）' + (detModels().length ? '' : '：環境設定でインストール') + '</option></select></div>' +
     /* 物を見つけて追う：モデルを選び、「対象を探す」で見つけたものを、プレビューで押して選ぶ */
     (S.trMethod === 'det' && detModels().length ? '<div class="fg"><span>モデル</span><select class="inp" data-in="trDetModel" aria-label="物を見つけるモデル">' + detModels().map(function (x) { return '<option value="' + x[0] + '"' + (detModel() === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
-      '<div class="row" style="gap:6px;flex-wrap:wrap">' + btn('対象を探す', 'trFind', '', 's' + (S.trFinding ? ' on' : '')) + (S.trDets && S.trDets.cid === c.id ? '<span class="t-ac">' + S.trDets.list.length + ' 個。追うものを押してください</span>' : S.trBox && S.trBox.cid === c.id && S.trCls != null ? '<span class="t-ok">選びました：' + h(S.trClsName || '') + '</span>' : '') + '</div>' : '') +
+      '<div class="row" style="gap:6px;flex-wrap:wrap">' + btn('対象を探す', 'trFind', '', 's' + (S.trFinding ? ' on' : '')) + (S.trDets && S.trDets.cid === c.id ? '<span class="t-ac">' + S.trDets.list.length + ' 個。追跡する対象をクリックしてください</span>' : S.trBox && S.trBox.cid === c.id && S.trCls != null ? '<span class="t-ok">選びました：' + h(S.trClsName || '') + '</span>' : '') + '</div>' : '') +
     /* 追う形と、大きさ・向きも追うか */
     '<div class="fg"><span>形</span><span class="seg">' + [['rect', '四角'], ['ellipse', '楕円'], ['path', 'パス']].map(function (x) { return btn(x[1], 'trShape', x[0], 's' + (trShape(c) === x[0] ? ' on' : '')); }).join('') + '</span></div>' +
     '<div class="fg"><span>大きさ・回転</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="trPose"' + (S.trPose !== false ? ' checked' : '') + ' aria-label="大きさ・回転も追う">追う</label></div>' +
@@ -232,8 +232,8 @@ function trackForm(c) {
       '<div class="fg"><span>状態</span><span>' + (has ? '<span class="t-ok">追跡済み</span>　' + range : '<span class="mu">なし</span>') + '</span></div>') +
     (has ? '<div class="fg"><span>追従先</span><select class="inp" data-in="trTarget" aria-label="追従させるクリップ"><option value="">選ぶ…</option>' + others.map(function (x) { return '<option value="' + x.id + '"' + (S.trTarget === x.id ? ' selected' : '') + '>' + h(name(x)) + '</option>'; }).join('') + '</select></div>' +
       /* 範囲にエフェクト：エフェクトと、内側・外側を選んで掛ける */
-      '<div class="fg"><span>範囲に掛ける</span><span class="row" style="gap:6px;min-width:0"><select class="inp" data-in="trFx" aria-label="範囲に掛けるエフェクト" style="flex:1;min-width:0">' + TR_FX.map(function (x) { return '<option value="' + x[0] + '"' + ((S.trFx || 'mosaic') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
-        '<label class="row" style="gap:4px;cursor:pointer;white-space:nowrap"><input type="checkbox" data-in="trOut"' + (S.trOut ? ' checked' : '') + ' aria-label="範囲の外側に掛ける">外側</label>' + btn('掛ける', 'trHide', '', 's') + '</span></div>' +
+      '<div class="fg"><span>範囲内に適用</span><span class="row" style="gap:6px;min-width:0"><select class="inp" data-in="trFx" aria-label="範囲に適用するエフェクト" style="flex:1;min-width:0">' + TR_FX.map(function (x) { return '<option value="' + x[0] + '"' + ((S.trFx || 'mosaic') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+        '<label class="row" style="gap:4px;cursor:pointer;white-space:nowrap"><input type="checkbox" data-in="trOut"' + (S.trOut ? ' checked' : '') + ' aria-label="範囲外に適用">外側</label>' + btn('掛ける', 'trHide', '', 's') + '</span></div>' +
       '<div class="fg"><span>追従</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="trFollowPose"' + (S.trFollowPose !== false ? ' checked' : '') + ' aria-label="大きさ・回転も追従させる">大きさ・回転も</label></div>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">' + btn('追従させる', 'trFollow', '', 's') + btn('追跡を消す', 'trClear', '', 's') + '</div>' : '') + '</div>';
 }
@@ -296,7 +296,7 @@ function unitBody(c, u) {
     case 'fade': return numRow('イン', c, 'fdI') + numRow('アウト', c, 'fdO');
     case 'icomp': var ms = P.media.filter(function (m) { return (m.k === '画像' || m.k === '映像') && (m.url || m.file); });
       return '<div class="fg"><span>素材</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="icM" aria-label="重ねる素材"><option value="">（選ぶ）</option>' + ms.map(function (m) { return '<option value="' + m.id + '"' + (dv(c, 'icM') === m.id ? ' selected' : '') + '>' + h(m.n) + '</option>'; }).join('') + '</select></div>' +
-        numRow('不透明度', c, 'icO') + '<div class="fg"><span>合成</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="icB" aria-label="合成のしかた">' + IC_MODES.map(function (q) { return '<option value="' + q[0] + '"' + (dv(c, 'icB') === q[0] ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></div>';
+        numRow('不透明度', c, 'icO') + '<div class="fg"><span>合成</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="icB" aria-label="合成モード">' + IC_MODES.map(function (q) { return '<option value="' + q[0] + '"' + (dv(c, 'icB') === q[0] ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></div>';
     case 'seg': return segForm(c);
     case 'face': return faceForm(c);
     case 'chroma': return colorRow('キーの色', c, 'ckC') + numRow('許容量', c, 'ckT') + numRow('境界のぼかし', c, 'ckB') + numRow('色かぶり除去', c, 'ckSp');
@@ -313,7 +313,7 @@ function unitBody(c, u) {
       numRow('中心 X', c, 'mkX') + numRow('中心 Y', c, 'mkY') + numRow('幅', c, 'mkW') + numRow('高さ', c, 'mkH') + numRow('境界のぼかし', c, 'mkF') +
       '<div class="fg"><span>反転</span><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="mkInv"' + (+c.mkInv ? ' checked' : '') + ' aria-label="マスクを反転" style="justify-self:start"></div>';
     case 'stGrad': var gt = dv(c, 'grT');
-      return '<div class="fg"><span>種類</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="grT" aria-label="グラデーションの種類">' + [['linear', '線形'], ['radial', '円形']].map(function (x) { return '<option value="' + x[0] + '"' + (gt === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
+      return '<div class="fg"><span>種類</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="grT" aria-label="グラデーションの種類">' + [['linear', 'リニア'], ['radial', '円形']].map(function (x) { return '<option value="' + x[0] + '"' + (gt === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
         numRow('不透明度', c, 'grOp') + (gt === 'radial' ? '' : numRow('角度', c, 'grAng')) + numRow('中心 X', c, 'grX') + numRow('中心 Y', c, 'grY') + numRow('広がり', c, 'grS') +
         colorRow('始まりの色', c, 'grA') + numRow('始まりの不透明度', c, 'grAo') + colorRow('終わりの色', c, 'grB') + numRow('終わりの不透明度', c, 'grBo');
     case 'stBevel': return numRow('幅', c, 'bvW') + numRow('光の強さ', c, 'bvL');

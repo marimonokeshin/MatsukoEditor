@@ -131,7 +131,7 @@ var FILE_TYPES = [{ description: 'Matsuko Editor のプロジェクト', accept:
 
 /** 保存（asNew：名前を付けて保存。保存先を選び直す） */
 export function saveProjectFile(asNew) {
-  if (P.media.some(function (m) { return m.loading; })) return toast('素材の読み込みが終わってから保存してください');
+  if (P.media.some(function (m) { return m.loading; })) return toast('素材の読み込みが完了してから保存してください');
   saveP();
   if (!canPick()) { progressShow('プロジェクトを保存しています'); return buildFile().then(function (r) { progressHide(); download(r.name, r.blob); }).catch(fail); }
   /* 保存先は、押した直後（ブラウザの許可が要るため）に決めてから、中身を作る */
@@ -155,7 +155,7 @@ function download(name, blob) {
     DL.save({ filename: name + '.matsuko', data: blob }).then(function (r) { if (r && r.status === 'saved') toast('保存しました'); }).catch(function (e) {
       var c = e && e.code; if (c === 'declined') return;
       if (c === 'rejected_extension') return DL.save({ filename: name + '.matsuko.zip', data: blob }).then(function (r) { if (r && r.status === 'saved') toast('保存しました（このページでは .matsuko.zip になります。そのまま開けます）'); }).catch(function () { toast('このページでは保存できませんでした'); });
-      toast(c === 'rate_limited' ? '少し待ってからもう一度押してください' : 'このページでは保存できませんでした');
+      toast(c === 'rate_limited' ? 'しばらく待ってから再度実行してください' : 'このページでは保存できませんでした');
     });
     return;
   }
@@ -185,7 +185,7 @@ function loadFile(f, handle) {
     var pj = z.map['project.json']; if (!pj) throw new Error('Matsuko Editor のプロジェクトファイルではありません');
     return z.blob(pj).text().then(function (t) {
       var o = JSON.parse(t); if (!o || !o.project || !o.meta || o.meta.app !== 'Matsuko Editor') throw new Error('Matsuko Editor のプロジェクトファイルではありません');
-      ask('プロジェクトを開く', '「' + f.name + '」を開きます。いまのプロジェクト（読み込んだ素材とタイムライン）は、このブラウザから消えます。', '開く', function () { apply(o, z); if (handle) { remember(handle); saveP(); } });
+      ask('プロジェクトを開く', '「' + f.name + '」を開きます。現在のプロジェクト（読み込んだ素材とタイムライン）は閉じられます。', '開く', function () { apply(o, z); if (handle) { remember(handle); saveP(); } });
     });
   }).catch(function (e) { progressHide(); toast('開けませんでした：' + (e && e.message || e)); });
 }

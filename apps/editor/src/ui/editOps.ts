@@ -42,7 +42,7 @@ export function closeRange(tid,a,b){K.closeRange(P,tid,a,b);}
 export function openRange(t,len,skip){K.openRange(ctx(),t,len,skip);}
 export function delClips(ids,ripple){var L=ids.map(C).filter(function(c){return c&&!locked(c);});if(!L.length)return toast('削除するクリップを選んでください');mark();
   K.deleteClips(ctx(),L,ripple);
-  S.sel=[];changed();toast(ripple?'削除して、後ろを詰めました':'削除しました（すき間は Shift＋Delete で詰められます）');}
+  S.sel=[];changed();toast(ripple?'削除して、後ろを詰めました':'削除しました（空白は Shift+Delete で詰められます）');}
 /* トラック tid の時刻 t にあるすき間 [a,b) */
 export function gapAt(tid,t){return K.gapAt(P,tid,t);}
 /* 素材をトラックに置く（ins=true なら挿入、false なら上書き）。映像の素材は音声もリンクして置く */
@@ -51,8 +51,8 @@ export function placeMedia(m,tid,start,a,b,ins){var r=K.placeMedia(ctx(),m,tid,s
 /* V1 に挿入：選んだ V1 のクリップの後ろ、なければ V1 の最後 */
 export function insPoint(){var p=primary();return p&&p.tr==='V1'?cEnd(p):v1End();}
 export function insertSegs(m,segs,t0){var all=[],t=t0;segs.forEach(function(g){all=all.concat(placeMedia(m,'V1',t,g[0],g[1],true));t+=g[1]-g[0];});S.sel=all.map(function(c){return c.id;});return all;}
-export function addToTimeline(m){if(!m.url&&!m.sample)return;if(m.loading)return toast('読み込みが終わるまでお待ちください');
-  if(m.k==='音声'||m.k==='テイク'){var t=S.t.edit,len=m.d||5;if(!m.url)return toast('見本の音声は置けません');mark();var at=freeAudio(t,t+len);if(!at)return toast('音声トラックがありません');placeMedia(m,at,t,0,len,false);changed();toast('「'+m.n+'」を '+at+' の再生ヘッドの位置に置きました');return;}
+export function addToTimeline(m){if(!m.url&&!m.sample)return;if(m.loading)return toast('読み込みが完了するまでお待ちください');
+  if(m.k==='音声'||m.k==='テイク'){var t=S.t.edit,len=m.d||5;if(!m.url)return toast('サンプル音声は配置できません');mark();var at=freeAudio(t,t+len);if(!at)return toast('音声トラックがありません');placeMedia(m,at,t,0,len,false);changed();toast('「'+m.n+'」を '+at+' の再生ヘッドの位置に置きました');return;}
   if(m.k!=='映像'&&m.k!=='画像')return toast('この種類の素材はタイムラインに置けません');
   if(T('V1')&&T('V1').lock)return toast('V1 がロックされています');
   var a=m.k==='画像'?0:(m.inP!=null?m.inP:0),b=m.k==='画像'?5:(m.outP!=null?m.outP:m.d),t0=insPoint();mark();insertSegs(m,[[a,b]],t0);changed();toast('「'+m.n+'」を V1 の '+tc(t0)+' に挿入しました');}
@@ -61,7 +61,7 @@ export function reorderV1(id,toId,after){var c=C(id),tg=C(toId);if(!c||!tg||c===
   K.reorderV1(ctx(),c,tg,after);changed();}
 /* テロップ：再生ヘッドの位置の、空いている映像トラック（V1 より上）に置く。なければトラックを足す */
 export function addTitle(st,t,tid){mark();var c=K.addTitle(ctx(),st,t,tid),tr=T(c.tr);
-  S.sel=[c.id];S.open.clip=1;if(S.page!=='edit'&&S.page!=='fx')go('edit');changed();toast(st==='shape'?'図形を '+tr.id+' に追加しました':TST[st]+'を '+tr.id+' に追加しました。右のインスペクタで文字を入力してください');
+  S.sel=[c.id];S.open.clip=1;if(S.page!=='edit'&&S.page!=='fx')go('edit');changed();toast(st==='shape'?'図形を '+tr.id+' に追加しました':TST[st]+'を '+tr.id+' に追加しました。右側のインスペクタでテキストを入力してください');
   var ta=document.getElementById('ttext');if(ta){ta.focus();ta.select();}}
 /* トラックの追加・削除 */
 export function addTrack(kind){return K.addTrack(P,kind);}
@@ -73,7 +73,7 @@ export function copySel(){var L=selClips();if(!L.length)return toast('コピー�
 export function pasteAt(t,src,dest){src=src||S.clipboard;if(!src)return toast('貼り付けるものがありません');mark();var made=K.pasteClips(ctx(),t,src,dest||null);
   if(!made.length){HIST.pop();return toast('貼り付けられるトラックがありません');}S.sel=made.map(function(c){return c.id;});changed();}
 /* リンク：選んだクリップをまとめる／ほどく */
-export function toggleLink(){var L=selClips();if(!L.length)return toast('クリップを選んでください');mark();
+export function toggleLink(){var L=selClips();if(!L.length)return toast('クリップを選択してください');mark();
   if(L.some(function(c){return c.link;})){L.forEach(function(c){c.link=null;});changed();return toast('リンクを解除しました');}
   if(L.length<2){HIST.pop();return toast('リンクするクリップを2つ以上選んでください');}var k=uid('L');L.forEach(function(c){c.link=k;});changed();toast('リンクしました');}
 /* 選んだクリップを dt 秒動かす（上書き） */

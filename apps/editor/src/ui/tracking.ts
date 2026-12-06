@@ -115,10 +115,10 @@ export function trackStart(c, back) {
   /* 前の結果から続けるときは、その時刻の大きさ・向きから（結果の倍率・回転は、最初に囲んだ大きさ・向きに対するものにそろえる） */
   var s0 = 1, a0 = 0, base = null;
   if (!box) { var p = trackAt(c, s); if (p && c.track.box) { base = c.track.box; s0 = p[2]; a0 = p[3]; box = { u: p[0], v: p[1], w: base[0] * s0, h: base[1] * s0 }; } }
-  if (!box) return toast('先にプレビューで追跡する対象を囲んでください');
+  if (!box) return toast('先にプレビューで追跡対象を囲んでください');
   /* 大きさ・向き：標準の方式は追いながら、AI の方式は見つけた中心で最初の絵と比べて出す */
   var vit = S.trMethod === 'vit' && aiHas('vit'), dm = S.trMethod === 'det' ? detModel() : null;
-  if (S.trMethod === 'det' && (!dm || S.trCls == null || !(S.trBox && S.trBox.cid === c.id))) return toast('「対象を探す」で、追うものを選んでください');
+  if (S.trMethod === 'det' && (!dm || S.trCls == null || !(S.trBox && S.trBox.cid === c.id))) return toast('「対象を探す」で、追跡する対象を選択してください');
   var d = srcDims(c), id = uid('trk'), pose = S.trPose !== false;
   TRK.job = { id: id, cid: c.id, p: 0, back: !!back, box: base || [box.w, box.h], s0: s0, a0: a0, fresh: !base, pose: pose, path: base ? c.track.path : box.path };
   HOST.track.start({ id: id, path: m.path, at: mediaAt(c, s), box: [box.u - box.w / 2, box.v - box.h / 2, box.w, box.h], until: mediaAt(c, back ? c.in : c.out), back: !!back, fps: fpsNum(ps().fps), ar: d[0] / d[1], pose: pose, method: dm ? 'det:' + dm : vit ? 'vit' : undefined, cls: dm ? S.trCls : undefined })
@@ -258,7 +258,7 @@ function imgSize(m) {
 }
 export function faceStamp(c, mid, part) {
   var m = M(mid); if (!m || m.k !== '画像') return toast('スタンプにする画像を選んでください');
-  if (!c.fc || !c.fc.j) return toast('先に顔を探してください');
+  if (!c.fc || !c.fc.j) return toast('先に顔を検出してください');
   var ids = c.fcT === 'sel' ? (c.fcSel || []).slice() : (c.fc.faces || []).map(function (q) { return q.id; });
   if (!ids.length) return toast('対象の顔がありません');
   Promise.all([faceDoc(c), imgSize(m)]).then(function (r) {
@@ -362,7 +362,7 @@ function adjGeo(c, t, W, H) {
 /** パスの点の上限（書き出しの式が長くなりすぎないように） */
 var PATH_MAX = 64;
 /** パスを描き始める（kind：tr＝追う範囲、adj＝調整レイヤーの範囲） */
-export function pathStart(c, kind) { S.pDraw = { cid: c.id, kind: kind, pts: [] }; draw(); toast('プレビューで点を置き、最初の点を押すと閉じます（Esc でやめる）'); }
+export function pathStart(c, kind) { S.pDraw = { cid: c.id, kind: kind, pts: [] }; draw(); toast('プレビュー上で頂点を配置し、最初の点をクリックすると閉じます（Esc でキャンセル）'); }
 export function pathCancel() { if (!S.pDraw) return; S.pDraw = null; if (S.trSel) S.trSel = false; draw(); }
 /** 点の列（画面の px）を、外側の四角と、その中の割合の点にする */
 function boxOf(L) {

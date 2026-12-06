@@ -1,7 +1,7 @@
 // 直した日本語を、画面のソースそのものに書き戻す。
 //   node scripts/i18n-apply-ja.mjs <直した ja.json> [--dry]
 // ja.json は { "今の文字": "直した文字" }（i18n-extract.mjs と同じ切り分け）。値がキーと同じ・空の項目は何もしない。
-// src/ui の .ts と index.html の文字列（'…'・"…"・`…`）の中で、タグ・title などの値で切り分けた 1 つの切れ端が
+// src/ui・src/core の .ts と index.html の文字列（'…'・"…"・`…`）の中で、タグ・title などの値で切り分けた 1 つの切れ端が
 // キーとちょうど同じところだけを書きかえる（コメントや、ほかの文字の一部は変えない）。
 // 辞書（src/locales/*.json）のキーも新しい文字にする。
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -37,7 +37,7 @@ function fixBody(body, q) {
   // 2. タグ（文字列の端で切れたタグも）の外の文字
   return body.replace(/(<[^>]*>|<[^>]*$|^[^<]*>)|([^<]+)/g, (m, tag, text) => (tag ? m : fixPart(text, q)));
 }
-const list = [...files(join(root, 'src/ui')), join(root, 'index.html')].filter(existsSync);
+const list = [...files(join(root, 'src/ui')), ...files(join(root, 'src/core')), join(root, 'index.html')].filter(existsSync);
 let changed = 0;
 for (const f of list) {
   const s0 = readFileSync(f, 'utf8');

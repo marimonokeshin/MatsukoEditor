@@ -1,4 +1,4 @@
-// 訳す文字の一覧を作る：src/ui の日本語の文字を集めて、src/locales/<言語>.json に足す（今ある訳は残す）。
+// 訳す文字の一覧を作る：src/ui・src/core の日本語の文字を集めて、src/locales/<言語>.json に足す（今ある訳は残す）。
 //   node scripts/i18n-extract.mjs        … en.json に足す
 //   node scripts/i18n-extract.mjs fr     … fr.json に足す（なければ作る）
 //   node scripts/i18n-extract.mjs --check … 足すだけで書かずに、数を出す
@@ -25,7 +25,7 @@ const add = (s) => {
   s = s.replace(/\\n/g, '\n').replace(/\\(['"\\])/g, '$1').replace(/&amp;/g, '&').trim();
   if (s && JA.test(s)) found.add(s);
 };
-for (const f of [...files(join(root, 'src/ui')), join(root, 'index.html')].filter(existsSync)) {
+for (const f of [...files(join(root, 'src/ui')), ...files(join(root, 'src/core')), join(root, 'index.html')].filter(existsSync)) {
   let s = readFileSync(f, 'utf8');
   s = s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1');
   const lits = f.endsWith('.html') ? [s] : [...s.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((m) => m[1] ?? m[2] ?? m[3]);

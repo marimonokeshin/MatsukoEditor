@@ -26,6 +26,7 @@ describe('i18n', () => {
     expect(t('12 フレーム')).toBe('12 frames');
     expect(t('「モザイク」を V3 に作りました')).toBe('Created "モザイク" on V3');
     expect(t('3 人の顔')).toBe('3 faces');
+    expect(t('「保存」を V1 に作りました')).toBe('Created "Save" on V1');
   });
   it('数える', () => {
     expect(t.size).toBe(5);

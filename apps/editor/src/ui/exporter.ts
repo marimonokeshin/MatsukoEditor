@@ -67,7 +67,7 @@ export function xCancel(){if(!X)return;if(X.desk){HOST.export.cancel(X.j.id);ret
    保存先は、キューに入れるときに選ぶ。一時停止はできない（中止して、やり直す） */
 export function deskEnqueue(j,run){var ext=j.n.match(/\.([a-z0-9]+)$/i)[1];
   HOST.export.pick(j.n,ext).then(function(path){if(!path)return;j.out=path;j.n=path.split(/[\\/]/).pop();S.queue.push(j);draw();
-    if(!run)return toast('キューに追加しました');if(X&&X.run)toast('いまの書き出しが終わったら始めます');else xStart(j);}).catch(function(e){toast(String(e));});}
+    if(!run)return toast('キューに追加しました');if(X&&X.run)toast('現在の書き出しが完了したら開始します');else xStart(j);}).catch(function(e){toast(String(e));});}
 /* テロップを、プレビューと同じ描き方で PNG にする。クレジット（流れる文字）は文字の部分だけ */
 /* フレームレートの数（29.97 は 30000/1001。書き出しの Fps と同じ） */
 export function fpsNum(v){var f=parseFloat(v)||30;return Math.abs(f-29.97)<0.01?30000/1001:Math.abs(f-59.94)<0.01?60000/1001:Math.abs(f-23.976)<0.01?24000/1001:f;}
@@ -136,7 +136,7 @@ export function deskEvent(e){var j=S.queue.filter(function(q){return q.id===e.id
 export var DL;
 export function saveJob(j){if(!j||!j.blob)return;
   if(HOST){var ext=(j.n.match(/\.([a-z0-9]+)$/i)||[0,'mp4'])[1];HOST.saveFile(j.n,ext,j.blob).then(function(ok){if(ok)toast('保存しました');}).catch(function(e){toast('保存できませんでした：'+e);});return;}
-  if(DL){DL.save({filename:j.n,data:j.blob}).then(function(r){if(r&&r.status==='saved')toast('保存しました');}).catch(function(e){var c=e&&e.code;if(c==='declined')return;toast(c==='rejected_extension'?'この形式は保存できません':c==='rate_limited'?'少し待ってからもう一度押してください':'このページでは保存できませんでした');});return;}
+  if(DL){DL.save({filename:j.n,data:j.blob}).then(function(r){if(r&&r.status==='saved')toast('保存しました');}).catch(function(e){var c=e&&e.code;if(c==='declined')return;toast(c==='rejected_extension'?'この形式は保存できません':c==='rate_limited'?'しばらく待ってから再度実行してください':'このページでは保存できませんでした');});return;}
   var a=document.createElement('a');a.href=j.url;a.download=j.n;document.body.appendChild(a);a.click();a.remove();}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */

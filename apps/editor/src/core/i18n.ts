@@ -46,7 +46,7 @@ export function makeTranslator(dict: Dict): Translator {
     if (hit != null) return pre + hit + post;
     for (const p of pats) {
       const m = p.re.exec(body);
-      if (m) return pre + p.to.replace(HOLE, (_, n) => m.groups?.['h' + n] ?? '') + post;
+      if (m) return pre + p.to.replace(HOLE, (_, n) => t(m.groups?.['h' + n] ?? '')) + post;
     }
     return s;
   }) as Translator;

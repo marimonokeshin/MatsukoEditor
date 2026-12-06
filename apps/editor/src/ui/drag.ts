@@ -41,7 +41,7 @@ export function dropInfo(e){var mid=S.dragMedia,m=mid&&M(mid);var p=bodyPos(e),r
 export function ghostAt(e){var g=document.querySelector('[data-ghost]'),i=dropInfo(e);if(!g)return;if(!i.row){g.hidden=true;S.dropT=null;return;}
   var m=i.m,len=m?(m.k==='画像'?5:(m.outP!=null?m.outP:m.d)-(m.inP||0)):4,t=i.t,sk={};
   var sb=snapBy([t,t+len],snapPts(sk));if(sb)t+=sb.d;S.dropT=t;g.hidden=false;g.style.cssText='left:'+(t*(S.pps||10))+'px;top:'+i.row.y+'px;width:'+Math.max(4,len*(S.pps||10))+'px;height:'+i.row.h+'px';}
-export function dropMedia(e){var m=M(S.dragMedia),i=dropInfo(e),g=document.querySelector('[data-ghost]');if(g)g.hidden=true;if(!m||!i.row)return;if(m.loading)return toast('読み込みが終わるまでお待ちください');
+export function dropMedia(e){var m=M(S.dragMedia),i=dropInfo(e),g=document.querySelector('[data-ghost]');if(g)g.hidden=true;if(!m||!i.row)return;if(m.loading)return toast('読み込みが完了するまでお待ちください');
   var a=m.k==='画像'?0:(m.inP||0),b=m.k==='画像'?5:(m.outP!=null?m.outP:m.d);mark();var made=placeMedia(m,i.row.id,S.dropT!=null?S.dropT:i.t,a,b,e.ctrlKey||e.metaKey);if(!made.length){HIST.pop();return;}changed();}
 /* テロップのスタイル：映像のトラックに、4 秒のテロップとして置く */
 export function ghostTitle(e){var g=document.querySelector('[data-ghost]'),i=dropInfo(e);if(!g)return;if(!i.row||i.row.kind!=='v'){g.hidden=true;S.dropT=null;return;}
@@ -114,10 +114,10 @@ document.addEventListener('click',function(e){
   if(!e.target.closest('.dd'))closeMenu();
   if(e.target.closest('[data-body]')&&!e.target.closest('[data-a]'))return;
   var a=e.target.closest('[data-a]'),fe=e.target.closest('input,select,textarea,label');if(fe&&a&&!fe.contains(a)&&fe!==a)return;
-  var ib=e.target.closest('button');if(ib&&a&&!ib.hasAttribute('data-a')&&a.contains(ib)){toast('この機能は、まだ使えません');return;}
+  var ib=e.target.closest('button');if(ib&&a&&!ib.hasAttribute('data-a')&&a.contains(ib)){toast('この機能は現在利用できません');return;}
   if(a&&ACT[a.dataset.a]){if(a.tagName==='INPUT'&&a.type==='radio'){ACT[a.dataset.a](a.dataset.v);return;}e.preventDefault();ACT[a.dataset.a](a.dataset.v);return;}
   /* 色見本（色選び）・選ぶ欄は、それぞれの部品が受け持つ */
-  var b=e.target.closest('button');if(b&&!b.closest('#mb')&&!b.disabled&&b.closest('#page')&&!b.matches('[data-cpk],.cpk,.spk'))toast('この機能は、まだ使えません');
+  var b=e.target.closest('button');if(b&&!b.closest('#mb')&&!b.disabled&&b.closest('#page')&&!b.matches('[data-cpk],.cpk,.spk'))toast('この機能は現在利用できません');
 });
 /* トラックの高さ：見出しの下の端をドラッグ */
 document.addEventListener('pointerdown',function(e){var g=e.target.closest&&e.target.closest('[data-trsz]');if(!g)return;var t=T(g.dataset.trsz);if(!t)return;e.preventDefault();e.stopPropagation();
@@ -136,7 +136,7 @@ document.addEventListener('contextmenu',function(e){
     var th=e.target.closest('[data-trh]');if(th){e.preventDefault();closeMenu();S.cxTrack=th.dataset.trh;openCx(e.clientX,e.clientY,[['映像トラックを追加','addV'],['音声トラックを追加','addA'],'-',[th.dataset.trh+' を削除','delTrk']]);return;}
   var bd=e.target.closest('[data-body]');if(!bd)return;e.preventDefault();closeMenu();var p=bodyPos(e),t=p.x/(S.pps||10),row=rowAt(p.y),ce=e.target.closest('[data-c]'),c=ce&&C(ce.dataset.c);
   if(c&&!locked(c)){if(S.sel.indexOf(c.id)<0){S.sel=selIds(c.id,e.altKey);draw();}var many=S.sel.length>1;
-    openCx(e.clientX,e.clientY,[['再生ヘッドで分割','split','S'],'-',['切り取り','cut2','Ctrl+X'],['コピー','copy','Ctrl+C'],['複製','dup','Ctrl+D'],'-',['削除','delSel','Delete'],['削除して詰める','rdel','Shift+Delete'],'-'].concat(c.type==='title'&&c.st!=='credit'?[['テンプレートを作成','tplNew@'+c.id]].concat(splittable(c)?[['文字ごとに分ける','tSplit@'+c.id]]:[]).concat(['-']):[]).concat(asrReady()&&asrable(c)?[['文字起こし…','asrOpen@'+c.id],'-']:[]).concat([[selClips().some(function(x){return x.link;})?'リンク解除':(many?'リンク':'リンク（2つ以上選んでください）'),'lnk','Ctrl+L','',!many&&!selClips().some(function(x){return x.link;})],'-']).concat(CLIP_COLORS.map(function(x,i){return ['<span class="clrb" style="background:'+x[1]+';width:12px;height:12px;display:inline-block;vertical-align:-1px;margin-right:6px;border-radius:0"></span>'+x[0],'clipClr@'+i];})).concat([['元の色','clipClr@-1']]));return;}
+    openCx(e.clientX,e.clientY,[['再生ヘッドで分割','split','S'],'-',['切り取り','cut2','Ctrl+X'],['コピー','copy','Ctrl+C'],['複製','dup','Ctrl+D'],'-',['削除','delSel','Delete'],['削除して詰める','rdel','Shift+Delete'],'-'].concat(c.type==='title'&&c.st!=='credit'?[['テンプレートを作成','tplNew@'+c.id]].concat(splittable(c)?[['文字ごとに分割','tSplit@'+c.id]]:[]).concat(['-']):[]).concat(asrReady()&&asrable(c)?[['文字起こし…','asrOpen@'+c.id],'-']:[]).concat([[selClips().some(function(x){return x.link;})?'リンク解除':(many?'リンク':'リンク（2つ以上選んでください）'),'lnk','Ctrl+L','',!many&&!selClips().some(function(x){return x.link;})],'-']).concat(CLIP_COLORS.map(function(x,i){return ['<span class="clrb" style="background:'+x[1]+';width:12px;height:12px;display:inline-block;vertical-align:-1px;margin-right:6px;border-radius:0"></span>'+x[0],'clipClr@'+i];})).concat([['元の色','clipClr@-1']]));return;}
   var g=row&&gapAt(row.id,t);S.cxGap=g?{tr:row.id,a:g[0],b:g[1]}:null;S.cxAt=t;S.cxRow=row&&(row.kind==='v'||row.kind==='a')?row.id:null;
   openCx(e.clientX,e.clientY,[['すき間を詰める','gapClose','','',!g||locked({tr:row.id})],['ここに貼り付け','pasteHere','','',!S.clipboard],'-',['映像トラックを追加','addV'],['音声トラックを追加','addA']]);});
 document.addEventListener('input',function(e){var k=e.target.dataset&&e.target.dataset.in;if(!k)return;

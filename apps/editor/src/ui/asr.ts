@@ -95,7 +95,7 @@ function render() {
     (title ? row('スタイル', '<select class="inp" data-in="asrStyle" aria-label="テロップのスタイル"' + dis + '>' + STYLES.map(function (x) { return '<option value="' + x[0] + '"' + (sty === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>') : '') +
     (run ? '<div class="row" style="gap:12px;align-items:center;margin:10px 0 0"><div class="prog" style="flex:1;height:6px"><i data-asrbar style="width:' + Math.round(ASR.job.p * 100) + '%;height:6px"></i></div><span data-asrp class="t2" style="width:44px;text-align:right">' + Math.round(ASR.job.p * 100) + '%</span></div>' : '');
   d.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="asrT" style="min-width:420px"><h2 id="asrT">文字起こし</h2>' + body +
-    '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">' + (run ? btn('中止', 'asrStop') : '<button class="b sec"' + A('asrClose') + '>キャンセル</button><button class="b pri"' + A('asrGo') + (cur && (title || scr) ? '' : ' disabled') + '>文字にする</button>') + '</div></div>';
+    '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">' + (run ? btn('中止', 'asrStop') : '<button class="b sec"' + A('asrClose') + '>キャンセル</button><button class="b pri"' + A('asrGo') + (cur && (title || scr) ? '' : ' disabled') + '>文字起こしする</button>') + '</div></div>';
   d.hidden = false;
 }
 
@@ -118,16 +118,16 @@ export function asrCancel() { if (ASR.job && HOST) HOST.asr.cancel(ASR.job.id); 
 function onJob(e) {
   var j = ASR.job; if (!j || e.id !== j.id) return;
   if (e.state === 'progress') {
-    if (e.data && e.data.resume) toast('途中から続けます');
+    if (e.data && e.data.resume) toast('途中から再開します');
     j.p = e.p; var b = document.querySelector('[data-asrbar]'), t = document.querySelector('[data-asrp]');
     if (b) b.style.width = Math.round(e.p * 100) + '%'; if (t) t.textContent = Math.round(e.p * 100) + '%'; return;
   }
   ASR.job = null;
-  if (e.state === 'error') { toast(String(e.data && e.data.message || '文字にできませんでした')); render(); return; }
+  if (e.state === 'error') { toast(String(e.data && e.data.message || '文字起こしできませんでした')); render(); return; }
   var c = C(j.cid); if (!c) { closeAsr(); return; }
   var n = place(c, (e.data && e.data.lines) || [], j.title, j.script, j.style, e.data && e.data.ai);
   closeAsr();
-  toast((e.data && e.data.cached ? '前の結果を使いました：' : '') + (n ? n + ' 行を文字にしました' : '文字にできる声がありませんでした'));
+  toast((e.data && e.data.cached ? '前回の結果を使用しました：' : '') + (n ? n + ' 行を文字起こししました' : '文字起こしできる音声がありませんでした'));
 }
 
 /** 行（素材の秒）を、タイムラインの時刻のテロップ・台本にする */

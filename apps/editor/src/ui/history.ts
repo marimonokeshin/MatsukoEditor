@@ -59,7 +59,7 @@ export function historyTick(kind) {
 
 /* 一覧の窓 */
 export function openHistory() {
-  if (!ready()) return toast(HOST ? 'プロジェクトを開くと、変更履歴が残るようになります' : 'このブラウザでは変更履歴を使えません');
+  if (!ready()) return toast(HOST ? 'プロジェクトを開くと、変更履歴が記録されるようになります' : 'このブラウザでは変更履歴を使えません');
   var d = document.getElementById('dlg');
   d.innerHTML = '<div class="dlg hist" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h2 id="dlgT">変更履歴・復元</h2>' +
     '<div class="hlist" data-hlist><div class="mu" style="padding:16px">読み込んでいます…</div></div>' +
@@ -82,7 +82,7 @@ export function openHistory() {
 /* 写しに戻す（いまの状態は「復元する前」として残し、Ctrl+Z でも戻せるようにする） */
 export function restoreHistory(v) {
   var p = String(v).split('|'), id = +p[0], at = +p[1];
-  ask('この時点に戻す', '「' + formatTime(at) + '」の状態に戻します。いまの状態は「復元する前」として履歴に残り、Ctrl+Z でも元に戻せます。', '復元', function () {
+  ask('この時点に戻す', '「' + formatTime(at) + '」の状態に戻します。現在の状態は「復元する前」として履歴に残り、Ctrl+Z でも元に戻せます。', '復元', function () {
     Promise.resolve(store.get(id)).then(function (snap) {
       if (!snap) return toast('その履歴は見つかりませんでした');
       return historyTick('restore').then(function () {
@@ -93,7 +93,7 @@ export function restoreHistory(v) {
         S.sel = [];
         last = slimForSnapshot(P); lastAt = Date.now();
         changed();
-        toast(r.dropped ? '復元しました（いまはない素材のクリップ ' + r.dropped + '件は戻せませんでした）' : '「' + formatTime(at) + '」の状態に復元しました');
+        toast(r.dropped ? '復元しました（現在存在しない素材のクリップ ' + r.dropped + '件は戻せませんでした）' : '「' + formatTime(at) + '」の状態に復元しました');
       });
     }).catch(function (e) { toast('復元できませんでした：' + e); });
   });

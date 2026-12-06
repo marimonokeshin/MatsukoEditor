@@ -42,7 +42,7 @@ export function loadOpened(o){stopAll();Object.keys(E.els).forEach(dropEl);E.img
   var np=migrate(o.project);np.media.forEach(function(m){if(!m.file)return;m.px=m.np?(m.proxyPath?1:0):-1;m.url=mediaUrl(m);});
   setP(np);setHIST([]);setREDO([]);S.media=P.media[0]?P.media[0].id:null;S.src=(P.media.filter(function(m){return m.k==='映像';})[0]||{}).id||null;S.sel=[];S.t.edit=0;S.t.cut=0;S.bin='all';S.pps=null;S.tlx=S.tly=0;SRC.id=null;SRC.el=null;
   clampProg();S.savedAt=null;S.dirty=false;refreshRecent();draw();historyReset();historyTick('open');
-  if(o.missing&&o.missing.length)toast(o.missing.length+'件の素材ファイルが見つかりません。メディアで「リンクし直す」を押してください');
+  if(o.missing&&o.missing.length)toast(o.missing.length+'件の素材ファイルが見つかりません。メディアページで「再リンク」をクリックしてください');
   P.media.forEach(function(m){queueJobs(m);});
   /* ブラウザ版で保存したプロジェクトファイルの素材には、そのまま再生できるか（pl）・プロキシが要るか（np）の情報がない。調べて足す */
   var unk=P.media.filter(function(m){return m.file&&m.path&&!m.missing&&m.pl==null&&(m.k==='映像'||m.k==='音声');});
@@ -94,7 +94,7 @@ export function relink(m){HOST.media.pick(false).then(function(p){if(!p||!p.leng
     var warn=m.d&&i.duration&&Math.abs(i.duration-m.d)>0.5;
     m.path=x.path;m.f=x.file;m.size=x.size;m.res=i.res;m.np=i.needsProxy?1:0;m.pl=i.playable?1:0;delete m.missing;delete m.proxyPath;m.px=m.np?0:-1;m.url=mediaUrl(m);
     Object.keys(E.els).forEach(function(id){var c=C(id);if(c&&c.m===m.id)dropEl(id);});delete E.imgs[m.id];
-    saveP();draw();queueJobs(m,true);toast(warn?'リンクし直しました。長さが元の素材と違うため、タイムラインのクリップを確かめてください':'リンクし直しました');});}).catch(function(e){toast(String(e));});}
+    saveP();draw();queueJobs(m,true);toast(warn?'再リンクしました。長さが元の素材と異なるため、タイムラインのクリップを確認してください':'再リンクしました');});}).catch(function(e){toast(String(e));});}
 /* 新規プロジェクト：名前と場所を決める */
 /* 新規プロジェクト：名前だけ決める（作業用のフォルダーはアプリのデータの中に作る。保存するとプロジェクトファイル .matsuko になる） */
 export function newProjectDlg(){var d=document.getElementById('dlg');
@@ -109,7 +109,7 @@ export function fileItems(){var o=[['新規プロジェクト…','new'],['プ�
   if(HOST){var r=RECENT.filter(function(x){return !HOST.project.current||x.dir!==HOST.project.current.dir;}).slice(0,5);if(r.length){o.push('-',{h:'最近使ったプロジェクト'});r.forEach(function(x,i){o.push([h(x.name),'orec:'+i]);});}}
   else o=[['新規プロジェクト…','new'],['プロジェクトを開く…','open']];
   /* 保存：プロジェクトを素材ごと 1 つのファイル（.matsuko）に保存する（ブラウザ版は projectFile.ts、デスクトップ版は package.rs） */
-  return o.concat(['-',['見本プロジェクトを開く…','sample'],'-',['素材を読み込む…','imp'],'-',['保存','save'],['名前を付けて保存…','saveAs'],'-',['書き出し…','go:export'],['現在のフレームを画像で書き出す…','frameOut'],'-',['環境設定…','prefs']]);}
+  return o.concat(['-',['サンプルプロジェクトを開く…','sample'],'-',['素材を読み込む…','imp'],'-',['保存','save'],['名前を付けて保存…','saveAs'],'-',['書き出し…','go:export'],['現在のフレームを画像で書き出す…','frameOut'],'-',['環境設定…','prefs']]);}
 /* ほかのモジュールから置き換えるための関数 */
 export function setJOBS(v){JOBS=v;}
 
@@ -137,7 +137,7 @@ else queryLocalFontsIfGranted().then(function(ok){if(ok&&S.page==='edit')draw();
 /* ---------- プロジェクトファイル（.matsuko）：素材ごと 1 つのファイルに保存する・開く（package.rs） ---------- */
 /** 保存（asNew：名前を付けて保存。保存先を選び直す）。保存先は P.saveFile（前に保存した・開いた .matsuko） */
 export function packProject(asNew){if(!HOST.project.current)return ensureProject().then(function(){if(HOST.project.current)packProject(true);});
-  if(P.media.some(function(m){return m.loading;}))return toast('素材の読み込みが終わってから保存してください');
+  if(P.media.some(function(m){return m.loading;}))return toast('素材の読み込みが完了してから保存してください');
   var dest=asNew?null:(P.saveFile||null);
   PKG=1;progressShow('プロジェクトを保存しています');progressSet(null);return saveNow().then(function(){
     return HOST.project.pack(forDisk(),dest).then(function(p){pkgEnd();if(!p)return null;if(P.saveFile!==p){P.saveFile=p;saveP();}S.dirty=false;toast('「'+p.split(/[\\/]/).pop()+'」に保存しました');return p;});})

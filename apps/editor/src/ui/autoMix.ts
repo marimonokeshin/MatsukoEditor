@@ -170,7 +170,7 @@ var OPS = {
     var sum = null;
     aTracks().forEach(function (t) { if (t.mute) return; var se = trackSeries(t.id, ans); if (!sum) sum = new Float64Array(se.n); for (var i = 0; i < se.n; i++) { var g = dbGain(stripVal(t, 'vol', i / 10)); sum[i] += se.ms[i] * g * g; } });
     var now = sum ? gatedLufs(sum) : -Infinity, tg = P.lufs != null ? P.lufs : -14;
-    return isFinite(now) ? 'いまはおよそ ' + now.toFixed(1) + ' LUFS。書き出しで ' + tg + ' LUFS に合わせます' : '書き出しで ' + tg + ' LUFS に合わせます';
+    return isFinite(now) ? '現在は約 ' + now.toFixed(1) + ' LUFS。書き出しで ' + tg + ' LUFS に合わせます' : '書き出しで ' + tg + ' LUFS に合わせます';
   },
 };
 function run(kind) {

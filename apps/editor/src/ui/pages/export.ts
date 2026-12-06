@@ -20,14 +20,14 @@ function lufsOf(label){var t=LUFS_TARGETS.filter(function(x){return x[1]===label
 export function checks(){var o=[],d=progDur(),used={};P.clips.forEach(function(c){if(c.m)used[c.m]=1;});
   if(!P.clips.length)o.push(['er','タイムライン','クリップがありません。編集ページかカットページで追加してください']);
   else o.push([Math.abs(d-480)<=15?'ok':'wn','尺',mmss(d)+'（目標 8:00）'+(Math.abs(d-480)<=15?'':d<480?'　目標より '+mmss(480-d)+' 短い':'　目標より '+mmss(d-480)+' 長い')]);
-  if(S.x&&S.x.range==='イン点〜アウト点'){var rr=xRange();o.push(P.pin!=null||P.pout!=null?['ok','範囲',tc(rr[0])+' 〜 '+tc(rr[1])+'（'+mmss(rr[1]-rr[0])+'）']:['wn','範囲','イン点・アウト点がありません。編集ページで I・O キーを押して決めてください']);}
+  if(S.x&&S.x.range==='イン点〜アウト点'){var rr=xRange();o.push(P.pin!=null||P.pout!=null?['ok','範囲',tc(rr[0])+' 〜 '+tc(rr[1])+'（'+mmss(rr[1]-rr[0])+'）']:['wn','範囲','イン点・アウト点が設定されていません。編集ページで I・O キーを押して設定してください']);}
   var wn=Object.keys(used).map(M).filter(function(m){return m&&m.r==='wn';});
   o.push(wn.length?['wn','権利情報','要確認の素材 '+wn.length+'件（'+wn.map(function(m){return m.n;}).join('、')+'）','確認する','chk']:['ok','権利情報','要確認の素材はありません']);
   var smp=P.clips.filter(function(c){var m=c.m&&M(c.m);return m&&!m.url;}).length;
-  o.push(smp?['wn','見本の素材','見本のクリップ '+smp+'件は、映像は色の画面、音声は無音で書き出されます']:['ok','素材ファイル','すべて読み込んだファイルを使います']);
+  o.push(smp?['wn','サンプル素材','サンプルクリップ '+smp+'件は、映像は色の画面、音声は無音で書き出されます']:['ok','素材ファイル','すべて読み込んだファイルを使います']);
   var hid=P.tracks.filter(function(t){return t.kind==='v'?t.hide&&P.clips.some(function(c){return c.tr===t.id;}):!audible(t)&&P.clips.some(function(c){return c.tr===t.id;});});
   if(hid.length)o.push(['wn','トラック',hid.map(function(t){return t.id;}).join('・')+' は非表示・ミュートのため書き出されません']);
-  var miss=Object.keys(used).map(M).filter(function(m){return m&&m.missing;});if(miss.length)o.push(['er','素材ファイル','見つからない素材 '+miss.length+'件（'+miss.map(function(m){return m.n;}).join('、')+'）。メディアページで「リンクし直す」を押してください']);
+  var miss=Object.keys(used).map(M).filter(function(m){return m&&m.missing;});if(miss.length)o.push(['er','素材ファイル','見つからない素材 '+miss.length+'件（'+miss.map(function(m){return m.n;}).join('、')+'）。メディアページで「再リンク」をクリックしてください']);
   if(S.x&&!S.x.audio){var sw=seqWH(),xw=String(S.x.res).split('×').map(Number),sf=parseFloat(ps().fps),xf=parseFloat(S.x.fps);
     if(xw[0]&&Math.abs(xw[0]/xw[1]-sw[0]/sw[1])>0.01)o.push(['wn','解像度','シーケンスは '+sw[0]+'×'+sw[1]+'、書き出しは '+S.x.res+' です。縦横の比率が違うので、黒い帯が付きます']);
     if(xf&&sf&&Math.abs(xf-sf)>0.01)o.push(['wn','フレームレート','シーケンスは '+ps().fps+' fps、書き出しは '+S.x.fps+' です']);}

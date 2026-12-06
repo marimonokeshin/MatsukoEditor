@@ -18,7 +18,7 @@ import { fpsNum } from './exporter';
 import { ps } from './projectSettings';
 
 export var SEG = { job: null };
-export var SEG_MODES = [['blur', '背景をぼかす'], ['mono', '背景を白黒'], ['dark', '背景を暗く'], ['cut', '背景を消す']];
+export var SEG_MODES = [['blur', '背景をぼかす'], ['mono', '背景をモノクロ'], ['dark', '背景を暗く'], ['cut', '背景を透過']];
 
 export function segReady() { var a = aiHost(); return !!(a && a.seg); }
 /** 素材を読めるか（デスクトップ版はファイル、ブラウザ版は読み込んだもの） */
@@ -43,12 +43,12 @@ export function segCancel() { if (SEG.job && segReady()) aiHost().seg.cancel(SEG
 
 function onJob(e) {
   var j = SEG.job; if (!j || e.id !== j.id) return;
-  if (e.state === 'progress') { if (e.data && e.data.resume) toast('途中から続けます'); j.p = e.p; var b = document.querySelector('[data-segbar]'); if (b) b.style.width = Math.round(e.p * 100) + '%'; return; }
+  if (e.state === 'progress') { if (e.data && e.data.resume) toast('途中から再開します'); j.p = e.p; var b = document.querySelector('[data-segbar]'); if (b) b.style.width = Math.round(e.p * 100) + '%'; return; }
   SEG.job = null;
   if (e.state === 'error') { toast(String(e.data && e.data.message || '人物を探せませんでした')); draw(); return; }
   var c = C(j.cid); if (!c) { draw(); return; }
   var cached = e.data.cached; mark(); c.sg = e.data; delete c.sg.cached; if (!c.sgM) c.sgM = 'blur';
-  clearFxCache(); toast(cached ? '前に作ったマスクを使いました' : '人物のマスクを作りました'); changed();
+  clearFxCache(); toast(cached ? '前回作成したマスクを適用しました' : '人物のマスクを作りました'); changed();
 }
 
 /* ---------- プレビュー：マスクを読む ---------- */
@@ -135,7 +135,7 @@ export function faceStart(c) {
 export function faceCancel() { if (FACE.job && faceReady()) aiHost().face.cancel(FACE.job.id); }
 function onFace(e) {
   var j = FACE.job; if (!j || e.id !== j.id) return;
-  if (e.state === 'progress') { if (e.data && e.data.resume) toast('途中から続けます'); j.p = e.p; var b = document.querySelector('[data-facebar]'); if (b) b.style.width = Math.round(e.p * 100) + '%'; return; }
+  if (e.state === 'progress') { if (e.data && e.data.resume) toast('途中から再開します'); j.p = e.p; var b = document.querySelector('[data-facebar]'); if (b) b.style.width = Math.round(e.p * 100) + '%'; return; }
   FACE.job = null;
   if (e.state === 'error') { toast(String(e.data && e.data.message || '顔を探せませんでした')); draw(); return; }
   var c = C(j.cid); if (!c) { draw(); return; }
@@ -143,7 +143,7 @@ function onFace(e) {
   var n = (e.data.faces || []).length;
   /* 選んだ顔だけのときは、前に選んだ番号のうち、今回も見つかったものだけ残す */
   if (c.fcT === 'sel') { c.fcSel = (c.fcSel || []).filter(function (x) { return (e.data.faces || []).some(function (q) { return q.id === x; }); }); }
-  clearFxCache(); toast((cached ? '前に探した結果を使いました：' : '') + (n ? n + ' 人の顔を見つけました' : '顔が見つかりませんでした')); changed();
+  clearFxCache(); toast((cached ? '前回の検出結果を使用しました：' : '') + (n ? n + ' 人の顔を見つけました' : '顔が見つかりませんでした')); changed();
   if (c.fcT === 'sel') faceRemask(c);
 }
 /** 対象（全員・選んだ顔）に合わせて、使うマスクを決める（選んだ顔だけなら作り直す） */
@@ -166,7 +166,7 @@ export function facePick(c, id) {
 var FJ = {};
 /** 顔の JSON を読む（スタンプに使う） */
 export function faceDoc(c) {
-  var fc = c && c.fc; if (!fc || !fc.j) return Promise.reject(new Error('先に顔を探してください'));
+  var fc = c && c.fc; if (!fc || !fc.j) return Promise.reject(new Error('先に顔を検出してください'));
   var d = FJ[fc.j]; if (d && d !== 'wait') return Promise.resolve(d);
   var url = fileUrl(fc.j); if (!url && HOST) return Promise.reject(new Error('顔のデータを読めません'));
   return (HOST ? fetch(url).then(function (r) { return r.json(); }) : webJson(fc.j)).then(function (o) { FJ[fc.j] = o; return o; });

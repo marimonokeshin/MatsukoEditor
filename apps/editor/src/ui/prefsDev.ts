@@ -80,7 +80,7 @@ function outOpts() {
   var L = [['', '既定の出力']];
   if (HOST) { if (D.devs && D.devs.outputs) D.devs.outputs.forEach(function (d) { L.push([d.name, d.name + (d.default ? '（既定）' : '')]); }); }
   else (D.outs || []).forEach(function (d) { L.push([d.id, d.name]); });
-  if (PREF.outDev && !L.some(function (x) { return x[0] === PREF.outDev; })) L.push([PREF.outDev, (HOST ? PREF.outDev : '前に選んだ機器') + '（見つかりません）']);
+  if (PREF.outDev && !L.some(function (x) { return x[0] === PREF.outDev; })) L.push([PREF.outDev, (HOST ? PREF.outDev : '前回選択したデバイス') + '（見つかりません）']);
   return L;
 }
 function testTone() {

@@ -69,13 +69,13 @@ export function renderProjectSettings() {
     prefRow('画質', seg('pq', PQ_OPTS, s.pq));
   else if (t === 'proxy') body = '<h3>プロキシ</h3>' +
     prefRow('プロキシの高さ', seg('proxy', PROXY_OPTS, s.proxy)) +
-    prefRow('作り直す', btn('いまのプロキシを作り直す', 'psProxy', '', 's'));
+    prefRow('再作成', btn('現在のプロキシを再作成', 'psProxy', '', 's'));
   else if (t === 'script') {
     var sc = scriptSettings(), conf = !!sc.confirmAll;
     body = '<h3>台本連携</h3>' +
       prefRow('連携ファイル', '<span class="row" style="gap:8px;min-width:0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="' + h(sc.path || sc.name || '') + '">' + h(sc.name || 'なし') + '</span>' + btn(sc.name ? '変更…' : '選ぶ…', 'psScriptPick', '', 's') + (sc.path || sc.name ? btn('解除', 'psScriptOff', '', 's') : '') + '</span>') +
-      (HOST ? prefRow('更新の監視', '<label class="row" style="gap:6px"><input type="checkbox" data-pss="watch"' + (sc.watch === false ? '' : ' checked') + '>連携ファイルが更新されたら知らせる</label>') : '') +
-      prefRow('反映のしかた', '<span class="col" style="display:flex;flex-direction:column;gap:6px"><label class="row" style="gap:6px"><input type="radio" name="pssc" data-pss="confirmAll" value="auto"' + (conf ? '' : ' checked') + '>追加・並べ替え・移動は自動、変更・削除は確認</label><label class="row" style="gap:6px"><input type="radio" name="pssc" data-pss="confirmAll" value="all"' + (conf ? ' checked' : '') + '>すべて確認してから反映</label></span>') +
+      (HOST ? prefRow('更新の監視', '<label class="row" style="gap:6px"><input type="checkbox" data-pss="watch"' + (sc.watch === false ? '' : ' checked') + '>連携ファイルが更新されたら通知する</label>') : '') +
+      prefRow('反映方法', '<span class="col" style="display:flex;flex-direction:column;gap:6px"><label class="row" style="gap:6px"><input type="radio" name="pssc" data-pss="confirmAll" value="auto"' + (conf ? '' : ' checked') + '>追加・並べ替え・移動は自動、変更・削除は確認</label><label class="row" style="gap:6px"><input type="radio" name="pssc" data-pss="confirmAll" value="all"' + (conf ? ' checked' : '') + '>すべて確認してから反映</label></span>') +
       prefRow('前回の取り込み', P.script ? '書き出し #' + P.script.exportSeq + '　' + h(new Date(P.script.importedAt).toLocaleString('ja-JP')) : '<span class="mu">なし</span>');
   }
   else body = '<h3>音声</h3>' +
@@ -98,7 +98,7 @@ export function setPs(key, v) {
 export function rebuildProxies() {
   if (!HOST) return;
   var L = P.media.filter(function (m) { return m.file && m.np && !m.missing && m.path; });
-  if (!L.length) return toast('作り直すプロキシはありません');
+  if (!L.length) return toast('再作成するプロキシはありません');
   HOST.media.cancel(L.map(function (m) { return m.id; }));
   L.forEach(function (m) {
     m.px = 0; delete m.proxyPath; m.url = mediaUrl(m);

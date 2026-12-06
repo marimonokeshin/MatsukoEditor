@@ -122,7 +122,7 @@ export function openPicker(btn) {
   el.addEventListener('click', function (e) {
     var b = e.target.closest('.cpksw'); if (b) return apply(b.dataset.c);
     if (e.target.closest('.cpkdrop')) {
-      var fallback = function () { toast('プレビューの上を押すと、その色を取ります'); previewPick(function (c) { if (POP === p) apply(c); }); };
+      var fallback = function () { toast('プレビュー上をクリックすると、その色を取得します'); previewPick(function (c) { if (POP === p) apply(c); }); };
       /* EyeDropper が使えない・断られたとき（埋め込みの画面や WebView で許されていないなど）は、プレビューから取る。Esc で取りやめたときは何もしない */
       /* デスクトップ版（WebView）では EyeDropper があっても開かない・返ってこないことがあるので、いつもプレビューから取る */
       var ed = null; try { ed = window.EyeDropper && !HOST ? new EyeDropper() : null; } catch (x) { ed = null; }
@@ -146,7 +146,7 @@ export function openPicker(btn) {
 }
 
 function report(msg) {
-  toast('色を選ぶ画面を開けませんでした：' + msg);
+  toast('カラーピッカーを開けませんでした：' + msg);
   try { if (HOST && HOST.log) HOST.log.write('error', 'color picker: ' + msg); } catch (x) {}
 }
 

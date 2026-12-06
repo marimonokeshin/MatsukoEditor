@@ -233,7 +233,7 @@ export function placeTake(id) {
   changed();
   toast('「' + m.n + '」を ' + tr + ' の ' + tc(t) + ' に置きました');
 }
-export function delTake(id) { var m = M(id); if (!m) return; if (P.clips.some(function (c) { return c.m === id; })) return toast('タイムラインで使っているテイクは消せません'); mark(); P.media = P.media.filter(function (x) { return x !== m; }); if (!HOST) IDB.del('files', id); if (S.takeSel === id) S.takeSel = null; changed(); }
+export function delTake(id) { var m = M(id); if (!m) return; if (P.clips.some(function (c) { return c.m === id; })) return toast('タイムラインで使用中のテイクは削除できません'); mark(); P.media = P.media.filter(function (x) { return x !== m; }); if (!HOST) IDB.del('files', id); if (S.takeSel === id) S.takeSel = null; changed(); }
 
 /* 読み込んだときの準備（main.ts が順に呼ぶ） */
 export function init() {

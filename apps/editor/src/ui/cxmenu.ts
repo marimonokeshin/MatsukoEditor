@@ -30,7 +30,7 @@ function mediaItems(id) {
   var o = (m.k === '映像' || m.k === '音声' || m.k === 'テイク' ? [['再生', 'mPlay@' + id, 'Space', '', !canPreview(m)], '-'] : []).concat([['タイムラインに追加', 'addtl@' + id, '', '', !canUse(m)]]);
   if (m.k === '映像' || m.k === '音声') o.push(['カットページのソースで開く', 'cxSrc@' + id]);
   if (S.page !== 'media') o.push(['メディアページで見る', 'cxMedia@' + id]);
-  if (HOST && m.missing) o.push(['リンクし直す…', 'relink@' + id]);
+  if (HOST && m.missing) o.push(['再リンク…', 'relink@' + id]);
   o.push('-', ['削除', 'mdel@' + id]);
   return o;
 }
@@ -66,7 +66,7 @@ export function kfItems() {
 /** プレビュー */
 function monitorItems() {
   if (S.page === 'cut') return [playItem(), '-', ['イン点を設定', 'setIn'], ['アウト点を設定', 'setOut'], '-', ['インサート', 'cutIns'], ['上書き', 'cutOvr']];
-  var st = C(S.sel[0]), tpl = st && st.type === 'title' && st.st !== 'credit' && (S.page === 'edit' || S.page === 'fx') ? ['-', ['テンプレートを作成', 'tplNew@' + st.id]].concat(splittable(st) && !st.link ? [['文字ごとに分ける', 'tSplit@' + st.id]] : []) : [];
+  var st = C(S.sel[0]), tpl = st && st.type === 'title' && st.st !== 'credit' && (S.page === 'edit' || S.page === 'fx') ? ['-', ['テンプレートを作成', 'tplNew@' + st.id]].concat(splittable(st) && !st.link ? [['文字ごとに分割', 'tSplit@' + st.id]] : []) : [];
   var fo = ['-', ['現在のフレームを画像で書き出す…', 'frameOut']];
   if (S.page === 'fx') return [playItem(), '-', ['イン点を設定', 'pin'], ['アウト点を設定', 'pout'], ['イン・アウトを消去', 'pclear', '', '', P.pin == null && P.pout == null], '-', ['テロップを追加', 'addTitle'], ['図形を追加', 'shapeAdd@rect'], '-'].concat(kfItems().slice(0, 3), tpl, fo);
   if (S.page === 'edit') return [playItem(), '-', ['イン点を設定', 'pin'], ['アウト点を設定', 'pout'], ['イン・アウトを消去', 'pclear', '', '', P.pin == null && P.pout == null], '-', ['テロップを追加', 'addTitle'], ['図形を追加', 'shapeAdd@rect']].concat(tpl, fo);

@@ -101,7 +101,7 @@ var UI = {
   rev: { sz: ['部屋の大きさ', '%'], dp: ['響きの柔らかさ', '%'], w: ['広がり', '%'], mx: ['量', '%'] },
   dly: { tm: ['時間', 'ms'], fb: ['繰り返し', '%'], mx: ['量', '%'] },
   dn: { st: ['強さ', '%'] },
-  duck: { am: ['下げる量', 'dB'], th: ['きっかけの大きさ', 'dB'], at: ['下げる速さ', 'ms'], re: ['戻す時間', 'ms'] },
+  duck: { am: ['下げる量', 'dB'], th: ['トリガーの大きさ', 'dB'], at: ['下げる速さ', 'ms'], re: ['戻す時間', 'ms'] },
 };
 /* 周波数は対数のつまみ（0〜1000）。lc・hc は左端で「なし」 */
 function isOffable(k, n) { return k === 'eq' && (n === 'lc' || n === 'hc'); }
@@ -143,7 +143,7 @@ function fxInspector(sid, f) {
   if (k === 'dn') o += dnStatus();
   if (k === 'duck') {
     var others = aTracks().filter(function (t) { return t.id !== sid; });
-    o += row('きっかけ', '<select class="inp" data-in="fxKey" data-s="' + h(sid) + '" data-f="' + h(f.id) + '" aria-label="きっかけのトラック"><option value="">なし</option>' + others.map(function (t) { return '<option value="' + h(t.id) + '"' + (f.key === t.id ? ' selected' : '') + '>' + h(t.id + (t.name ? ' ' + t.name : '')) + '</option>'; }).join('') + '</select>');
+    o += row('トリガー', '<select class="inp" data-in="fxKey" data-s="' + h(sid) + '" data-f="' + h(f.id) + '" aria-label="トリガーのトラック"><option value="">なし</option>' + others.map(function (t) { return '<option value="' + h(t.id) + '"' + (f.key === t.id ? ' selected' : '') + '>' + h(t.id + (t.name ? ' ' + t.name : '')) + '</option>'; }).join('') + '</select>');
   }
   fxParams(k).forEach(function (n) {
     var u = UI[k][n], v = fxVal(f, n);

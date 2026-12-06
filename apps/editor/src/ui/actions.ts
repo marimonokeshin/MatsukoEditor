@@ -58,7 +58,7 @@ ACT={
   go:go,
   bin:function(v){S.bin=v;draw();},mrow:function(v){S.media=v;draw();},mview:function(v){S.mview=v;draw();},
   imp:openPicker,addtl:function(v){var m=M(v);if(m)addToTimeline(m);},
-  mdel:function(v){var m=M(v);if(!m)return;if(isUsed(m))return toast('タイムラインで使っているため削除できません。先にクリップを削除してください');
+  mdel:function(v){var m=M(v);if(!m)return;if(isUsed(m))return toast('タイムラインで使用中のため削除できません。先にクリップを削除してください');
     ask('素材を削除','「'+m.n+'」をプロジェクトから削除します。元のファイルはパソコンに残ります。','削除',function(){if(HOST){HOST.media.cancel([m.id]);delete JOBS[m.id];}else{if(m.url)URL.revokeObjectURL(m.url);IDB.del('files',m.id);}delete E.imgs[m.id];P.media=P.media.filter(function(x){return x!==m;});S.media=P.media[0]?P.media[0].id:null;if(S.src===m.id)S.src=null;saveP();draw();});},
   ctab:function(v){S.ctab=v;draw();},cflt:function(v){S.cflt=v;draw();},
   scene:function(v){S.scene=v;S.cutRow=null;var mid=P.script?sceneMedia()[v]:((D.scenes.filter(function(x){return x.id===v;})[0]||{}).m);if(mid&&M(mid)){stopAll();S.src=mid;S.t.cut=0;}draw();},
@@ -67,15 +67,15 @@ ACT={
   rsel:function(v){S.sel=selIds(v);draw();},
   rate:function(v){var m=M(S.src);if(m){mark();m.rate=v;saveP();}draw();},
   mark:function(v){var k=D.clip.marks[+v];k.done=!k.done;draw();},
-  delAll:function(){var m=M(S.src);if(m&&!m.sample&&m.marks&&m.marks.length){mark();m.marks.forEach(function(k){k.done=true;});saveP();draw();return toast('見つかった無音 '+m.marks.length+'件をすべて削除しました');}if(!(m&&m.sample&&m.id==='v03'))return toast('先に「無音を検出」を押してください');D.clip.marks.forEach(function(k){k.done=true;});draw();toast('不要部分を削除しました');},
+  delAll:function(){var m=M(S.src);if(m&&!m.sample&&m.marks&&m.marks.length){mark();m.marks.forEach(function(k){k.done=true;});saveP();draw();return toast('見つかった無音 '+m.marks.length+'件をすべて削除しました');}if(!(m&&m.sample&&m.id==='v03'))return toast('先に「無音を検出」を実行してください');D.clip.marks.forEach(function(k){k.done=true;});draw();toast('不要部分を削除しました');},
   setIn:function(){var m=M(S.src);if(!m||m.k==='画像')return;mark();m.inP=Math.min(S.t.cut,(m.outP!=null?m.outP:m.d)-0.1);saveP();draw();},
   setOut:function(){var m=M(S.src);if(!m||m.k==='画像')return;mark();m.outP=Math.max(S.t.cut,(m.inP||0)+0.1);saveP();draw();},
   cutIns:function(){var m=M(S.src);if(!m)return toast('ソースの素材を選んでください');if(m.loading)return;if(T('V1')&&T('V1').lock)return toast('V1 がロックされています');var a=m.k==='画像'?0:(m.inP||0),b=m.k==='画像'?5:(m.outP!=null?m.outP:m.d);
-    if(b-a<0.1)return toast('イン点とアウト点の間が短すぎます');var sg=m.k==='画像'?[[a,b]]:keepSegs(m,a,b);if(!sg.length)return toast('無音を除くと残る部分がありません');
+    if(b-a<0.1)return toast('イン点とアウト点の間が短すぎます');var sg=m.k==='画像'?[[a,b]]:keepSegs(m,a,b);if(!sg.length)return toast('無音を除外すると残る部分がありません');
     mark();insertSegs(m,sg,insPoint());changed();var tl=sg.reduce(function(s2,g){return s2+g[1]-g[0];},0);toast(sg.length>1?'無音を除いて '+sg.length+' カットで追加しました（'+mmss(tl)+'）':'仮編集に追加しました（'+mmss(tl)+'）');},
   cutOvr:function(){var m=M(S.src),p=primary();if(!m)return;if(!p||p.tr!=='V1')return toast('上書きするカットを仮編集で選んでください');var a=m.k==='画像'?0:(m.inP||0),b=m.k==='画像'?5:(m.outP!=null?m.outP:m.d),t0=p.start,grp=[p].concat(linked(p));
     mark();grp.forEach(function(g){rm(g);});closeRange('V1',t0,t0+cLen(p));insertSegs(m,m.k==='画像'?[[a,b]]:keepSegs(m,a,b),t0);changed();toast('カットを上書きしました');},
-  detect:function(){var m=M(S.src);if(!m)return;var r=detectSilence(m);if(!r)return toast(m.sample?'見本の素材では検出できません':'この素材は音声の波形がないため検出できません');mark();m.marks=r;saveP();draw();toast(r.length?'無音を '+r.length+'件見つけました。削除する部分を選んでください':'無音は見つかりませんでした（音量や長さの設定を変えてみてください）');},
+  detect:function(){var m=M(S.src);if(!m)return;var r=detectSilence(m);if(!r)return toast(m.sample?'サンプル素材では検出できません':'この素材は音声の波形がないため検出できません');mark();m.marks=r;saveP();draw();toast(r.length?'無音を '+r.length+'件見つけました。削除する部分を選んでください':'無音区間が見つかりませんでした（音量や長さの設定を変更してください）');},
   smk:function(v){var m=M(S.src);if(!m||!m.marks)return;mark();m.marks[+v].done=!m.marks[+v].done;saveP();draw();},
   pin:function(){if(S.page!=='edit'&&S.page!=='fx')return;mark();P.pin=S.t.edit;if(P.pout!=null&&P.pout<=P.pin)P.pout=null;saveP();draw();toast('イン点を '+tc(P.pin)+' にしました');},
   pout:function(){if(S.page!=='edit'&&S.page!=='fx')return;mark();P.pout=S.t.edit;if(P.pin!=null&&P.pin>=P.pout)P.pin=null;saveP();draw();toast('アウト点を '+tc(P.pout)+' にしました');},
@@ -141,7 +141,7 @@ ACT={
   top:function(){setProg(0);},end:function(){setProg(progDur());},
   preset:function(v){S.preset=+v;S.x=presetX(S.preset);draw();},
   qadd:function(){var j=newJob();if(!j)return;if(HOST)return deskEnqueue(j,false);draw();toast('キューに追加しました');},
-  xrun:function(){var j=newJob();if(!j)return;if(HOST)return deskEnqueue(j,true);draw();if(X&&X.run)toast('いまの書き出しが終わったら始めます');else xStart(j);},
+  xrun:function(){var j=newJob();if(!j)return;if(HOST)return deskEnqueue(j,true);draw();if(X&&X.run)toast('現在の書き出しが完了したら開始します');else xStart(j);},
   xpause:function(){xPause();},xcancel:function(){xCancel();},
   xdel:function(v){S.queue=S.queue.filter(function(q){return q.id!==v;});draw();},
   xsave:function(v){saveJob(S.queue.filter(function(q){return q.id===v;})[0]);},
@@ -158,8 +158,8 @@ ACT={
   /* プロジェクトを開く：デスクトップ版はプロジェクトファイル（.matsuko）とプロジェクトフォルダー（project.json）のどちらでも。ブラウザ版はプロジェクトファイル */
   open:function(){if(HOST)return openProject(function(){return HOST.project.openDialog();});openProjectFile();},
   npOk:function(){createProject();},closeSave:function(){closeSave();},closeNoSave:function(){closeNoSave();},relink:function(v){var m=M(v);if(m&&HOST)relink(m);},
-  new:function(){if(HOST)return newProjectDlg();ask('新規プロジェクト','いまのプロジェクト（読み込んだ素材とタイムライン）を消して、空のプロジェクトを始めます。元のファイルはパソコンに残ります。','新規作成',function(){resetProject(emptyProject());go('media');});},
-  sample:function(){ask('見本プロジェクトを開く','いまのプロジェクトを消して、見本プロジェクトに戻します。','開く',function(){resetProject(sampleProject());});},
+  new:function(){if(HOST)return newProjectDlg();ask('新規プロジェクト','現在のプロジェクト（読み込んだ素材とタイムライン）を破棄して、空のプロジェクトを開始します。元のファイルはパソコンに残ります。','新規作成',function(){resetProject(emptyProject());go('media');});},
+  sample:function(){ask('サンプルプロジェクトを開く','現在のプロジェクトを破棄して、サンプルプロジェクトに戻します。','開く',function(){resetProject(sampleProject());});},
   about:function(){var host=window.MatsukoHost;
     var show=function(rows){infoDlg('Matsuko Editor',rows.map(function(r){return '<div class="kv" style="padding:0"><span>'+h(r[0])+'</span><span style="word-break:break-all">'+h(r[1])+'</span></div>';}).join(''));};
     if(host&&host.envInfo)host.envInfo().then(function(i){show([['バージョン',i.appVersion+'（デスクトップ版）'],['OS',i.os+' / '+i.arch],['FFmpeg',i.ffmpeg||'見つかりません'],['FFprobe',i.ffprobe||'見つかりません']]);}).catch(function(e){show([['バージョン','デスクトップ版'],['エラー',String(e)]]);});
@@ -188,6 +188,6 @@ ACT={
   /* プロジェクトの名前を変える（P.name。画面の上・ウインドウの名前・書き出しのファイル名に使う。デスクトップ版のフォルダーの名前は変えない） */
   projRename:function(){var cur=projName()||(P.sample?D.title:'');nameDlg('プロジェクト名を変更',cur,'変更',function(name){if(name===cur)return;P.name=name;changed();toast('プロジェクト名を「'+name+'」にしました');},80);},
   psOpen:function(){openProjectSettings();},psTab:function(v){S.pstab=v;renderProjectSettings();},psSet:function(v){var i=v.indexOf('|');setPs(v.slice(0,i),v.slice(i+1));},psProxy:function(){rebuildProxies();},
-  todo:function(){toast('この機能は、まだ使えません');}
+  todo:function(){toast('この機能は現在利用できません');}
 };
 }

@@ -61,7 +61,7 @@ export function fxApplySel(c, id) {
 }
 /** エフェクトページの一覧から付ける：cc:色補正のプリセット、blur・mosaic・vig、mo:動きのプリセット */
 export function fxApply(c, id) {
-  if (!c) return toast('クリップを選んでください');
+  if (!c) return toast('クリップを選択してください');
   if (!canFx(c, id)) return toast('このクリップには適用できません');
   /* トラッキング：追い方を決めて、エフェクトコントロールにトラッキングの欄を出す */
   if (id.indexOf('tr:') === 0) {
