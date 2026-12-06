@@ -7,6 +7,9 @@
 //! - 開けなかったものは覚えておき、同じものを何度も開き直さない
 //! - パラメーター（段階 5-4）：画面は plug_params で一覧と値を読む。変えた値はプロジェクトの pv に入り、
 //!   作り直さずに違いだけを渡す
+//! - プラグインの画面（段階 5-7）：別の窓（Tauri の、ウェブを持たない窓）を作り、その中にプラグインの画面を入れる。
+//!   画面で変えた値は plug_gui_poll で画面（JS）に返し、プロジェクトの pv に入れる。閉じるときに状態も返す。
+//!   Windows と Mac だけ（Linux は窓の作りがちがうため、まだ）
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -21,6 +24,8 @@ use tauri::{AppHandle, Manager};
 
 /// 開いている印・止めているものを置くフォルダー（アプリのデータ）
 static DIR: OnceLock<PathBuf> = OnceLock::new();
+/// 画面を閉じるときなどに、主なスレッドで動かすため
+static APP: OnceLock<AppHandle> = OnceLock::new();
 
 fn marker() -> Option<PathBuf> {
     DIR.get().map(|d| d.join("plug-open.txt"))
@@ -44,6 +49,7 @@ fn save_blocked(v: &[String]) {
 
 /// 起動したとき：前に開く途中で落ちたものがあれば止める
 pub fn init(app: &AppHandle) {
+    let _ = APP.set(app.clone());
     let Ok(d) = app.path().app_data_dir() else {
         return;
     };
@@ -122,8 +128,9 @@ pub fn attach_live(mix: &mut Mix) {
         match open(r) {
             Ok((h, ctl)) => {
                 let lat = ctl.latency;
-                if let Some((_, old, _)) = g.on.insert(key, (r.clone(), h.clone(), ctl)) {
+                if let Some((_, old, _)) = g.on.insert(key.clone(), (r.clone(), h.clone(), ctl)) {
                     g.retired.push((Instant::now(), old));
+                    close_gui_later(key);
                 }
                 Some((h, lat))
             }
@@ -143,6 +150,7 @@ pub fn attach_live(mix: &mut Mix) {
         if let Some((_, h, _)) = g.on.remove(&k) {
             g.retired.push((Instant::now(), h));
         }
+        close_gui_later(k);
     }
     // 音のスレッドが新しい列に移ったころに閉じる
     g.retired
@@ -240,4 +248,253 @@ pub fn plug_params(key: String) -> Option<Params> {
 #[tauri::command]
 pub fn plug_text(key: String, id: u32, v: f64) -> Option<String> {
     ctl_of(&key)?.text(id, v)
+}
+
+/* ---------------- プラグインの画面（段階 5-7） ---------------- */
+
+struct Win {
+    win: tauri::Window,
+    ctl: Arc<Ctl>,
+    h: ExtHandle,
+}
+
+/// 開いている画面（"トラックの id/エフェクトの id" → 窓）。主なスレッドだけで触る
+fn guis() -> &'static Mutex<HashMap<String, Win>> {
+    static G: OnceLock<Mutex<HashMap<String, Win>>> = OnceLock::new();
+    G.get_or_init(Default::default)
+}
+/// 閉じた画面の、そのときの状態（base64）。画面（JS）が取り出すまで
+type Closed = Vec<(String, Option<String>)>;
+fn closed() -> &'static Mutex<Closed> {
+    static C: OnceLock<Mutex<Closed>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// プラグインの大きさ → 窓の大きさ（Windows は画面の画素、Mac は論理の点）
+fn win_size(w: u32, h: u32) -> tauri::Size {
+    if cfg!(target_os = "macos") {
+        tauri::Size::Logical(tauri::LogicalSize::new(w as f64, h as f64))
+    } else {
+        tauri::Size::Physical(tauri::PhysicalSize::new(w, h))
+    }
+}
+
+/// 画面を閉じる（主なスレッドから）。状態を取っておき、窓も閉じる
+fn close_gui(key: &str) {
+    let Some(w) = guis().lock().unwrap().remove(key) else {
+        return;
+    };
+    w.ctl.gui_close();
+    closed()
+        .lock()
+        .unwrap()
+        .push((key.to_string(), w.ctl.state_b64()));
+    let _ = w.win.destroy();
+}
+fn close_gui_later(key: String) {
+    if let Some(app) = APP.get() {
+        let _ = app.run_on_main_thread(move || close_gui(&key));
+    }
+}
+
+/// 開いている間、ときどき（主なスレッドで）：プラグインの頼みに応える
+fn tick_all(app: &AppHandle) {
+    let playing = app
+        .try_state::<crate::audio::AudioEngine>()
+        .is_some_and(|a| a.is_playing());
+    let mut shut = vec![];
+    for (k, w) in guis().lock().unwrap().iter() {
+        let t = w.ctl.gui_tick();
+        if t.closed {
+            shut.push(k.clone());
+            continue;
+        }
+        if let Some((cw, ch)) = t.resize {
+            let (cw, ch) = w.ctl.gui_set_size(cw, ch).unwrap_or((cw, ch));
+            let _ = w.win.set_size(win_size(cw, ch));
+        }
+        // 止まっているときの頼み（変更の受け取り）は、音のスレッドが触っていないときだけ
+        if !playing && w.ctl.wants_idle() {
+            if let Ok(mut g) = w.h.0.try_lock() {
+                g.idle();
+            }
+        }
+    }
+    for k in shut {
+        close_gui(&k);
+    }
+}
+
+fn start_ticker(app: &AppHandle) {
+    static ON: OnceLock<()> = OnceLock::new();
+    if ON.set(()).is_err() {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(40));
+        if guis().lock().unwrap().is_empty() {
+            continue;
+        }
+        let a = app.clone();
+        let _ = app.run_on_main_thread(move || tick_all(&a));
+    });
+}
+
+/// 窓を作ってプラグインの画面を入れる（すでに開いていれば前に出す）
+#[tauri::command]
+pub async fn plug_gui_open(app: AppHandle, key: String, title: String) -> Result<(), String> {
+    if !(cfg!(windows) || cfg!(target_os = "macos")) {
+        return Err("この環境では、プラグインの画面を開けません".into());
+    }
+    let (h, ctl) = {
+        let g = live().lock().unwrap();
+        let x = g.on.get(&key).ok_or("プラグインがまだ開いていません")?;
+        (x.1.clone(), x.2.clone())
+    };
+    let (tx, rx) = tokio::sync::oneshot::channel::<Result<(), String>>();
+    let a = app.clone();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(open_on_main(&a, key, title, h, ctl));
+    })
+    .map_err(|e| e.to_string())?;
+    rx.await.map_err(|e| e.to_string())?
+}
+
+fn open_on_main(
+    app: &AppHandle,
+    key: String,
+    title: String,
+    h: ExtHandle,
+    ctl: Arc<Ctl>,
+) -> Result<(), String> {
+    if let Some(w) = guis().lock().unwrap().get(&key) {
+        let _ = w.win.show();
+        let _ = w.win.set_focus();
+        return Ok(());
+    }
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let label = format!(
+        "plug-{}",
+        N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+    let mut b = tauri::window::WindowBuilder::new(app, &label)
+        .title(&title)
+        .inner_size(400.0, 300.0)
+        .resizable(false)
+        .visible(false);
+    if let Some(main) = app.get_webview_window("main") {
+        let mw = main.as_ref().window();
+        if let Ok(x) = b.parent(&mw) {
+            b = x;
+        } else {
+            b = tauri::window::WindowBuilder::new(app, &label)
+                .title(&title)
+                .inner_size(400.0, 300.0)
+                .resizable(false)
+                .visible(false);
+        }
+    }
+    let win = b.build().map_err(|e| e.to_string())?;
+    let parent = native_parent(&win)?;
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let (w, ht) = match ctl.gui_open(parent, scale) {
+        Ok(x) => x,
+        Err(e) => {
+            let _ = win.destroy();
+            return Err(e);
+        }
+    };
+    let _ = win.set_resizable(ctl.gui_resizable());
+    let _ = win.set_size(win_size(w, ht));
+    let k = key.clone();
+    let c2 = ctl.clone();
+    let w2 = win.clone();
+    win.on_window_event(move |e| match e {
+        tauri::WindowEvent::CloseRequested { api, .. } => {
+            // プラグインの画面を先に外してから、窓を閉じる
+            api.prevent_close();
+            close_gui(&k);
+        }
+        tauri::WindowEvent::Resized(sz) => {
+            if !c2.gui_resizable() {
+                return;
+            }
+            let (cw, ch) = if cfg!(target_os = "macos") {
+                let f = w2.scale_factor().unwrap_or(1.0);
+                let l = sz.to_logical::<f64>(f);
+                (l.width as u32, l.height as u32)
+            } else {
+                (sz.width, sz.height)
+            };
+            c2.gui_set_size(cw, ch);
+        }
+        _ => {}
+    });
+    let _ = win.show();
+    guis().lock().unwrap().insert(key, Win { win, ctl, h });
+    start_ticker(app);
+    Ok(())
+}
+
+#[cfg(windows)]
+fn native_parent(w: &tauri::Window) -> Result<matsuko_plug::Parent, String> {
+    let h = w.hwnd().map_err(|e| e.to_string())?;
+    Ok(matsuko_plug::Parent::Win32(h.0 as *mut std::ffi::c_void))
+}
+#[cfg(target_os = "macos")]
+fn native_parent(w: &tauri::Window) -> Result<matsuko_plug::Parent, String> {
+    let v = w.ns_view().map_err(|e| e.to_string())?;
+    Ok(matsuko_plug::Parent::Cocoa(v))
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+fn native_parent(_: &tauri::Window) -> Result<matsuko_plug::Parent, String> {
+    Err("この環境では、プラグインの画面を開けません".into())
+}
+
+/// 画面を閉じる
+#[tauri::command]
+pub fn plug_gui_close(app: AppHandle, key: String) {
+    let _ = app.run_on_main_thread(move || close_gui(&key));
+}
+
+#[derive(Serialize)]
+pub struct GuiPoll {
+    key: String,
+    /// 画面で変えたパラメーター（id, 値）
+    pv: Vec<(u32, f64)>,
+    /// 閉じたときの状態（base64）
+    st: Option<String>,
+    /// まだ開いているか
+    open: bool,
+}
+
+/// 画面で変えたものと、閉じた画面を取り出す（画面を開いている間、JS がときどき呼ぶ）
+#[tauri::command]
+pub async fn plug_gui_poll(app: AppHandle) -> Vec<GuiPoll> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let ok = app.run_on_main_thread(move || {
+        let mut out: Vec<GuiPoll> = guis()
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(k, w)| GuiPoll {
+                key: k.clone(),
+                pv: w.ctl.take_edits(),
+                st: None,
+                open: true,
+            })
+            .collect();
+        out.extend(closed().lock().unwrap().drain(..).map(|(key, st)| GuiPoll {
+            key,
+            pv: vec![],
+            st,
+            open: false,
+        }));
+        let _ = tx.send(out);
+    });
+    if ok.is_err() {
+        return vec![];
+    }
+    rx.await.unwrap_or_default()
 }

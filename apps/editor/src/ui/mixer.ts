@@ -20,7 +20,7 @@ import { eqResponse } from '../core/fxdsp';
 import { HOST } from './desktop';
 import { RC, armTrack } from './recorder';
 import { aiHas, aiRefresh } from './aiParts';
-import { openCx } from './menus';
+import { openCx, toast } from './menus';
 import { openPrefs, PREF } from './prefs';
 import { plugKey } from './prefsDev';
 import { setPw } from './panels';
@@ -154,6 +154,34 @@ function plugChoices() {
 var PLST = { blocked: [], failed: {}, sig: '' };
 /** 選んでいるプラグインのパラメーター（Rust から。key は "トラックの id/エフェクトの id"） */
 var PLP = { key: '', list: null, find: '', lat: 0 };
+/** 開いているプラグインの画面（key → 1）と、最後に画面から値が変わった時刻（元に戻すの区切りに使う） */
+var PLG = { open: {}, last: {}, t: 0 };
+/** 画面を開いている間、画面で変えた値と閉じた画面の状態を受け取って、プロジェクトに入れる */
+function plugGuiPoll() {
+  if (PLG.t || !HOST || !HOST.sys.plugGuiPoll) return;
+  PLG.t = setTimeout(function () {
+    var more = function () { PLG.t = 0; if (Object.keys(PLG.open).length) plugGuiPoll(); };
+    HOST.sys.plugGuiPoll().then(function (L) {
+      var ch = false, marked = false, shut = false, now = Date.now();
+      (L || []).forEach(function (r) {
+        if (!r.open && PLG.open[r.key]) { delete PLG.open[r.key]; shut = true; }
+        var i = r.key.indexOf('/'), f = fxOf(r.key.slice(0, i), r.key.slice(i + 1));
+        if (!f) return;
+        /* 線（オートメーション）のあるパラメーターは、線を優先する */
+        var pv = (r.pv || []).filter(function (x) { return !(f.pa && f.pa[x[0]] && f.pa[x[0]].length) && !(f.pv && f.pv[x[0]] === x[1]); });
+        var st = r.st && r.st !== f.st ? r.st : null;
+        if (!pv.length && !st) return;
+        /* 続けて動かしている間は、1 回の「元に戻す」にまとめる */
+        if (!marked && now - (PLG.last[r.key] || 0) > 1500) { mark(); marked = true; }
+        PLG.last[r.key] = now; ch = true;
+        if (pv.length) { f.pv = f.pv || {}; pv.forEach(function (x) { f.pv[x[0]] = x[1]; }); }
+        if (st) f.st = st;
+      });
+      if (ch) { changed(); plugRefresh(150); } else if (shut && S.page === 'audio') draw();
+      more();
+    }, more);
+  }, 250);
+}
 function plugRefresh(delay) {
   if (!HOST || !HOST.sys || !HOST.sys.plugStatus) return;
   setTimeout(function () {
@@ -203,6 +231,8 @@ function plugInspector(sid, f) {
   var e = PLST.failed[f.path + '#' + f.pid];
   if (e) return o + '<div class="mxnote"><span class="t-er">開けません：' + h(e) + '</span>' + btn('もう一度試す', 'plugUnblock', f.path, 's') + '</div>';
   if (PLP.key === sid + '/' + f.id && PLP.lat > 0) o += row('遅れ', '<span>' + PLP.lat + ' サンプル（' + (PLP.lat / 48).toFixed(1) + ' ms）</span>');
+  var gk = sid + '/' + f.id, gon = !!PLG.open[gk];
+  o += '<div class="row" style="padding:6px 16px">' + btn(gon ? 'プラグインの画面を閉じる' : 'プラグインの画面を開く', 'plugGui', sid + '|' + f.id, 's' + (gon ? ' on' : '')) + '</div>';
   return o + plugParams(sid, f);
 }
 
@@ -458,6 +488,15 @@ export function init() {
       var f = newFx('plug', s.fx); f.fmt = String(p.f).toLowerCase(); f.path = p.path; f.pid = p.id; f.n = p.n; if (p.v) f.v = p.v;
       s.fx.push(f);
       S.mxSel = sid; S.fxSel = { s: sid, f: f.id }; S.audRt = 'tr'; changed(); plugRefresh(1500);
+    },
+    plugGui: function (v) {
+      var q = v.split('|'), f = fxOf(q[0], q[1]), key = q[0] + '/' + q[1];
+      if (!HOST || !f || !HOST.sys.plugGuiOpen) return;
+      if (PLG.open[key]) { HOST.sys.plugGuiClose(key); return; }
+      var so = stripOf(q[0]);
+      HOST.sys.plugGuiOpen(key, (f.n || 'プラグイン') + ' — ' + (q[0] === 'master' ? 'マスター' : q[0] + (so && so.name ? ' ' + so.name : ''))).then(function () {
+        PLG.open[key] = 1; plugGuiPoll(); if (S.page === 'audio') draw();
+      }, function (e) { toast(String(e && e.message || e)); });
     },
     plugAuto: function (k) {
       var q = plugAutoOf(k); if (!q) return;

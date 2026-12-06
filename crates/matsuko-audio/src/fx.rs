@@ -50,6 +50,8 @@ pub trait ExtFx: Send {
     fn run(&mut self, buf: &mut [f32], t: f64);
     /// 再生の位置が飛んだとき
     fn reset(&mut self);
+    /// 止まっているときに、アプリが主なスレッドから呼ぶ（プラグインの頼みに応える）
+    fn idle(&mut self) {}
 }
 
 /// 外から差すエフェクトの持ち手。同じものかは、指す先が同じかで決める

@@ -61,3 +61,63 @@ pub fn scan_json(path: &Path) -> String {
         Err(e) => serde_json::json!({"ok": false, "error": e}).to_string(),
     }
 }
+
+/// プラグインの画面（段階 5-7）から返ってくるもの。プラグインの呼び戻しが書き、アプリが読む
+#[derive(Default)]
+pub struct Edits {
+    /// 画面で変えたパラメーター（id, 値。値は ParamInfo の最小〜最大）
+    params: std::sync::Mutex<Vec<(u32, f64)>>,
+    /// 画面の大きさを変えてほしい（幅, 高さ）
+    pub resize: std::sync::Mutex<Option<(u32, u32)>>,
+    /// プラグインが自分で画面を閉じた
+    pub closed: std::sync::atomic::AtomicBool,
+    /// 止まっているときに、変更を受け取ってほしい（CLAP の request_flush）
+    pub flush: std::sync::atomic::AtomicBool,
+    /// 主なスレッドで呼んでほしい（CLAP の request_callback）
+    pub callback: std::sync::atomic::AtomicBool,
+}
+
+impl Edits {
+    fn put(v: &mut Vec<(u32, f64)>, id: u32, x: f64) {
+        match v.iter_mut().find(|e| e.0 == id) {
+            Some(e) => e.1 = x,
+            None => v.push((id, x)),
+        }
+    }
+    /// 主なスレッドから
+    pub fn push(&self, id: u32, v: f64) {
+        Self::put(&mut self.params.lock().unwrap(), id, v);
+    }
+    /// 音のスレッドから（待たない。取れなければ捨てる）
+    pub fn try_push(&self, id: u32, v: f64) {
+        if let Ok(mut l) = self.params.try_lock() {
+            Self::put(&mut l, id, v);
+        }
+    }
+    /// たまった変更を取り出す
+    pub fn take(&self) -> Vec<(u32, f64)> {
+        std::mem::take(&mut *self.params.lock().unwrap())
+    }
+}
+
+/// プラグインの画面を入れる、アプリの窓
+#[derive(Debug, Clone, Copy)]
+pub enum Parent {
+    Win32(*mut std::ffi::c_void),
+    Cocoa(*mut std::ffi::c_void),
+    X11(u64),
+}
+
+/// プラグインの画面（すべて主なスレッドから呼ぶ。プラグインを閉じる前に close する）
+pub trait Gui: Send {
+    /// 窓の中に開いて、大きさ（幅, 高さ）を返す。scale は画面の拡大率（Windows）
+    fn open(&mut self, parent: Parent, scale: f64) -> Result<(u32, u32), String>;
+    /// 大きさを変えられるか
+    fn resizable(&self) -> bool;
+    /// 大きさを変える（プラグインが合わせた大きさを返す）
+    fn set_size(&mut self, w: u32, h: u32) -> Option<(u32, u32)>;
+    /// 閉じる
+    fn close(&mut self);
+    /// 開いている間ときどき呼ぶ（主なスレッドでの頼みに応える）
+    fn tick(&self) {}
+}

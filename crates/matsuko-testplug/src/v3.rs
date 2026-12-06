@@ -3,6 +3,8 @@
 //! - 処理のクラスと操作のクラスを分けて持つ（ホストは両方を作り、処理の状態を操作のクラスにも渡す）
 //! - パラメーター 1：音量。VST3 の値は割合（0〜1）で、−60〜+12 dB にあたる。初期は 0 dB
 //! - 遅れ LATENCY サンプル。状態は音量の割合（f64 の 8 バイト）
+//! - 画面（IPlugView）は振りだけ：窓に入れると、画面で音量を −12 dB にしたことにして performEdit で知らせ、
+//!   大きさを 400×300 にしてほしいと頼む
 #![allow(non_snake_case)]
 
 use std::ffi::{c_char, c_void};
@@ -10,7 +12,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::{ptr, slice};
 
-use vst3::{uid, Class, ComRef, ComWrapper, Steinberg::Vst::*, Steinberg::*};
+use vst3::{uid, Class, ComPtr, ComRef, ComWrapper, Steinberg::Vst::*, Steinberg::*};
 
 use crate::LATENCY;
 
@@ -231,6 +233,106 @@ impl IAudioProcessorTrait for Proc {
 
 struct Ctrl {
     gain: Mutex<f64>,
+    handler: Mutex<Option<ComPtr<IComponentHandler>>>,
+}
+unsafe impl Send for Ctrl {}
+unsafe impl Sync for Ctrl {}
+
+/// −12 dB にあたる割合
+pub const DB12: f64 = 48.0 / 72.0;
+
+struct View {
+    handler: Option<ComPtr<IComponentHandler>>,
+    frame: Mutex<Option<ComPtr<IPlugFrame>>>,
+    size: Mutex<(i32, i32)>,
+    attached: Mutex<bool>,
+}
+unsafe impl Send for View {}
+unsafe impl Sync for View {}
+impl Class for View {
+    type Interfaces = (IPlugView,);
+}
+fn supported(t: FIDString) -> bool {
+    if t.is_null() {
+        return false;
+    }
+    let t = unsafe { std::ffi::CStr::from_ptr(t) }.to_bytes();
+    t == b"HWND" || t == b"NSView" || t == b"X11EmbedWindowID"
+}
+impl IPlugViewTrait for View {
+    unsafe fn isPlatformTypeSupported(&self, t: FIDString) -> tresult {
+        if supported(t) {
+            kResultOk
+        } else {
+            kResultFalse
+        }
+    }
+    unsafe fn attached(&self, _parent: *mut c_void, t: FIDString) -> tresult {
+        if !supported(t) {
+            return kResultFalse;
+        }
+        *self.attached.lock().unwrap() = true;
+        if let Some(h) = &self.handler {
+            h.beginEdit(PARAM_GAIN);
+            h.performEdit(PARAM_GAIN, DB12);
+            h.endEdit(PARAM_GAIN);
+        }
+        let f = self.frame.lock().unwrap().clone();
+        if let Some(f) = f {
+            let mut r = ViewRect {
+                left: 0,
+                top: 0,
+                right: 400,
+                bottom: 300,
+            };
+            f.resizeView(ptr::null_mut(), &mut r);
+        }
+        kResultOk
+    }
+    unsafe fn removed(&self) -> tresult {
+        *self.attached.lock().unwrap() = false;
+        kResultOk
+    }
+    unsafe fn onWheel(&self, _d: f32) -> tresult {
+        kResultFalse
+    }
+    unsafe fn onKeyDown(&self, _k: char16, _c: int16, _m: int16) -> tresult {
+        kResultFalse
+    }
+    unsafe fn onKeyUp(&self, _k: char16, _c: int16, _m: int16) -> tresult {
+        kResultFalse
+    }
+    unsafe fn getSize(&self, r: *mut ViewRect) -> tresult {
+        let (w, h) = *self.size.lock().unwrap();
+        *r = ViewRect {
+            left: 0,
+            top: 0,
+            right: w,
+            bottom: h,
+        };
+        kResultOk
+    }
+    unsafe fn onSize(&self, r: *mut ViewRect) -> tresult {
+        let r = &*r;
+        *self.size.lock().unwrap() = (r.right - r.left, r.bottom - r.top);
+        kResultOk
+    }
+    unsafe fn onFocus(&self, _s: TBool) -> tresult {
+        kResultOk
+    }
+    unsafe fn setFrame(&self, f: *mut IPlugFrame) -> tresult {
+        *self.frame.lock().unwrap() = ComRef::from_raw(f).map(|r| r.to_com_ptr());
+        kResultOk
+    }
+    unsafe fn canResize(&self) -> tresult {
+        kResultOk
+    }
+    unsafe fn checkSizeConstraint(&self, r: *mut ViewRect) -> tresult {
+        let r = &mut *r;
+        r.right = r.right.max(r.left + 100);
+        r.bottom = r.bottom.max(r.top + 100);
+        kResultOk
+    }
 }
 
 impl Class for Ctrl {
@@ -314,11 +416,20 @@ impl IEditControllerTrait for Ctrl {
         *self.gain.lock().unwrap() = v;
         kResultOk
     }
-    unsafe fn setComponentHandler(&self, _h: *mut IComponentHandler) -> tresult {
+    unsafe fn setComponentHandler(&self, h: *mut IComponentHandler) -> tresult {
+        *self.handler.lock().unwrap() = ComRef::from_raw(h).map(|r| r.to_com_ptr());
         kResultOk
     }
     unsafe fn createView(&self, _name: *const c_char) -> *mut IPlugView {
-        ptr::null_mut()
+        ComWrapper::new(View {
+            handler: self.handler.lock().unwrap().clone(),
+            frame: Mutex::new(None),
+            size: Mutex::new((320, 200)),
+            attached: Mutex::new(false),
+        })
+        .to_com_ptr::<IPlugView>()
+        .map(|p| p.into_raw())
+        .unwrap_or(ptr::null_mut())
     }
 }
 
@@ -367,6 +478,7 @@ impl IPluginFactoryTrait for Factory {
             .to_com_ptr::<FUnknown>(),
             Ctrl::CID => ComWrapper::new(Ctrl {
                 gain: Mutex::new(DEF),
+                handler: Mutex::new(None),
             })
             .to_com_ptr::<FUnknown>(),
             _ => None,

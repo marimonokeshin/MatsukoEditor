@@ -172,3 +172,31 @@ fn unknown_format_is_refused() {
     };
     assert!(matsuko_plug::fx::open_fx(&r, 48_000.0, None).is_err());
 }
+
+/// 画面（段階 5-7）：IPlugView を窓に入れる。performEdit で返った値は処理にも渡り、大きさの頼みも受け取る
+#[test]
+fn gui_returns_edits_and_resize() {
+    use matsuko_plug::Parent;
+    let r = matsuko_audio::fx::PlugRef {
+        fmt: "vst3".into(),
+        path: plugin().to_string_lossy().into(),
+        pid: ID.into(),
+        ..Default::default()
+    };
+    let (h, ctl) = matsuko_plug::fx::open_fx(&r, 48_000.0, None).unwrap();
+    assert_eq!(ctl.gui_open(Parent::X11(1), 1.0).unwrap(), (320, 200));
+    assert!(ctl.gui_resizable());
+    assert_eq!(ctl.gui_tick().resize, Some((400, 300)));
+    assert_eq!(ctl.gui_set_size(50, 400), Some((100, 400)));
+    let db12 = 48.0 / 72.0;
+    assert_eq!(ctl.take_edits(), vec![(1, db12)]);
+    assert_eq!(ctl.value(1), Some(db12));
+    // 処理のクラスにも渡っている（−12 dB）
+    let mut buf = vec![1.0f32; 256 * 2];
+    h.0.lock().unwrap().run(&mut buf, 0.0);
+    assert!((buf[255 * 2] - 0.251).abs() < 1e-3, "{}", buf[255 * 2]);
+    // 状態にも入っている（処理のクラスの音量）
+    assert!(ctl.state_b64().is_some());
+    drop(h);
+    assert!(!ctl.gui_is_open());
+}

@@ -409,6 +409,15 @@ impl AudioEngine {
         }
     }
 
+    /// 鳴らしているか
+    pub fn is_playing(&self) -> bool {
+        self.shared
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|s| s.playing.load(Ordering::Relaxed))
+    }
+
     fn push(&self, mix: Mix) {
         let m = Arc::new(mix);
         *self.last.lock().unwrap() = Some(m.clone());

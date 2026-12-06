@@ -248,3 +248,45 @@ fn automation_moves_the_parameter() {
     let back = matsuko_plug::fx::pa_released(&ctl, &pa, &[], &[]);
     assert_eq!(back, vec![(1, 0.0)]);
 }
+
+/// 画面（段階 5-7）：開く・大きさの頼み・画面で変えた値を受け取る（止まっているときは flush、鳴らしているときは処理の出力）
+#[test]
+fn gui_returns_edits_and_resize() {
+    use base64::Engine;
+    use matsuko_plug::Parent;
+    let r = matsuko_audio::fx::PlugRef {
+        fmt: "clap".into(),
+        path: plugin().to_string_lossy().into(),
+        pid: ID.into(),
+        ..Default::default()
+    };
+    let (h, ctl) = matsuko_plug::fx::open_fx(&r, 48_000.0, None).unwrap();
+    assert!(!ctl.gui_is_open());
+    assert_eq!(ctl.gui_open(Parent::X11(1), 1.0).unwrap(), (320, 200));
+    assert!(ctl.gui_is_open() && ctl.gui_resizable());
+    let t = ctl.gui_tick();
+    assert_eq!(t.resize, Some((400, 300)));
+    assert!(!t.closed);
+    assert_eq!(ctl.gui_set_size(50, 400), Some((100, 400)));
+    // 止まっているとき：プラグインが受け取りを頼み、アプリが idle を呼ぶ
+    assert!(ctl.wants_idle());
+    h.0.lock().unwrap().idle();
+    assert!(!ctl.wants_idle());
+    assert_eq!(ctl.take_edits(), vec![(1, -12.0)]);
+    assert_eq!(ctl.take_edits(), vec![]);
+    // 状態にも入っている
+    let st = base64::engine::general_purpose::STANDARD
+        .decode(ctl.state_b64().unwrap())
+        .unwrap();
+    assert_eq!(st, (-12f64).to_le_bytes());
+    ctl.gui_close();
+    assert!(!ctl.gui_is_open());
+    // 鳴らしているとき：処理の出力のイベントで返る
+    ctl.gui_open(Parent::X11(1), 1.0).unwrap();
+    let mut buf = vec![1.0f32; 64 * 2];
+    h.0.lock().unwrap().run(&mut buf, 0.0);
+    assert_eq!(ctl.take_edits(), vec![(1, -12.0)]);
+    // プラグインを閉じると、画面も閉じる
+    drop(h);
+    assert!(!ctl.gui_is_open());
+}

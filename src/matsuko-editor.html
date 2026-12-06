@@ -1578,6 +1578,8 @@ const en = {
   "ブラウザ版では使えません": "Not available in browser version",
   "ブラウザ版では鳴りません": "Does not play in the browser version",
   "プラグイン": "Plugins",
+  "プラグインの画面を開く": "Open plugin window",
+  "プラグインの画面を閉じる": "Close plugin window",
   "プラグインを": "Plugin ",
   "プラグインを探すフォルダー": "Plugin Scan Folders",
   "フリー素材": "Stock Media",
@@ -15584,7 +15586,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.28.0（ブラウザ版）"], ["更新日時", "2026/12/06 18:55"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.28.0（ブラウザ版）"], ["更新日時", "2026/12/06 19:11"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -25400,6 +25402,50 @@ function plugChoices() {
 }
 var PLST = { blocked: [], failed: {}, sig: "" };
 var PLP = { key: "", list: null, find: "", lat: 0 };
+var PLG = { open: {}, last: {}, t: 0 };
+function plugGuiPoll() {
+  if (PLG.t || !HOST || !HOST.sys.plugGuiPoll) return;
+  PLG.t = setTimeout(function() {
+    var more = function() {
+      PLG.t = 0;
+      if (Object.keys(PLG.open).length) plugGuiPoll();
+    };
+    HOST.sys.plugGuiPoll().then(function(L) {
+      var ch = false, marked = false, shut = false, now = Date.now();
+      (L || []).forEach(function(r) {
+        if (!r.open && PLG.open[r.key]) {
+          delete PLG.open[r.key];
+          shut = true;
+        }
+        var i = r.key.indexOf("/"), f = fxOf(r.key.slice(0, i), r.key.slice(i + 1));
+        if (!f) return;
+        var pv2 = (r.pv || []).filter(function(x) {
+          return !(f.pa && f.pa[x[0]] && f.pa[x[0]].length) && !(f.pv && f.pv[x[0]] === x[1]);
+        });
+        var st = r.st && r.st !== f.st ? r.st : null;
+        if (!pv2.length && !st) return;
+        if (!marked && now - (PLG.last[r.key] || 0) > 1500) {
+          mark();
+          marked = true;
+        }
+        PLG.last[r.key] = now;
+        ch = true;
+        if (pv2.length) {
+          f.pv = f.pv || {};
+          pv2.forEach(function(x) {
+            f.pv[x[0]] = x[1];
+          });
+        }
+        if (st) f.st = st;
+      });
+      if (ch) {
+        changed();
+        plugRefresh(150);
+      } else if (shut && S.page === "audio") draw();
+      more();
+    }, more);
+  }, 250);
+}
 function plugRefresh(delay) {
   if (!HOST || !HOST.sys || !HOST.sys.plugStatus) return;
   setTimeout(function() {
@@ -25469,6 +25515,8 @@ function plugInspector(sid, f) {
   var e = PLST.failed[f.path + "#" + f.pid];
   if (e) return o + '<div class="mxnote"><span class="t-er">開けません：' + h(e) + "</span>" + btn("もう一度試す", "plugUnblock", f.path, "s") + "</div>";
   if (PLP.key === sid + "/" + f.id && PLP.lat > 0) o += row("遅れ", "<span>" + PLP.lat + " サンプル（" + (PLP.lat / 48).toFixed(1) + " ms）</span>");
+  var gk = sid + "/" + f.id, gon = !!PLG.open[gk];
+  o += '<div class="row" style="padding:6px 16px">' + btn(gon ? "プラグインの画面を閉じる" : "プラグインの画面を開く", "plugGui", sid + "|" + f.id, "s" + (gon ? " on" : "")) + "</div>";
   return o + plugParams(sid, f);
 }
 function fxInspector(sid, f) {
@@ -25976,6 +26024,22 @@ function init$8() {
       S.audRt = "tr";
       changed();
       plugRefresh(1500);
+    },
+    plugGui: function(v) {
+      var q = v.split("|"), f = fxOf(q[0], q[1]), key = q[0] + "/" + q[1];
+      if (!HOST || !f || !HOST.sys.plugGuiOpen) return;
+      if (PLG.open[key]) {
+        HOST.sys.plugGuiClose(key);
+        return;
+      }
+      var so = stripOf(q[0]);
+      HOST.sys.plugGuiOpen(key, (f.n || "プラグイン") + " — " + (q[0] === "master" ? "マスター" : q[0] + (so && so.name ? " " + so.name : ""))).then(function() {
+        PLG.open[key] = 1;
+        plugGuiPoll();
+        if (S.page === "audio") draw();
+      }, function(e) {
+        toast(String(e && e.message || e));
+      });
     },
     plugAuto: function(k) {
       var q = plugAutoOf(k);

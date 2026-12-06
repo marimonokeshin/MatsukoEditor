@@ -638,6 +638,8 @@
  "ブラウザ版では使えません": "Not available in browser version",
  "ブラウザ版では鳴りません": "Does not play in the browser version",
  "プラグイン": "Plugins",
+ "プラグインの画面を開く": "Open plugin window",
+ "プラグインの画面を閉じる": "Close plugin window",
  "プラグインを": "Plugin ",
  "プラグインを探すフォルダー": "Plugin Scan Folders",
  "フリー素材": "Stock Media",

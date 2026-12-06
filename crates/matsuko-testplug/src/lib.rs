@@ -3,11 +3,14 @@
 //! - id "jp.matsuko.test.gain"、名前 "Matsuko Test Gain"
 //! - ステレオの入出力。音量（パラメーター 1、dB、−60〜+12、初期 0）を掛け、LATENCY サンプル遅らせて出す
 //! - 遅れは latency 拡張で知らせる。状態は音量（f64 の 8 バイト）
+//! - 画面（gui 拡張）は振りだけ：開くと、画面で音量を −12 dB にしたことにして返し（flush か process の出力のイベント）、
+//!   大きさを 400×300 にしてほしいと頼む
 #![allow(clippy::missing_safety_doc)]
 
 use clap_sys::entry::clap_plugin_entry;
 use clap_sys::events::*;
 use clap_sys::ext::audio_ports::*;
+use clap_sys::ext::gui::*;
 use clap_sys::ext::latency::*;
 use clap_sys::ext::params::*;
 use clap_sys::ext::state::*;
@@ -53,6 +56,38 @@ struct Plug {
     /// 遅らせるための輪（左右）
     ring: [Vec<f32>; 2],
     pos: usize,
+    host: *const clap_host,
+    /// 画面で変えたことにした音量（まだ返していないもの）
+    gui_edit: Option<f64>,
+    /// 画面：作った・大きさ・親の窓
+    gui_made: bool,
+    gui_size: (u32, u32),
+}
+
+/// 画面で変えた値を、出力のイベントで返す
+unsafe fn send_edits(m: &mut Plug, out: *const clap_output_events) {
+    let Some(v) = m.gui_edit.take() else { return };
+    m.gain_db = v;
+    if out.is_null() {
+        return;
+    }
+    let e = clap_event_param_value {
+        header: clap_event_header {
+            size: std::mem::size_of::<clap_event_param_value>() as u32,
+            time: 0,
+            space_id: CLAP_CORE_EVENT_SPACE_ID,
+            type_: CLAP_EVENT_PARAM_VALUE,
+            flags: 0,
+        },
+        param_id: PARAM_GAIN,
+        cookie: std::ptr::null_mut(),
+        note_id: -1,
+        port_index: -1,
+        channel: -1,
+        key: -1,
+        value: v,
+    };
+    (*out).try_push.unwrap()(out, &e.header);
 }
 
 unsafe fn me<'a>(p: *const clap_plugin) -> &'a mut Plug {
@@ -106,6 +141,7 @@ unsafe extern "C" fn process(
     let m = me(p);
     let pr = &*pr;
     take_events(m, pr.in_events);
+    send_edits(m, pr.out_events);
     let g = 10f32.powf(m.gain_db as f32 / 20.0);
     let n = pr.frames_count as usize;
     if pr.audio_inputs_count < 1 || pr.audio_outputs_count < 1 {
@@ -220,9 +256,10 @@ unsafe extern "C" fn p_from_text(
 unsafe extern "C" fn p_flush(
     p: *const clap_plugin,
     ev: *const clap_input_events,
-    _: *const clap_output_events,
+    out: *const clap_output_events,
 ) {
     take_events(me(p), ev);
+    send_edits(me(p), out);
 }
 static PARAMS: clap_plugin_params = clap_plugin_params {
     count: Some(p_count),
@@ -260,11 +297,91 @@ unsafe extern "C" fn get_ext(_: *const clap_plugin, id: *const c_char) -> *const
         &PARAMS as *const _ as *const c_void
     } else if id == CLAP_EXT_STATE {
         &STATE as *const _ as *const c_void
+    } else if id == CLAP_EXT_GUI {
+        &GUI as *const _ as *const c_void
     } else {
         null()
     }
 }
 unsafe extern "C" fn on_main(_: *const clap_plugin) {}
+
+// ---- 画面（振りだけ） ----
+unsafe extern "C" fn g_supported(_: *const clap_plugin, api: *const c_char, fl: bool) -> bool {
+    let a = CStr::from_ptr(api);
+    !fl && (a == CLAP_WINDOW_API_WIN32 || a == CLAP_WINDOW_API_COCOA || a == CLAP_WINDOW_API_X11)
+}
+unsafe extern "C" fn g_create(p: *const clap_plugin, api: *const c_char, fl: bool) -> bool {
+    if !g_supported(p, api, fl) {
+        return false;
+    }
+    let m = me(p);
+    m.gui_made = true;
+    m.gui_size = (320, 200);
+    true
+}
+unsafe extern "C" fn g_destroy(p: *const clap_plugin) {
+    me(p).gui_made = false;
+}
+unsafe extern "C" fn g_scale(_: *const clap_plugin, _: f64) -> bool {
+    true
+}
+unsafe extern "C" fn g_size(p: *const clap_plugin, w: *mut u32, h: *mut u32) -> bool {
+    let m = me(p);
+    (*w, *h) = m.gui_size;
+    m.gui_made
+}
+unsafe extern "C" fn g_can_resize(_: *const clap_plugin) -> bool {
+    true
+}
+unsafe extern "C" fn g_adjust(_: *const clap_plugin, w: *mut u32, h: *mut u32) -> bool {
+    *w = (*w).max(100);
+    *h = (*h).max(100);
+    true
+}
+unsafe extern "C" fn g_set_size(p: *const clap_plugin, w: u32, h: u32) -> bool {
+    me(p).gui_size = (w, h);
+    true
+}
+unsafe extern "C" fn g_parent(p: *const clap_plugin, _: *const clap_window) -> bool {
+    me(p).gui_made
+}
+unsafe extern "C" fn g_show(p: *const clap_plugin) -> bool {
+    // 画面で音量を変えたことにする：ホストに受け取りを頼み、大きさも頼む
+    let m = me(p);
+    m.gui_edit = Some(-12.0);
+    let h = m.host;
+    if let Some(ge) = (*h).get_extension {
+        let hp = ge(h, CLAP_EXT_PARAMS.as_ptr()) as *const clap_host_params;
+        if let Some(f) = hp.as_ref().and_then(|x| x.request_flush) {
+            f(h);
+        }
+        let hg = ge(h, CLAP_EXT_GUI.as_ptr()) as *const clap_host_gui;
+        if let Some(f) = hg.as_ref().and_then(|x| x.request_resize) {
+            f(h, 400, 300);
+        }
+    }
+    true
+}
+unsafe extern "C" fn g_hide(_: *const clap_plugin) -> bool {
+    true
+}
+static GUI: clap_plugin_gui = clap_plugin_gui {
+    is_api_supported: Some(g_supported),
+    get_preferred_api: None,
+    create: Some(g_create),
+    destroy: Some(g_destroy),
+    set_scale: Some(g_scale),
+    get_size: Some(g_size),
+    can_resize: Some(g_can_resize),
+    get_resize_hints: None,
+    adjust_size: Some(g_adjust),
+    set_size: Some(g_set_size),
+    set_parent: Some(g_parent),
+    set_transient: None,
+    suggest_title: None,
+    show: Some(g_show),
+    hide: Some(g_hide),
+};
 
 // ---- 入り口 ----
 unsafe extern "C" fn f_count(_: *const clap_plugin_factory) -> u32 {
@@ -282,7 +399,7 @@ unsafe extern "C" fn f_desc(
 }
 unsafe extern "C" fn f_create(
     _: *const clap_plugin_factory,
-    _host: *const clap_host,
+    host: *const clap_host,
     id: *const c_char,
 ) -> *const clap_plugin {
     if CStr::from_ptr(id) != ID {
@@ -306,6 +423,10 @@ unsafe extern "C" fn f_create(
         gain_db: 0.0,
         ring: [vec![], vec![]],
         pos: 0,
+        host,
+        gui_edit: None,
+        gui_made: false,
+        gui_size: (0, 0),
     }));
     (*b).raw.plugin_data = b as *mut c_void;
     &(*b).raw

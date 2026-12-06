@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use vst3::{Class, ComPtr, ComWrapper, Interface, Steinberg::Vst::*, Steinberg::*};
 
-use crate::{Info, ParamInfo};
+use crate::{Edits, Gui, Info, ParamInfo, Parent};
 
 /* ---------------- モジュール ---------------- */
 
@@ -496,8 +496,11 @@ impl IAttributeListTrait for Attrs {
     }
 }
 
-/// 操作のクラスからの知らせ（プラグインの画面でつまみを動かしたときなど。今は受け取るだけ）
-struct Handler;
+/// 操作のクラスからの知らせ（プラグインの画面でつまみを動かしたとき）。値は割合なので、扱う値に直して覚える
+struct Handler {
+    edits: Arc<Edits>,
+    scale: OnceLock<Arc<HashMap<u32, f64>>>,
+}
 impl Class for Handler {
     type Interfaces = (IComponentHandler,);
 }
@@ -505,7 +508,13 @@ impl IComponentHandlerTrait for Handler {
     unsafe fn beginEdit(&self, _id: ParamID) -> tresult {
         kResultOk
     }
-    unsafe fn performEdit(&self, _id: ParamID, _v: ParamValue) -> tresult {
+    unsafe fn performEdit(&self, id: ParamID, v: ParamValue) -> tresult {
+        let sc = self
+            .scale
+            .get()
+            .and_then(|m| m.get(&id).copied())
+            .unwrap_or(1.0);
+        self.edits.push(id, v * sc);
         kResultOk
     }
     unsafe fn endEdit(&self, _id: ParamID) -> tresult {
@@ -686,8 +695,10 @@ impl IParameterChangesTrait for Changes {
 
 /// 主なスレッドから、パラメーターの値と文字を読む・操作のクラスに値を知らせるもの
 pub struct Peek {
+    comp: ComPtr<IComponent>,
     ctrl: Option<ComPtr<IEditController>>,
     scale: Arc<HashMap<u32, f64>>,
+    edits: Arc<Edits>,
 }
 unsafe impl Send for Peek {}
 impl Peek {
@@ -712,6 +723,143 @@ impl Peek {
         if let Some(c) = &self.ctrl {
             unsafe { c.setParamNormalized(id, v / self.sc(id)) };
         }
+    }
+    /// 状態（主なスレッドから）
+    pub fn state(&self) -> Option<Vec<u8>> {
+        save_state(&self.comp, self.ctrl.as_ref())
+    }
+    /// 画面（主なスレッドから）
+    pub fn gui(&self) -> Option<V3Gui> {
+        gui_of(self.ctrl.as_ref()?, &self.edits)
+    }
+}
+
+fn gui_of(c: &ComPtr<IEditController>, edits: &Arc<Edits>) -> Option<V3Gui> {
+    let v = unsafe { c.createView(c"editor".as_ptr()) };
+    let view = unsafe { ComPtr::from_raw(v) }?;
+    Some(V3Gui {
+        view,
+        frame: ComWrapper::new(Frame {
+            edits: edits.clone(),
+        }),
+        attached: false,
+    })
+}
+
+/// 処理のクラスと操作のクラスの状態をまとめる（`MKV3` ＋ 長さ ＋ 処理 ＋ 操作）
+fn save_state(
+    comp: &ComPtr<IComponent>,
+    ctrl: Option<&ComPtr<IEditController>>,
+) -> Option<Vec<u8>> {
+    let a = stream(vec![]);
+    if unsafe { comp.getState(sptr(&a)) } != kResultOk {
+        return None;
+    }
+    let a = a.data.borrow().clone();
+    let mut b = vec![];
+    if let Some(c) = ctrl {
+        let s = stream(vec![]);
+        if unsafe { c.getState(sptr(&s)) } == kResultOk {
+            b = s.data.borrow().clone();
+        }
+    }
+    let mut out = b"MKV3".to_vec();
+    out.extend_from_slice(&(a.len() as u32).to_le_bytes());
+    out.extend_from_slice(&a);
+    out.extend_from_slice(&b);
+    Some(out)
+}
+
+/// プラグインの画面からの「大きさを変えて」を受け取る
+struct Frame {
+    edits: Arc<Edits>,
+}
+impl Class for Frame {
+    type Interfaces = (IPlugFrame,);
+}
+impl IPlugFrameTrait for Frame {
+    unsafe fn resizeView(&self, _view: *mut IPlugView, r: *mut ViewRect) -> tresult {
+        if r.is_null() {
+            return kInvalidArgument;
+        }
+        let r = &*r;
+        *self.edits.resize.lock().unwrap() = Some((
+            (r.right - r.left).max(1) as u32,
+            (r.bottom - r.top).max(1) as u32,
+        ));
+        kResultOk
+    }
+}
+
+/// VST3 のプラグインの画面（IPlugView）
+pub struct V3Gui {
+    view: ComPtr<IPlugView>,
+    frame: ComWrapper<Frame>,
+    attached: bool,
+}
+unsafe impl Send for V3Gui {}
+
+impl Gui for V3Gui {
+    fn open(&mut self, parent: Parent, scale: f64) -> Result<(u32, u32), String> {
+        let (ty, ptr) = match parent {
+            Parent::Win32(p) => (kPlatformTypeHWND, p),
+            Parent::Cocoa(p) => (kPlatformTypeNSView, p),
+            Parent::X11(x) => (kPlatformTypeX11EmbedWindowID, x as usize as *mut c_void),
+        };
+        unsafe {
+            if self.view.isPlatformTypeSupported(ty) != kResultOk {
+                return Err("このプラグインは、この環境の窓に画面を出せません".into());
+            }
+            self.view
+                .setFrame(self.frame.as_com_ref::<IPlugFrame>().unwrap().as_ptr());
+            if let Some(cs) = self.view.cast::<IPlugViewContentScaleSupport>() {
+                cs.setContentScaleFactor(scale as f32);
+            }
+            if self.view.attached(ptr, ty) != kResultOk {
+                self.view.setFrame(null_mut());
+                return Err("プラグインの画面を窓に入れられませんでした".into());
+            }
+            self.attached = true;
+            let mut r: ViewRect = std::mem::zeroed();
+            if self.view.getSize(&mut r) != kResultOk || r.right <= r.left {
+                return Ok((640, 480));
+            }
+            Ok(((r.right - r.left) as u32, (r.bottom - r.top) as u32))
+        }
+    }
+    fn resizable(&self) -> bool {
+        unsafe { self.view.canResize() == kResultOk }
+    }
+    fn set_size(&mut self, w: u32, h: u32) -> Option<(u32, u32)> {
+        if !self.attached {
+            return None;
+        }
+        let mut r = ViewRect {
+            left: 0,
+            top: 0,
+            right: w as i32,
+            bottom: h as i32,
+        };
+        unsafe {
+            self.view.checkSizeConstraint(&mut r);
+            (self.view.onSize(&mut r) == kResultOk)
+                .then_some(((r.right - r.left) as u32, (r.bottom - r.top) as u32))
+        }
+    }
+    fn close(&mut self) {
+        if !self.attached {
+            return;
+        }
+        self.attached = false;
+        unsafe {
+            self.view.removed();
+            self.view.setFrame(null_mut());
+        }
+    }
+}
+impl Drop for V3Gui {
+    fn drop(&mut self) {
+        self.close();
     }
 }
 
@@ -803,7 +951,10 @@ impl Plugin {
             if ctrl.is_none() {
                 ctrl = comp.cast::<IEditController>();
             }
-            let handler = ComWrapper::new(Handler);
+            let handler = ComWrapper::new(Handler {
+                edits: Arc::new(Edits::default()),
+                scale: OnceLock::new(),
+            });
             let mut conns = None;
             if let Some(c) = &ctrl {
                 c.setComponentHandler(handler.as_com_ref::<IComponentHandler>().unwrap().as_ptr());
@@ -853,6 +1004,7 @@ impl Plugin {
                 _lib: lib.clone(),
             };
             me.scale = Arc::new(me.params().iter().map(|p| (p.id, p.max)).collect());
+            let _ = me._handler.scale.set(me.scale.clone());
             me.setup()?;
             Ok(me)
         }
@@ -974,8 +1126,10 @@ impl Plugin {
     /// 主なスレッドから値を読むためのもの（プラグインより先に捨てること）
     pub fn peek(&self) -> Peek {
         Peek {
+            comp: self.comp.clone(),
             ctrl: self.ctrl.clone(),
             scale: self.scale.clone(),
+            edits: self.edits(),
         }
     }
 
@@ -1050,23 +1204,15 @@ impl Plugin {
     }
     /// 状態を保存する（処理のクラスと操作のクラスの状態をまとめたバイト列）
     pub fn save_state(&self) -> Option<Vec<u8>> {
-        let a = stream(vec![]);
-        if unsafe { self.comp.getState(sptr(&a)) } != kResultOk {
-            return None;
-        }
-        let a = a.data.borrow().clone();
-        let mut b = vec![];
-        if let Some(c) = &self.ctrl {
-            let s = stream(vec![]);
-            if unsafe { c.getState(sptr(&s)) } == kResultOk {
-                b = s.data.borrow().clone();
-            }
-        }
-        let mut out = b"MKV3".to_vec();
-        out.extend_from_slice(&(a.len() as u32).to_le_bytes());
-        out.extend_from_slice(&a);
-        out.extend_from_slice(&b);
-        Some(out)
+        save_state(&self.comp, self.ctrl.as_ref())
+    }
+    /// 画面からの変更・頼み
+    pub fn edits(&self) -> Arc<Edits> {
+        self._handler.edits.clone()
+    }
+    /// 画面（主なスレッドから。プラグインより先に close して捨てること）
+    pub fn gui(&self) -> Option<V3Gui> {
+        gui_of(self.ctrl.as_ref()?, &self._handler.edits)
     }
     /// 状態を読み込む（MKV3 で始まらなければ、処理のクラスの状態だけとみなす）
     pub fn load_state(&mut self, data: &[u8]) -> bool {
@@ -1168,6 +1314,8 @@ impl Plugin {
         }
         true
     }
+    /// 止まっているときの頼みに応える（VST3 は画面の変更を IComponentHandler で受け取るので、することはない）
+    pub fn idle(&mut self) {}
     /// 音の続きを捨てる（再生の位置を飛ばしたとき）。処理をいったん止めて、始め直す
     pub fn reset(&mut self) {
         if self.processing {

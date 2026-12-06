@@ -206,6 +206,11 @@ export interface Host {
       latency: number;
     } | null>;
     plugText(key: string, id: number, v: number): Promise<string | null>;
+    /** プラグインの画面を別の窓で開く（すでに開いていれば前に出す）。Windows・Mac だけ */
+    plugGuiOpen(key: string, title: string): Promise<void>;
+    plugGuiClose(key: string): Promise<void>;
+    /** 画面で変えたパラメーター（[id, 値]）と、閉じた画面（open: false。そのときの状態 st は base64） */
+    plugGuiPoll(): Promise<{ key: string; pv: [number, number][]; st: string | null; open: boolean }[]>;
   };
   /** トラッキング（M6）：素材の中の四角を追う。結果は onJob（data.pts：[素材の秒, 中心の横, 縦（割合）]、data.lost） */
   track: {
@@ -361,6 +366,9 @@ const host: Host = {
     plugUnblock: (path) => invoke('plug_unblock', { path }),
     plugParams: (key) => invoke('plug_params', { key }),
     plugText: (key, id, v) => invoke('plug_text', { key, id, v }),
+    plugGuiOpen: (key, title) => invoke('plug_gui_open', { key, title }),
+    plugGuiClose: (key) => invoke('plug_gui_close', { key }),
+    plugGuiPoll: () => invoke('plug_gui_poll'),
   },
   track: {
     start: (req) => invoke('track_start', { req }),

@@ -7,7 +7,7 @@
 //! - 開いている間は「開いている印」のファイルを置く。開く途中でアプリが落ちたら印が残るので、
 //!   次に起動したときに `take_crashed` で見つけ、そのプラグインを止める
 //! - CLAP と VST3 は、同じ形（`Inst`・`Look`）にそろえて扱う
-use crate::ParamInfo;
+use crate::{Edits, Gui, ParamInfo, Parent};
 use base64::Engine;
 use matsuko_audio::fx::{ExtFx, ExtHandle, PlugRef};
 use matsuko_core::keyframes::{interp, Kf};
@@ -22,6 +22,8 @@ pub trait Inst: Send {
     fn set_param(&mut self, id: u32, v: f64);
     fn process(&mut self, l: &mut [f32], r: &mut [f32]) -> bool;
     fn reset(&mut self);
+    /// 止まっているときの頼みに応える（主なスレッドから。処理とは同時に呼ばない）
+    fn idle(&mut self) {}
 }
 /// 主なスレッドから値と文字を読むもの
 pub trait Look: Send {
@@ -29,6 +31,10 @@ pub trait Look: Send {
     fn text(&self, id: u32, v: f64) -> Option<String>;
     /// 主なスレッドで値を変えたことを知らせる（VST3 の操作のクラス）
     fn set(&self, _id: u32, _v: f64) {}
+    /// 状態
+    fn state(&self) -> Option<Vec<u8>>;
+    /// 画面
+    fn gui(&self) -> Option<Box<dyn Gui>>;
 }
 
 macro_rules! inst {
@@ -43,17 +49,28 @@ macro_rules! inst {
             fn reset(&mut self) {
                 crate::$m::Plugin::reset(self)
             }
+            fn idle(&mut self) {
+                crate::$m::Plugin::idle(self)
+            }
         }
     };
 }
+
 inst!(clap);
 inst!(vst3);
+
 impl Look for crate::clap::Peek {
     fn value(&self, id: u32) -> Option<f64> {
         crate::clap::Peek::value(self, id)
     }
     fn text(&self, id: u32, v: f64) -> Option<String> {
         crate::clap::Peek::text(self, id, v)
+    }
+    fn state(&self) -> Option<Vec<u8>> {
+        crate::clap::Peek::state(self)
+    }
+    fn gui(&self) -> Option<Box<dyn Gui>> {
+        crate::clap::Peek::gui(self).map(|g| Box::new(g) as Box<dyn Gui>)
     }
 }
 impl Look for crate::vst3::Peek {
@@ -65,6 +82,12 @@ impl Look for crate::vst3::Peek {
     }
     fn set(&self, id: u32, v: f64) {
         crate::vst3::Peek::set(self, id, v)
+    }
+    fn state(&self) -> Option<Vec<u8>> {
+        crate::vst3::Peek::state(self)
+    }
+    fn gui(&self) -> Option<Box<dyn Gui>> {
+        crate::vst3::Peek::gui(self).map(|g| Box::new(g) as Box<dyn Gui>)
     }
 }
 
@@ -80,6 +103,19 @@ pub struct Ctl {
     peek: Mutex<Option<Box<dyn Look>>>,
     /// オートメーション（音のスレッドは、変わったときだけ受け取る）
     auto: Mutex<Arc<Auto>>,
+    /// プラグインの画面からの変更・頼み
+    edits: Arc<Edits>,
+    /// 開いている画面
+    gui: Mutex<Option<Box<dyn Gui>>>,
+}
+
+/// 画面を開いている間に、ときどき見るもの
+#[derive(Debug, Default, PartialEq)]
+pub struct GuiTick {
+    /// 大きさを変えてほしい
+    pub resize: Option<(u32, u32)>,
+    /// プラグインが自分で閉じた
+    pub closed: bool,
 }
 
 /// パラメーターのオートメーション：(id, 最小, 最大, とびとび, 点の列。値は割合 0〜1)
@@ -124,6 +160,79 @@ impl Ctl {
     pub fn default_of(&self, id: u32) -> Option<f64> {
         self.params.iter().find(|p| p.id == id).map(|p| p.def)
     }
+
+    /* ---- 画面（段階 5-7。すべて主なスレッドから） ---- */
+
+    /// 画面を開く（窓の中に入れる）。大きさを返す
+    pub fn gui_open(&self, parent: Parent, scale: f64) -> Result<(u32, u32), String> {
+        self.gui_close();
+        let mut g = self
+            .peek
+            .lock()
+            .unwrap()
+            .as_ref()
+            .ok_or("プラグインを閉じています")?
+            .gui()
+            .ok_or("このプラグインには画面がありません")?;
+        let sz = g.open(parent, scale)?;
+        self.edits
+            .closed
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+        *self.gui.lock().unwrap() = Some(g);
+        Ok(sz)
+    }
+    pub fn gui_is_open(&self) -> bool {
+        self.gui.lock().unwrap().is_some()
+    }
+    pub fn gui_close(&self) {
+        if let Some(mut g) = self.gui.lock().unwrap().take() {
+            g.close();
+        }
+    }
+    pub fn gui_resizable(&self) -> bool {
+        self.gui
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|g| g.resizable())
+    }
+    pub fn gui_set_size(&self, w: u32, h: u32) -> Option<(u32, u32)> {
+        self.gui.lock().unwrap().as_mut()?.set_size(w, h)
+    }
+    /// ときどき呼ぶ：プラグインの頼みに応え、大きさの頼みと、閉じたかを返す
+    pub fn gui_tick(&self) -> GuiTick {
+        if let Some(g) = self.gui.lock().unwrap().as_ref() {
+            g.tick();
+        }
+        GuiTick {
+            resize: self.edits.resize.lock().unwrap().take(),
+            closed: self
+                .edits
+                .closed
+                .swap(false, std::sync::atomic::Ordering::Relaxed),
+        }
+    }
+    /// 画面で変えたパラメーターを取り出す（処理にも渡す）
+    pub fn take_edits(&self) -> Vec<(u32, f64)> {
+        let l = self.edits.take();
+        for &(id, v) in &l {
+            self.set(id, v);
+        }
+        l
+    }
+    /// 止まっているときに、プラグインが変更を渡したがっている（ExtFx::idle を呼んでほしい）
+    pub fn wants_idle(&self) -> bool {
+        self.edits.flush.load(std::sync::atomic::Ordering::Relaxed)
+            || self
+                .edits
+                .callback
+                .load(std::sync::atomic::Ordering::Relaxed)
+    }
+    /// 今の状態（base64）
+    pub fn state_b64(&self) -> Option<String> {
+        let b = self.peek.lock().unwrap().as_ref()?.state()?;
+        Some(base64::engine::general_purpose::STANDARD.encode(b))
+    }
 }
 
 /// 鳴らしているプラグイン 1 つ（左右交互の音を、左右に分けて渡す）
@@ -141,7 +250,8 @@ pub struct PlugFx {
 
 impl Drop for PlugFx {
     fn drop(&mut self) {
-        // プラグインを閉じる前に、主なスレッドから読めないようにする
+        // プラグインを閉じる前に、画面を閉じ、主なスレッドから読めないようにする
+        self.ctl.gui_close();
         *self.ctl.peek.lock().unwrap() = None;
     }
 }
@@ -194,6 +304,9 @@ impl ExtFx for PlugFx {
     fn reset(&mut self) {
         self.p.reset();
     }
+    fn idle(&mut self) {
+        self.p.idle();
+    }
 }
 
 /// 作って、状態を読み込み、pv を渡す。marker があれば、開いている間だけ印を置く
@@ -224,13 +337,19 @@ pub fn open_fx(
                 p.set_param(id, v);
             }
             p.flush_params();
-            let (params, latency) = (p.params(), p.latency());
+            let (params, latency, edits) = (p.params(), p.latency(), p.edits());
             let look: Box<dyn Look> = Box::new(p.peek());
             let inst: Box<dyn Inst> = Box::new(p);
-            Ok((inst, look, params, latency))
+            Ok((inst, look, params, latency, edits))
         }};
     }
-    type Built = (Box<dyn Inst>, Box<dyn Look>, Vec<ParamInfo>, u32);
+    type Built = (
+        Box<dyn Inst>,
+        Box<dyn Look>,
+        Vec<ParamInfo>,
+        u32,
+        Arc<Edits>,
+    );
     let res: Result<Built, String> = (|| {
         if r.fmt == "vst3" {
             build!(vst3)
@@ -241,13 +360,15 @@ pub fn open_fx(
     if let Some(m) = marker {
         let _ = std::fs::remove_file(m);
     }
-    let (p, look, params, latency) = res?;
+    let (p, look, params, latency, edits) = res?;
     let ctl = Arc::new(Ctl {
         params,
         latency,
         queue: Mutex::new(vec![]),
         auto: Mutex::new(Arc::new(vec![])),
         peek: Mutex::new(Some(look)),
+        edits,
+        gui: Mutex::new(None),
     });
     let h = ExtHandle::new(PlugFx {
         p,

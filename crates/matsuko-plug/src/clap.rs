@@ -7,6 +7,7 @@
 use clap_sys::audio_buffer::clap_audio_buffer;
 use clap_sys::entry::clap_plugin_entry;
 use clap_sys::events::*;
+use clap_sys::ext::gui::*;
 use clap_sys::ext::latency::*;
 use clap_sys::ext::params::*;
 use clap_sys::ext::state::*;
@@ -23,7 +24,7 @@ use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use crate::{Info, ParamInfo};
+use crate::{Edits, Gui, Info, ParamInfo, Parent};
 
 /// 開いたライブラリ。最後の利用者がいなくなったら deinit して閉じる
 struct Lib {
@@ -141,11 +142,50 @@ pub fn scan(path: &Path) -> Result<Vec<Info>, String> {
 struct HostData {
     raw: clap_host,
     restart: AtomicBool,
-    callback: AtomicBool,
+    /// 画面からの変更・頼み（プラグインと分け合う）
+    edits: Arc<Edits>,
 }
-unsafe extern "C" fn h_ext(_: *const clap_host, _: *const c_char) -> *const c_void {
-    null()
+unsafe extern "C" fn h_ext(_: *const clap_host, id: *const c_char) -> *const c_void {
+    if id.is_null() {
+        return null();
+    }
+    let id = CStr::from_ptr(id);
+    if id == CLAP_EXT_GUI {
+        &HOST_GUI as *const _ as *const c_void
+    } else if id == CLAP_EXT_PARAMS {
+        &HOST_PARAMS as *const _ as *const c_void
+    } else {
+        null()
+    }
 }
+unsafe extern "C" fn hg_hints(_: *const clap_host) {}
+unsafe extern "C" fn hg_resize(h: *const clap_host, w: u32, ht: u32) -> bool {
+    *hd(h).edits.resize.lock().unwrap() = Some((w, ht));
+    true
+}
+unsafe extern "C" fn hg_show(_: *const clap_host) -> bool {
+    true
+}
+unsafe extern "C" fn hg_closed(h: *const clap_host, _destroyed: bool) {
+    hd(h).edits.closed.store(true, Ordering::Relaxed);
+}
+static HOST_GUI: clap_host_gui = clap_host_gui {
+    resize_hints_changed: Some(hg_hints),
+    request_resize: Some(hg_resize),
+    request_show: Some(hg_show),
+    request_hide: Some(hg_show),
+    closed: Some(hg_closed),
+};
+unsafe extern "C" fn hp_rescan(_: *const clap_host, _: clap_param_rescan_flags) {}
+unsafe extern "C" fn hp_clear(_: *const clap_host, _: u32, _: clap_param_clear_flags) {}
+unsafe extern "C" fn hp_flush(h: *const clap_host) {
+    hd(h).edits.flush.store(true, Ordering::Relaxed);
+}
+static HOST_PARAMS: clap_host_params = clap_host_params {
+    rescan: Some(hp_rescan),
+    clear: Some(hp_clear),
+    request_flush: Some(hp_flush),
+};
 unsafe fn hd<'a>(h: *const clap_host) -> &'a HostData {
     &*((*h).host_data as *const HostData)
 }
@@ -154,7 +194,7 @@ unsafe extern "C" fn h_restart(h: *const clap_host) {
 }
 unsafe extern "C" fn h_process(_: *const clap_host) {}
 unsafe extern "C" fn h_callback(h: *const clap_host) {
-    hd(h).callback.store(true, Ordering::Relaxed);
+    hd(h).edits.callback.store(true, Ordering::Relaxed);
 }
 
 /// 処理のときに渡すイベントの列
@@ -168,7 +208,17 @@ unsafe extern "C" fn ev_get(l: *const clap_input_events, i: u32) -> *const clap_
         .map(|x| &x.header as *const _)
         .unwrap_or(null())
 }
-unsafe extern "C" fn out_push(_: *const clap_output_events, _: *const clap_event_header) -> bool {
+/// プラグインから返るイベント：パラメーターの値の変更（画面で動かしたもの）を受け取る
+unsafe extern "C" fn out_push(l: *const clap_output_events, e: *const clap_event_header) -> bool {
+    if !(*l).ctx.is_null()
+        && !e.is_null()
+        && (*e).space_id == CLAP_CORE_EVENT_SPACE_ID
+        && (*e).type_ == CLAP_EVENT_PARAM_VALUE
+    {
+        let ed = &*((*l).ctx as *const Edits);
+        let v = &*(e as *const clap_event_param_value);
+        ed.try_push(v.param_id, v.value);
+    }
     true
 }
 fn param_event(id: u32, v: f64, time: u32) -> clap_event_param_value {
@@ -216,6 +266,8 @@ unsafe impl Send for Plugin {}
 pub struct Peek {
     p: *const clap_plugin,
     params: *const clap_plugin_params,
+    state: *const clap_plugin_state,
+    edits: Arc<Edits>,
 }
 unsafe impl Send for Peek {}
 impl Peek {
@@ -230,6 +282,140 @@ impl Peek {
         unsafe { pp.value_to_text?(self.p, id, v, buf.as_mut_ptr(), buf.len() as u32) }
             .then(|| unsafe { cstr(buf.as_ptr()) })
     }
+    /// 状態（主なスレッドから。CLAP では処理と同時に呼んでよい）
+    pub fn state(&self) -> Option<Vec<u8>> {
+        unsafe { save_state(self.p, self.state) }
+    }
+    /// 画面（主なスレッドから）
+    pub fn gui(&self) -> Option<ClapGui> {
+        gui_of(self.p, &self.edits)
+    }
+}
+
+fn gui_of(p: *const clap_plugin, edits: &Arc<Edits>) -> Option<ClapGui> {
+    let pl = unsafe { &*p };
+    let g = unsafe {
+        pl.get_extension
+            .map(|f| f(p, CLAP_EXT_GUI.as_ptr()))
+            .unwrap_or(null())
+    } as *const clap_plugin_gui;
+    (!g.is_null()).then(|| ClapGui {
+        p,
+        g,
+        edits: edits.clone(),
+        made: false,
+    })
+}
+
+/// 状態を保存する（バイト列）
+unsafe fn save_state(p: *const clap_plugin, state: *const clap_plugin_state) -> Option<Vec<u8>> {
+    let st = state.as_ref()?;
+    unsafe extern "C" fn w(s: *const clap_ostream, b: *const c_void, n: u64) -> i64 {
+        let v = &mut *((*s).ctx as *mut Vec<u8>);
+        v.extend_from_slice(std::slice::from_raw_parts(b as *const u8, n as usize));
+        n as i64
+    }
+    let mut v: Vec<u8> = vec![];
+    let os = clap_ostream {
+        ctx: &mut v as *mut Vec<u8> as *mut c_void,
+        write: Some(w),
+    };
+    st.save?(p, &os).then_some(v)
+}
+
+/// CLAP のプラグインの画面（窓の中に入れる形。浮かせる形は使わない）
+pub struct ClapGui {
+    p: *const clap_plugin,
+    g: *const clap_plugin_gui,
+    edits: Arc<Edits>,
+    made: bool,
+}
+unsafe impl Send for ClapGui {}
+
+impl Gui for ClapGui {
+    /// 主なスレッドで呼んでほしいと頼まれていたら呼ぶ
+    fn tick(&self) {
+        if self.edits.callback.swap(false, Ordering::Relaxed) {
+            let pl = unsafe { &*self.p };
+            unsafe { pl.on_main_thread.map(|f| f(self.p)) };
+        }
+    }
+    fn open(&mut self, parent: Parent, scale: f64) -> Result<(u32, u32), String> {
+        let g = unsafe { &*self.g };
+        let (api, h) = match parent {
+            Parent::Win32(p) => (CLAP_WINDOW_API_WIN32, clap_window_handle { win32: p }),
+            Parent::Cocoa(p) => (CLAP_WINDOW_API_COCOA, clap_window_handle { cocoa: p }),
+            Parent::X11(x) => (CLAP_WINDOW_API_X11, clap_window_handle { x11: x as _ }),
+        };
+        unsafe {
+            if !g
+                .is_api_supported
+                .is_some_and(|f| f(self.p, api.as_ptr(), false))
+            {
+                return Err("このプラグインは、窓の中に画面を出せません".into());
+            }
+            if !g.create.is_some_and(|f| f(self.p, api.as_ptr(), false)) {
+                return Err("プラグインの画面を作れませんでした".into());
+            }
+            self.made = true;
+            if let Some(f) = g.set_scale {
+                f(self.p, scale);
+            }
+            let win = clap_window {
+                api: api.as_ptr(),
+                specific: h,
+            };
+            if !g.set_parent.is_some_and(|f| f(self.p, &win)) {
+                self.close();
+                return Err("プラグインの画面を窓に入れられませんでした".into());
+            }
+            let (mut w, mut ht) = (0u32, 0u32);
+            if !g.get_size.is_some_and(|f| f(self.p, &mut w, &mut ht)) {
+                (w, ht) = (640, 480);
+            }
+            if let Some(f) = g.show {
+                f(self.p);
+            }
+            Ok((w, ht))
+        }
+    }
+    fn resizable(&self) -> bool {
+        let g = unsafe { &*self.g };
+        self.made && unsafe { g.can_resize.is_some_and(|f| f(self.p)) }
+    }
+    fn set_size(&mut self, w: u32, h: u32) -> Option<(u32, u32)> {
+        if !self.made {
+            return None;
+        }
+        let g = unsafe { &*self.g };
+        let (mut w, mut h) = (w, h);
+        unsafe {
+            if let Some(f) = g.adjust_size {
+                f(self.p, &mut w, &mut h);
+            }
+            g.set_size?(self.p, w, h).then_some((w, h))
+        }
+    }
+    fn close(&mut self) {
+        if !self.made {
+            return;
+        }
+        self.made = false;
+        let g = unsafe { &*self.g };
+        unsafe {
+            if let Some(f) = g.hide {
+                f(self.p);
+            }
+            if let Some(f) = g.destroy {
+                f(self.p);
+            }
+        }
+    }
+}
+impl Drop for ClapGui {
+    fn drop(&mut self) {
+        self.close();
+    }
 }
 
 impl Plugin {
@@ -238,6 +424,8 @@ impl Plugin {
         Peek {
             p: self.p,
             params: self.params,
+            state: self.state,
+            edits: self.host.edits.clone(),
         }
     }
     /// 開いて、有効にする（rate：サンプルの速さ、max：1 回に処理するいちばん長いフレーム数）
@@ -258,7 +446,7 @@ impl Plugin {
                 request_callback: Some(h_callback),
             },
             restart: AtomicBool::new(false),
-            callback: AtomicBool::new(false),
+            edits: Arc::new(Edits::default()),
         });
         host.raw.host_data = &*host as *const HostData as *mut c_void;
         let cid = CString::new(id).map_err(|e| e.to_string())?;
@@ -317,7 +505,7 @@ impl Plugin {
     }
     /// プラグインが作り直しを頼んできたら、無効にして有効にし直す（主なスレッドから）
     pub fn idle(&mut self) {
-        if self.host.callback.swap(false, Ordering::Relaxed) {
+        if self.host.edits.callback.swap(false, Ordering::Relaxed) {
             let pl = unsafe { &*self.p };
             unsafe { pl.on_main_thread.map(|f| f(self.p)) };
         }
@@ -325,6 +513,18 @@ impl Plugin {
             self.deactivate();
             let _ = self.activate();
         }
+        // 止まっているときに頼まれたら、変更を受け取る
+        if self.host.edits.flush.swap(false, Ordering::Relaxed) {
+            self.flush_params();
+        }
+    }
+    /// 画面からの変更・頼み
+    pub fn edits(&self) -> Arc<Edits> {
+        self.host.edits.clone()
+    }
+    /// 画面（プラグインより先に close して捨てること）
+    pub fn gui(&self) -> Option<ClapGui> {
+        gui_of(self.p, &self.host.edits)
     }
 
     /// パラメーターの一覧（隠すものは除く）
@@ -395,7 +595,7 @@ impl Plugin {
             get: Some(ev_get),
         };
         let oe = clap_output_events {
-            ctx: null_mut(),
+            ctx: Arc::as_ptr(&self.host.edits) as *mut c_void,
             try_push: Some(out_push),
         };
         unsafe { fl(self.p, &ie, &oe) };
@@ -412,18 +612,7 @@ impl Plugin {
     }
     /// 状態を保存する（バイト列）
     pub fn save_state(&self) -> Option<Vec<u8>> {
-        let st = unsafe { self.state.as_ref() }?;
-        unsafe extern "C" fn w(s: *const clap_ostream, b: *const c_void, n: u64) -> i64 {
-            let v = &mut *((*s).ctx as *mut Vec<u8>);
-            v.extend_from_slice(std::slice::from_raw_parts(b as *const u8, n as usize));
-            n as i64
-        }
-        let mut v: Vec<u8> = vec![];
-        let os = clap_ostream {
-            ctx: &mut v as *mut Vec<u8> as *mut c_void,
-            write: Some(w),
-        };
-        unsafe { st.save?(self.p, &os) }.then_some(v)
+        unsafe { save_state(self.p, self.state) }
     }
     /// 状態を読み込む
     pub fn load_state(&mut self, data: &[u8]) -> bool {
@@ -489,7 +678,7 @@ impl Plugin {
                 get: Some(ev_get),
             };
             let oe = clap_output_events {
-                ctx: null_mut(),
+                ctx: Arc::as_ptr(&self.host.edits) as *mut c_void,
                 try_push: Some(out_push),
             };
             let pr = clap_process {
