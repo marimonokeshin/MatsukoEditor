@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>音声タイムライン案</title>
+<style>
+:root{--bg0:#1b1b1b;--bg1:#252525;--bg2:#2c2c2c;--bg3:#323232;--bg4:#3e3e3e;--ln:#141414;--dv:#383838;--bd:#5a5a5a;--tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--ac:#378ef0;--ok:#33ab84;--wn:#f29423;--er:#ec5b62}
+*{box-sizing:border-box;margin:0;padding:0;white-space:nowrap}
+body{width:1440px;height:900px;background:var(--bg1);color:var(--tx);font:11px/1.4 "Noto Sans CJK JP","Noto Sans JP",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+.top{height:32px;display:flex;align-items:center;gap:18px;padding:0 14px;border-bottom:1px solid var(--ln);position:relative}
+.top .logo{color:var(--ac);font-weight:700;font-size:12px}.top .t{position:absolute;left:0;right:0;text-align:center;pointer-events:none;font-weight:700}
+.top .sv{margin-left:auto;color:var(--ok);font-size:10px}
+.main{flex:1;display:flex;min-height:0}
+.rail{width:30px;border-right:1px solid var(--ln);display:flex;flex-direction:column;align-items:center;padding-top:8px;gap:10px;color:var(--mu)}
+.rail .v{writing-mode:vertical-rl;letter-spacing:.2em}
+.pcol{width:22px;height:22px;border:1px solid var(--bd);border-radius:3px;display:flex;align-items:center;justify-content:center}
+.center{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg0)}
+.abar{height:30px;display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--bg1);border-bottom:1px solid var(--ln)}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:3px;overflow:hidden}.seg span{padding:2px 10px;color:var(--tx2)}.seg span.on{background:var(--ac);color:#fff}
+.grow{flex:1}.mu{color:var(--mu)}
+.sel{height:22px;border:1px solid var(--bd);border-radius:3px;padding:0 22px 0 8px;display:inline-flex;align-items:center;color:var(--tx2);position:relative;background:var(--bg2)}
+.sel:after{content:"";position:absolute;right:8px;top:8px;border:4px solid transparent;border-top-color:var(--tx2)}
+/* ツールバー */
+.tb{height:44px;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--bg1);border-bottom:1px solid var(--ln)}
+.grip{width:10px;height:22px;background:radial-gradient(circle,#777 1px,transparent 1.4px) 0 0/5px 5px;margin-right:4px}
+.tbg{display:flex;gap:3px;padding-right:8px;margin-right:4px;border-right:1px solid var(--dv)}
+.ib{width:29px;height:28px;border-radius:3px;background:var(--bg3);border:1px solid #444;display:flex;align-items:center;justify-content:center;color:#ddd}
+.ib.on{background:#4a4a4a;border-color:#8a8a8a;box-shadow:inset 0 0 0 1px #8a8a8a}
+.ib.tool.on{background:color-mix(in srgb,var(--ac) 35%,var(--bg3));border-color:var(--ac)}
+.time{height:32px;background:#111;border:1px solid #444;border-radius:3px;display:flex;align-items:center;padding:0 10px;font:600 18px/1 "DejaVu Sans Mono",monospace;letter-spacing:.04em;color:#e8e8e8;gap:10px}
+.time small{font-size:12px;color:#aaa}
+.chk{display:inline-flex;align-items:center;gap:6px;color:var(--tx2)}.chk i{width:16px;height:16px;border:1px solid #777;border-radius:2px;background:var(--bg3)}
+.chk i.on{background:var(--ac);border-color:var(--ac);position:relative}.chk i.on:after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+/* タイムライン */
+.tl{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+.row{display:flex;border-bottom:1px solid var(--ln)}
+.hd{width:176px;flex:none;background:var(--bg1);border-right:1px solid var(--ln);position:relative}
+.lane{flex:1;position:relative;overflow:hidden;background:#1e1e1e}
+.ruler .hd{display:flex;align-items:center;padding:0 10px;color:var(--mu)}
+.ruler .lane{height:30px;background:var(--bg1)}
+.tick{position:absolute;top:0;height:100%;border-left:1px solid #555;font-size:9px;color:var(--mu);padding:2px 3px}
+.tick.s{height:6px;top:auto;bottom:0}
+.loop{position:absolute;top:2px;height:8px;background:#e0b23a;border-radius:2px;opacity:.9}
+.rsel{position:absolute;bottom:0;height:12px;background:rgba(55,142,240,.45)}
+.vid .lane{height:30px}
+.vid .hd{display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--tx2)}
+.vc{position:absolute;top:3px;bottom:3px;border-radius:2px;overflow:hidden;border:1px solid rgba(255,255,255,.25);display:flex}
+.vc span{position:absolute;left:5px;top:5px;font-size:10px;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap}
+.vc i{flex:1;border-right:1px solid rgba(0,0,0,.35)}
+.trk .hd{padding:7px 10px;display:flex;flex-direction:column;gap:6px}
+.trk .nm{display:flex;align-items:center;gap:6px}.trk .nm b{font-size:12px}
+.btns{display:flex;gap:3px}
+.tbn{width:20px;height:18px;border:1px solid #555;border-radius:2px;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;color:var(--tx2);background:var(--bg3)}
+.tbn.r.on{background:var(--er);border-color:var(--er);color:#fff}.tbn.s.on{background:#e0b23a;color:#222;border-color:#e0b23a}
+.sl{display:flex;align-items:center;gap:6px;color:var(--mu);font-size:9px}
+.sl .bar{flex:1;height:4px;background:#444;border-radius:2px;position:relative}.sl .bar i{position:absolute;top:-4px;width:6px;height:12px;background:#ddd;border-radius:2px}
+.meter{position:absolute;right:6px;top:8px;bottom:8px;width:9px;display:flex;gap:1px}
+.meter i{flex:1;background:#2b2b2b;position:relative;overflow:hidden}.meter i b{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(to top,#33ab84 0,#33ab84 70%,#e0b23a 85%,#ec5b62 100%)}
+.clip{position:absolute;top:2px;bottom:2px;border-radius:3px;overflow:hidden;border:1px solid rgba(255,255,255,.18)}
+.clip .bar{height:15px;display:flex;align-items:center;padding:0 6px;font-size:10px;color:#111;font-weight:600;white-space:nowrap;cursor:grab}
+.clip svg{position:absolute;left:0;top:15px;width:100%;height:calc(100% - 15px)}
+.clip canvas{position:absolute;left:0;top:15px;width:100%;height:calc(100% - 15px)}
+.selbox{position:absolute;background:rgba(55,142,240,.22);border-left:1px solid #5aa2ff;border-right:1px solid #5aa2ff;pointer-events:none}
+.ph{position:absolute;top:0;bottom:0;width:1px;background:var(--er)}
+.ph:before{content:"";position:absolute;top:0;left:-5px;border:5px solid transparent;border-top:7px solid var(--er)}
+.xf{position:absolute;top:2px;bottom:2px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.1)}
+.selbar{height:40px;display:flex;align-items:center;gap:7px;padding:0 12px;background:var(--bg1);border-top:1px solid var(--ln)}
+.fld{display:flex;align-items:center;gap:6px;color:var(--mu)}.fld b{font:600 12px "DejaVu Sans Mono",monospace;color:var(--tx);background:#111;border:1px solid #444;border-radius:3px;padding:3px 7px}
+.b{border:1px solid var(--bd);border-radius:3px;padding:3px 7px;color:var(--tx2);background:var(--bg2);white-space:nowrap}
+.vsep{width:1px;height:20px;background:var(--dv)}
+.mixbar{height:28px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--bg1);border-top:1px solid var(--ln);color:var(--tx2)}
+.right{width:250px;background:var(--bg1);border-left:1px solid var(--ln);display:flex;flex-direction:column}
+.tabs{display:flex;border-bottom:1px solid var(--ln)}.tabs span{flex:1;text-align:center;padding:8px 0;color:var(--mu)}.tabs span.on{color:var(--tx);box-shadow:inset 0 -2px var(--ac)}
+.sec{padding:10px 14px;border-bottom:1px solid var(--dv)}.sec h4{font-size:11px;margin-bottom:8px}
+.kv{display:flex;justify-content:space-between;align-items:center;margin:6px 0;color:var(--tx2)}.kv b{font-weight:400;background:var(--bg2);border:1px solid var(--bd);border-radius:3px;padding:2px 8px;min-width:70px;text-align:right}
+.bot{height:34px;display:flex;border-top:1px solid var(--ln)}.bot span{flex:1;display:flex;align-items:center;justify-content:center;color:var(--mu)}.bot span.on{color:var(--tx);font-weight:700;box-shadow:inset 0 2px var(--ac)}
+.ann{position:absolute;background:#ffd60a;color:#111;font-weight:700;font-size:10px;border-radius:9px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.6);z-index:9}
+</style></head><body>
+<div class="top"><span class="logo">Matsuko Editor</span><span>ファイル</span><span>編集</span><span>表示</span><span>プロジェクト</span><span>ヘルプ</span><span class="t">地元商店街 密着ドキュメント（8分）</span><span class="sv">● 自動保存済み 14:02</span></div>
+<div class="main">
+ <div class="rail"><span class="pcol">»</span><span class="v">台本</span></div>
+ <div class="center">
+  <div class="abar"><span class="mu">録音先：A1・台本 3 行目</span><span class="seg"><span class="on">タイムライン</span><span>プレビュー</span></span><span class="grow"></span><span>マスター <b style="color:var(--ok)">−15.8 LUFS</b></span><span class="sel">目標 YouTube・配信 −14</span></div>
+  <div class="tb" id="tb"></div>
+  <div class="tl" id="tl"></div>
+  <div class="selbar">
+   <span style="font-weight:700">選択範囲</span>
+   <span class="fld">開始<b>00h00m12.00s</b></span><span class="fld">終了<b>00h00m15.50s</b></span><span class="fld">長さ<b>00h00m03.50s</b></span>
+   <span class="vsep"></span>
+   <span class="b">削除して詰める</span><span class="b">無音化</span><span class="b">分割</span><span class="b">範囲だけ残す</span>
+   <span class="vsep"></span>
+   <span class="b">フェードイン</span><span class="b">フェードアウト</span><span class="b">ノーマライズ</span><span class="b">音量</span><span class="b">逆再生</span>
+  </div>
+  <div class="mixbar"><span>▸</span><span style="font-weight:700">ミキサー</span><span class="mu">A1 −2.4　A2 −17.4　A3 −8.0　マスター 0.0</span></div>
+ </div>
+ <div class="right">
+  <div class="tabs"><span class="on">トラック</span><span>テイク</span><span>自動</span></div>
+  <div class="sec"><h4>トラック　A1 ナレーション</h4><div class="kv">出力先<b>マスター</b></div><div class="kv">音量（dB）<b>−2.4</b></div><div class="kv">パン<b>0</b></div><div class="kv">表示<b>波形 ▾</b></div></div>
+  <div class="sec"><h4>エフェクト</h4><div class="kv">● EQ<span class="mu">自動</span></div><div class="kv">● コンプレッサー<span class="mu">自動</span></div><div class="kv">● ディエッサー<span class="mu">自動</span></div></div>
+  <div class="sec"><h4>クリップ　NA_02</h4><div class="kv">音量（dB）<b>+1.5</b></div><div class="kv">フェードの曲線<b>等パワー ▾</b></div><div class="kv">クロスフェード<b>0.40 秒</b></div><div class="kv">チャンネル<b>ステレオ ▾</b></div></div>
+ </div>
+</div>
+<div class="bot"><span>メディア</span><span>台本</span><span>カット</span><span>編集</span><span>エフェクト</span><span class="on">オーディオ</span><span>出力</span></div>
+<script>
+var S='http://www.w3.org/2000/svg';
+function ic(d,c){return '<svg width="16" height="16" viewBox="0 0 16 16" fill="'+(c||'none')+'" stroke="'+(c?'none':'#ddd')+'" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';}
+var tb=document.getElementById('tb');
+tb.innerHTML='<span class="grip"></span><div class="tbg">'+
+ '<span class="ib">'+ic('<path d="M4 2.5v11l9.5-5.5z"/>','#3fbf8a')+'</span>'+
+ '<span class="ib">'+ic('<rect x="3.5" y="3.5" width="9" height="9" rx="1"/>','#e8e8e8')+'</span>'+
+ '<span class="ib">'+ic('<circle cx="8" cy="8" r="5"/>','#ec5b62')+'</span>'+
+ '<span class="ib">'+ic('<path d="M3 3v10M13 3 6 8l7 5z"/>')+'</span>'+
+ '<span class="ib">'+ic('<path d="M13 3v10M3 3l7 5-7 5z"/>')+'</span>'+
+ '<span class="ib on">'+ic('<path d="M3 6V4h8M9 2l2 2-2 2M13 10v2H5M7 14l-2-2 2-2"/>')+'</span></div>'+
+ '<div class="tbg">'+
+ '<span class="ib tool on" title="選択">'+ic('<path d="M6 2.5h4M8 2.5v11M6 13.5h4"/>')+'</span>'+
+ '<span class="ib tool">'+ic('<path d="M2 12 6 6l4 3 4-6"/><circle cx="6" cy="6" r="1.4" fill="#ddd"/><circle cx="10" cy="9" r="1.4" fill="#ddd"/>')+'</span>'+
+ '<span class="ib tool">'+ic('<circle cx="5" cy="12" r="2"/><circle cx="11" cy="12" r="2"/><path d="M6.3 10.5 11 2.5M9.7 10.5 5 2.5"/>')+'</span>'+
+ '<span class="ib tool">'+ic('<path d="M2 5c2-2 3 2 5 0s3-2 5 0M2 8.5h12M2 12c2-2 3 2 5 0s3-2 5 0"/>')+'</span></div>'+
+ '<div class="tbg">'+
+ '<span class="ib">'+ic('<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14M5 7h4M7 5v4"/>')+'</span>'+
+ '<span class="ib">'+ic('<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14M5 7h4"/>')+'</span>'+
+ '<span class="ib">'+ic('<path d="M2 5V2h3M14 5V2h-3M2 11v3h3M14 11v3h-3"/>')+'</span></div>'+
+ '<span class="time">00h00m13.20s<small>▾</small></span>'+
+ '<span class="chk" style="margin-left:8px">スナップ<i class="on"></i></span><span class="sel" style="margin-left:6px">クリップの端</span>'+
+ '<span class="grow"></span><span class="seg"><span class="on">動画に合わせて</span><span>自由に</span></span><span class="chk">カウントイン<i class="on"></i></span>';
+
+/* タイムライン */
+var HDW=176, LW=1440-30-250-HDW, T0=0, T1=40, pps=LW/(T1-T0);
+function X(t){return (t-T0)*pps;}
+function rnd(s){return function(){s=(s*16807)%2147483647;return s/2147483647;};}
+function wave(w,h,seed,kind,env,sil,gain){
+  var r=rnd(seed),n=Math.round(w/1.5),o='';
+  for(var ch=0;ch<2;ch++){var cy=h/4+ch*h/2,hh=h/4*.92,top='',bot=[];
+    for(var i=0;i<=n;i++){var t=i/n,x=t*w,a;
+      if(kind==='v'){var ph=(t*w/pps*2.3)%1;a=(.25+.65*Math.abs(Math.sin(t*w/pps*7.1+seed)))*(Math.sin(t*w/pps*2.9+seed)>-.6?1:.04)*(.6+.4*r());}
+      else if(kind==='m'){a=.55+.15*Math.sin(t*40)+.1*r();}
+      else a=Math.exp(-((t*w/pps)%3)*2.2)*(.9+.1*r());
+      var g=gain?gain(x):1;if(sil&&x>sil[0]&&x<sil[1])g=0;a*=g*(ch?.9:1);
+      top+=(i?'L':'M')+x.toFixed(1)+' '+(cy-a*hh).toFixed(1);bot.push(x.toFixed(1)+' '+(cy+a*hh*(.9+.1*r())).toFixed(1));}
+    o+='<path d="'+top+'L'+bot.reverse().join('L')+'Z"/><line x1="0" x2="'+w+'" y1="'+cy+'" y2="'+cy+'" stroke="rgba(255,255,255,.25)"/>';
+    if(ch===0)o+='<line x1="0" x2="'+w+'" y1="'+h/2+'" y2="'+h/2+'" stroke="rgba(0,0,0,.35)"/>';}
+  return o;}
+var tl=document.getElementById('tl'),H=0;
+function rowHtml(cls,hd,lane,h){return '<div class="row '+cls+'"><div class="hd" style="height:'+h+'px">'+hd+'</div><div class="lane" style="height:'+h+'px">'+lane+'</div></div>';}
+/* 目盛り */
+var rl='';for(var t=0;t<=T1;t+=1){rl+='<div class="tick'+(t%5?' s':'')+'" style="left:'+X(t)+'px">'+(t%5?'':'00:00:'+String(t).padStart(2,'0'))+'</div>';}
+rl+='<div class="loop" style="left:'+X(12)+'px;width:'+(X(15.5)-X(12))+'px"></div><div class="rsel" style="left:'+X(12)+'px;width:'+(X(15.5)-X(12))+'px"></div>';
+var html=rowHtml('ruler','<span>00h00m00.00s</span>',rl,30);
+/* 映像の帯 */
+var vids=[[0,12,'朝の商店街',['#3b5670','#2a3d52','#4b6782']],[12,24,'八百屋 外観',['#6a5a7a','#544466','#7a6a8a']],[24,40,'店主 インタビュー',['#3d5f7c','#2d4a63','#4d6f8c']]],vl='';
+vids.forEach(function(v){var c='';for(var i=0;i<Math.round((v[1]-v[0])/2);i++)c+='<i style="background:'+v[3][i%3]+'"></i>';vl+='<div class="vc" style="left:'+X(v[0])+'px;width:'+(X(v[1])-X(v[0])-1)+'px">'+c+'<span>'+v[2]+'</span></div>';});
+html+=rowHtml('vid','<span style="font-weight:700">V</span><span class="mu">映像</span>',vl,30);
+/* 音声トラック */
+function hdr(id,nm,on,v,lv,disp){return '<div class="nm"><b>'+id+'</b><span class="mu">'+nm+'</span><span class="grow"></span><span class="sel" style="height:18px;font-size:9px;padding:0 18px 0 6px">'+disp+'</span></div><div class="btns"><span class="tbn r'+(on.r?' on':'')+'">R</span><span class="tbn">M</span><span class="tbn s">S</span><span class="tbn">🔒</span></div>'+
+ '<div class="sl" style="margin-right:16px">音量<div class="bar"><i style="left:'+v+'%"></i></div></div><div class="sl" style="margin-right:16px">パン<div class="bar"><i style="left:47%"></i></div></div><div class="meter"><i><b style="height:'+lv+'%"></b></i><i><b style="height:'+(lv-6)+'%"></b></i></div>';}
+function clip(a,b,name,col,h,body){return '<div class="clip" style="left:'+X(a)+'px;width:'+(X(b)-X(a))+'px;background:'+col[0]+'"><div class="bar" style="background:'+col[1]+'">'+name+'</div>'+body+'</div>';}
+var h1=210,h2=160,h3=120,w;
+/* A1 ナレーション */
+var a1='',cv=['#1f4a6b','#7cc0f0'];
+w=X(12.6)-X(.5);a1+=clip(.5,12.6,'NA_01　−0.8 dB',cv,h1,'<svg viewBox="0 0 '+w+' '+(h1-19)+'" preserveAspectRatio="none" fill="#a9d6f5">'+wave(w,h1-19,3,'v',null,[X(7)-X(.5),X(7.8)-X(.5)])+'<rect x="'+(X(7)-X(.5))+'" y="0" width="'+(X(7.8)-X(7))+'" height="'+(h1-19)+'" fill="url(#hat)"/><defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="rgba(0,0,0,.45)"/><line y2="6" stroke="rgba(255,255,255,.3)" stroke-width="2"/></pattern></defs></svg>');
+w=X(24)-X(12.2);a1+=clip(12.2,24,'NA_02　+1.5 dB',cv,h1,'<svg viewBox="0 0 '+w+' '+(h1-19)+'" preserveAspectRatio="none" fill="#a9d6f5">'+wave(w,h1-19,9,'v')+'</svg>');
+a1+='<div class="xf" style="left:'+X(12.2)+'px;width:'+(X(12.6)-X(12.2))+'px"><svg width="100%" height="100%" viewBox="0 0 10 10" preserveAspectRatio="none"><path d="M0 0L10 10M0 10L10 0" stroke="#fff" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"/></svg></div>';
+w=X(38)-X(26);var envp=[[0,.2],[w*.35,.2],[w*.45,.45],[w*.7,.45],[w*.8,.2],[w,.2]],eh=h1-19;
+function eg(x){for(var i=1;i<envp.length;i++)if(x<=envp[i][0]){var a=envp[i-1],b=envp[i],u=(x-a[0])/(b[0]-a[0]);return 1-((a[1]+(b[1]-a[1])*u)-.2)*1.6;}return 1;}
+a1+=clip(26,38,'NA_03',cv,h1,'<svg viewBox="0 0 '+w+' '+eh+'" preserveAspectRatio="none" fill="#a9d6f5">'+wave(w,eh,17,'v',null,null,eg)+'<polyline points="'+envp.map(function(p){return p[0].toFixed(1)+','+(p[1]*eh).toFixed(1);}).join(' ')+'" fill="none" stroke="#ffd60a" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>'+envp.slice(1,5).map(function(p){return '<span style="position:absolute;left:'+(p[0]-4)+'px;top:'+(15+p[1]*eh-4)+'px;width:8px;height:8px;border-radius:50%;background:#ffd60a;border:1px solid #222"></span>';}).join(''));
+html+=rowHtml('trk',hdr('A1','ナレーション',{r:1},62,72,'波形'),a1,h1);
+/* A2 BGM（ダッキングの線） */
+var cm=['#1e5a49','#7fe0c0'];w=X(40)-X(0);
+var duck=[[0,-17],[0,-29],[11.9,-29],[12.7,-17],[25.7,-17],[26,-29],[38,-29],[38.8,-17],[40,-17]];
+function dy(v){return (h2-19)*(-v-5)/40;}
+function dg(x){var t=x/pps;for(var i=1;i<duck.length;i++)if(t<=duck[i][0]){var a=duck[i-1],b=duck[i],u=(t-a[0])/Math.max(1e-6,b[0]-a[0]);return Math.pow(10,((a[1]+(b[1]-a[1])*u)+17)/20);}return 1;}
+html+=rowHtml('trk',hdr('A2','BGM',{},32,40,'波形'),clip(0,40,'商店街のテーマ',cm,h2,'<svg viewBox="0 0 '+w+' '+(h2-19)+'" preserveAspectRatio="none" fill="#c4f5e4">'+wave(w,h2-19,5,'m',null,null,dg)+'<polyline points="'+duck.map(function(p){return X(p[0]).toFixed(1)+','+dy(p[1]).toFixed(1);}).join(' ')+'" fill="none" stroke="#f29423" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>'),h2);
+/* A3 効果音（スペクトログラム表示） */
+var ce=['#4a3a6b','#c8b4f5'];
+html+=rowHtml('trk',hdr('A3','効果音',{},50,0,'スペクトル'),clip(15,17.5,'SE_ドア',ce,h3,'<canvas data-sp="1" width="120" height="80"></canvas>')+clip(30,31.6,'SE_ベル',ce,h3,'<canvas data-sp="2" width="80" height="80"></canvas>'),h3);
+html+=rowHtml('trk','<div class="mu" style="padding:4px 0">＋ トラックを追加</div>','',34);
+tl.innerHTML=html;
+/* 選択範囲・再生ヘッド（目盛りの下から、A2 まで） */
+var lanes=tl.querySelectorAll('.lane'),r0=lanes[1].getBoundingClientRect(),r2=lanes[3].getBoundingClientRect(),tr=tl.getBoundingClientRect();
+var sb=document.createElement('div');sb.className='selbox';sb.style.cssText='left:'+(r0.left-tr.left+X(12))+'px;width:'+(X(15.5)-X(12))+'px;top:'+(r0.top-tr.top)+'px;height:'+(r2.bottom-r0.top)+'px';tl.appendChild(sb);
+var ph=document.createElement('div');ph.className='ph';ph.style.left=(r0.left-tr.left+X(13.2))+'px';tl.appendChild(ph);
+/* スペクトログラム */
+[].forEach.call(document.querySelectorAll('canvas[data-sp]'),function(c){var g=c.getContext('2d'),r=rnd(+c.dataset.sp*7),W=c.width,Hh=c.height,im=g.createImageData(W,Hh);
+  for(var x=0;x<W;x++)for(var y=0;y<Hh;y++){var t=x/W,f=1-y/Hh,e=Math.exp(-t*3)*(c.dataset.sp==='1'?(Math.exp(-Math.pow((f-.25)*5,2))+.5*Math.exp(-Math.pow((f-.6)*6,2))):(Math.exp(-Math.pow((f-.55)*14,2))+Math.exp(-Math.pow((f-.75)*14,2)))),v=Math.min(1,e*(.8+.4*r())),p=(y*W+x)*4;
+    im.data[p]=Math.min(255,40+v*230);im.data[p+1]=Math.min(255,v*v*200);im.data[p+2]=Math.min(255,80+v*60-v*v*60);im.data[p+3]=255;}
+  g.putImageData(im,0,0);});
+/* 番号 */
+function ann(n,x,y){var a=document.createElement('div');a.className='ann';a.textContent=n;a.style.left=x+'px';a.style.top=y+'px';document.body.appendChild(a);}
+</script>
+</body></html>
