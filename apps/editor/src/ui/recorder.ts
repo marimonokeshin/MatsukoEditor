@@ -22,7 +22,20 @@ import { addTrack } from './editOps';
 /** 録音の状態。on：録音中、count：カウントインの残り（秒）、t：録った長さ、lv：音の大きさ（左右） */
 export var RC = { on: false, count: 0, t: 0, lv: [0, 0], devs: null, dev: '', at: null, row: null, play: null, playId: null, web: null };
 /** 環境設定（prefsDev.ts）：使いたいマイク（ブラウザ版は deviceId、デスクトップ版は名前）、録音のずれの補正（秒）、マイクの一覧ができたときに呼ぶ関数 */
-export var REC_PREF = { dev: '', ofs: 0, onDevs: null };
+export var REC_PREF = { dev: '', ofs: 0, gain: 0, onDevs: null };
+/** 入力のゲインのつまみ（-20〜+20 dB、0.5 dB きざみ）と、その値の文字 */
+export function gainLabel(db) { db = +db || 0; return (db > 0 ? '+' : db < 0 ? '−' : '') + Math.abs(db).toFixed(1) + ' dB'; }
+export function gainSlider(w) {
+  var p = (REC_PREF.gain + 20) / 40 * 100;
+  return '<span class="row" style="gap:8px;min-width:0;width:100%"><input type="range" class="rg" min="-20" max="20" step="0.5" value="' + REC_PREF.gain + '" style="--p:' + p + '%;' + (w ? 'width:' + w + 'px' : 'flex:1;min-width:0') + '" data-in="recGain" aria-label="入力のゲイン" title="入力のゲイン（ダブルクリックで 0 dB）">' +
+    '<span class="mu" data-recgain style="min-width:58px;text-align:right;font-variant-numeric:tabular-nums">' + gainLabel(REC_PREF.gain) + '</span></span>';
+}
+/** 入力のゲイン（dB。-20〜+20）を変える。録音中にも効く（デスクトップ版は rec.rs、ブラウザ版は GainNode） */
+export function setRecGain(db) {
+  REC_PREF.gain = Math.max(-20, Math.min(20, +db || 0));
+  if (HOST && HOST.rec.gain) HOST.rec.gain(REC_PREF.gain).catch(function () {});
+  if (RC.web && RC.web.g) RC.web.g.gain.value = Math.pow(10, REC_PREF.gain / 20);
+}
 
 /* ---------- マイク ---------- */
 export function loadDevices() {
@@ -46,8 +59,9 @@ export function loadDevices() {
 function webStart(devId) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('このブラウザでは録音できません'));
   return navigator.mediaDevices.getUserMedia({ audio: { deviceId: devId ? { exact: devId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (st) {
-    var AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), src = ac.createMediaStreamSource(st), sp = ac.createScriptProcessor(4096, 2, 2), sink = ac.createGain();
-    var w = { st: st, ac: ac, sp: sp, bufs: [[], []], n: 0, rate: ac.sampleRate, t0: performance.now() };
+    var AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), src = ac.createMediaStreamSource(st), sp = ac.createScriptProcessor(4096, 2, 2), sink = ac.createGain(), g = ac.createGain();
+    g.gain.value = Math.pow(10, REC_PREF.gain / 20);
+    var w = { st: st, ac: ac, sp: sp, g: g, bufs: [[], []], n: 0, rate: ac.sampleRate, t0: performance.now() };
     sink.gain.value = 0; /* 自分の声をスピーカーから出さない */
     sp.onaudioprocess = function (e) {
       var ib = e.inputBuffer, l = ib.getChannelData(0), r = ib.numberOfChannels > 1 ? ib.getChannelData(1) : l, pl = 0, pr = 0;
@@ -55,7 +69,7 @@ function webStart(devId) {
       for (var i = 0; i < l.length; i += 4) { var a = Math.abs(l[i]), b = Math.abs(r[i]); if (a > pl) pl = a; if (b > pr) pr = b; }
       level({ l: pl, r: pr, t: w.n / w.rate });
     };
-    src.connect(sp); sp.connect(sink); sink.connect(ac.destination);
+    src.connect(g); g.connect(sp); sp.connect(sink); sink.connect(ac.destination);
     if (ac.state === 'suspended') ac.resume();
     RC.web = w;
     loadDevices.again = true;
@@ -143,6 +157,7 @@ export function recStart() {
     RC.count = 0;
     var nm = takeName(recRow());
     RC.name = nm;
+    if (HOST) setRecGain(REC_PREF.gain);
     var p = HOST ? HOST.rec.start(RC.dev || null, nm.name) : webStart(RC.dev);
     p.then(function () {
       RC.on = true; RC.t = 0; RC.at = RC.punch ? RC.punch.a : S.rmode === 'sync' ? S.t.edit : null;

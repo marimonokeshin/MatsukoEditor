@@ -180,16 +180,26 @@ function layer(k,W,H){var c=LAYER[k];if(!c){c=LAYER[k]=document.createElement('c
 export function drawPair(cx,W,H,q,t){var la=layer('a',W,H),lb=layer('b',W,H);drawClip(la.getContext('2d'),W,H,q.a,t);drawClip(lb.getContext('2d'),W,H,q.b,t);
   mixTransition(cx,q.k,la,lb,(t-q.w0)/q.d,W,H);}
 /* 調整レイヤーの範囲に形があるか（楕円・回転・境界のぼかし・大きさのキーフレーム） */
-export function adjShaped(c){var kf=c.kf||{};return !!+c.maskI||c.maskS==='ellipse'||(+c.maskF||0)>0||(+c.rot||0)!==0||!!(kf.rot&&kf.rot.length)||!!(kf.maskW&&kf.maskW.length)||!!(kf.maskH&&kf.maskH.length);}
+/** 範囲の形がパス（点が 3 つ以上）か（書き出しの adj_path と同じ） */
+export function adjPath(c){return !!c&&c.maskS==='path'&&!!c.maskP&&c.maskP.length>=3;}
+/** パスの境目からの距離（px。内側は負）。u・v：範囲の中での位置（px）、hw・hh：幅・高さの半分（px）。書き出しの path_dist と同じ計算 */
+export function pathDist(P0,u,v,hw,hh){var best=1e9,cr=0,n=P0.length,un=u/hw,vn=v/hh;
+  for(var i=0;i<n;i++){var a=P0[i],b=P0[(i+1)%n],ex=b[0]-a[0],ey=b[1]-a[1],ax=a[0]*hw,ay=a[1]*hh,exp=ex*hw,eyp=ey*hh,l2=exp*exp+eyp*eyp,k=l2>1e-9?((u-ax)*exp+(v-ay)*eyp)/l2:0;k=k<0?0:k>1?1:k;
+    var dx=u-ax-k*exp,dy=v-ay-k*eyp,dd=Math.sqrt(dx*dx+dy*dy);if(dd<best)best=dd;
+    if(Math.abs(ey)>1e-9&&(a[1]>vn)!==(b[1]>vn)&&un<a[0]+(vn-a[1])*(ex/ey))cr++;}
+  return cr%2?-best:best;}
+export function adjShaped(c){var kf=c.kf||{};return !!+c.maskI||c.maskS==='ellipse'||adjPath(c)||(+c.maskF||0)>0||(+c.rot||0)!==0||!!(kf.rot&&kf.rot.length)||!!(kf.maskW&&kf.maskW.length)||!!(kf.maskH&&kf.maskH.length);}
 /* 調整レイヤー：それより下に重ねたもの全体に色補正をかける（core/color.ts の LUT。書き出しと同じ） */
 export function adjust(cx,W,H,c,t){if(c&&E.noFx===c.id)return;var p=colorOf(c||{type:'adj'}),fx=fxOf(c);if(!p&&!fx)return;if(t==null)t=S.t.edit;
   var mw=c&&c.maskW!=null?valueAt(c,'maskW',t):100,mh=c&&c.maskH!=null?valueAt(c,'maskH',t):100;
   try{
     /* 形のある範囲（楕円・回転・境界のぼかし）：全体に掛けてから、範囲の形の透明度で重ねる（書き出しの geq と同じ式） */
-    if(c&&(mw<100||mh<100||+c.maskI)&&adjShaped(c)){var cz2=process(cx.canvas,W,H,W,H,p,fx,H);if(!cz2)return;
+    if(c&&(mw<100||mh<100||+c.maskI||adjPath(c))&&adjShaped(c)){var cz2=process(cx.canvas,W,H,W,H,p,fx,H);if(!cz2)return;
       var tm=adjust.s||(adjust.s=document.createElement('canvas'));if(tm.width!==W||tm.height!==H){tm.width=W;tm.height=H;}var tx=tm.getContext('2d');tx.setTransform(1,0,0,1,0,0);tx.globalCompositeOperation='copy';tx.drawImage(cz2,0,0,W,H);tx.globalCompositeOperation='source-over';
-      var im=tx.getImageData(0,0,W,H),d=im.data,ccx=W/2+valueAt(c,'x',t)*W/100,ccy=H/2+valueAt(c,'y',t)*H/100,hw=Math.max(0.5,mw*W/200),hh=Math.max(0.5,mh*H/200),rr=valueAt(c,'rot',t)*Math.PI/180,co=Math.cos(rr),si=Math.sin(rr),ff=Math.max(1,(+c.maskF||0)*H/1080),el=c.maskS==='ellipse',mn=Math.min(hw,hh),inv=!!+c.maskI;
-      for(var yy=0;yy<H;yy++)for(var xx=0;xx<W;xx++){var dx=xx+0.5-ccx,dy=yy+0.5-ccy,u=dx*co+dy*si,v=-dx*si+dy*co,dd=el?(Math.sqrt(u*u/(hw*hw)+v*v/(hh*hh))-1)*mn:Math.max(Math.abs(u)-hw,Math.abs(v)-hh),al=0.5-dd/ff;al=al<0?0:al>1?1:al;if(inv)al=1-al;d[(yy*W+xx)*4+3]*=al;}
+      var im=tx.getImageData(0,0,W,H),d=im.data,ccx=W/2+valueAt(c,'x',t)*W/100,ccy=H/2+valueAt(c,'y',t)*H/100,hw=Math.max(0.5,mw*W/200),hh=Math.max(0.5,mh*H/200),rr=valueAt(c,'rot',t)*Math.PI/180,co=Math.cos(rr),si=Math.sin(rr),ff=Math.max(1,(+c.maskF||0)*H/1080),el=c.maskS==='ellipse',pp=adjPath(c)?c.maskP:null,mn=Math.min(hw,hh),inv=!!+c.maskI,pbu=0,pbv=0;
+      /* パス：点の外側の四角より遠いところは、計算を省いて外側にする */
+      if(pp)pp.forEach(function(q){pbu=Math.max(pbu,Math.abs(q[0])*hw+ff);pbv=Math.max(pbv,Math.abs(q[1])*hh+ff);});
+      for(var yy=0;yy<H;yy++)for(var xx=0;xx<W;xx++){var dx=xx+0.5-ccx,dy=yy+0.5-ccy,u=dx*co+dy*si,v=-dx*si+dy*co,dd=pp?(Math.abs(u)>pbu||Math.abs(v)>pbv?1e9:pathDist(pp,u,v,hw,hh)):el?(Math.sqrt(u*u/(hw*hw)+v*v/(hh*hh))-1)*mn:Math.max(Math.abs(u)-hw,Math.abs(v)-hh),al=0.5-dd/ff;al=al<0?0:al>1?1:al;if(inv)al=1-al;d[(yy*W+xx)*4+3]*=al;}
       tx.putImageData(im,0,0);cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.drawImage(tm,0,0);cx.restore();return;}
     /* 範囲（maskW・maskH）：その四角だけを切り出して掛け、元の場所に戻す（書き出しの crop・overlay と同じ） */
     if(mw<100||mh<100){var bw=Math.max(2,Math.min(W,Math.round(W*mw/100/2)*2)),bh=Math.max(2,Math.min(H,Math.round(H*mh/100/2)*2)),

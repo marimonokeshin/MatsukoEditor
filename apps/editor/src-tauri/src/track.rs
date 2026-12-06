@@ -272,7 +272,7 @@ fn run(
             ds.iter().map(|o| o.as_ref().map(to_pose)).collect()
         }
         (Some(sess), None) => {
-            // ViT：四角の大きさの変化を倍率にする（向きは追わない）
+            // ViT：四角の大きさの変化を倍率にする（向きは、あとで refine_pose で足す）
             let r0 = matsuko_core::vit::Rect {
                 x: init.0.round() as i64,
                 y: init.1.round() as i64,
@@ -302,6 +302,19 @@ fn run(
     };
     if cancel.load(Ordering::Relaxed) {
         return Err("中止しました".into());
+    }
+    // AI の追い方で「大きさ・向きも追う」とき：見つけた中心で、最初の絵を回し・大きさを変えて比べ、向きと倍率を出す
+    let mut pts = pts;
+    if color && req.pose {
+        let gray: Vec<Vec<u8>> = frames
+            .iter()
+            .map(|f| {
+                f.chunks(3)
+                    .map(|p| ((p[0] as u32 + 2 * p[1] as u32 + p[2] as u32) / 4) as u8)
+                    .collect()
+            })
+            .collect();
+        matsuko_core::track::refine_pose(&gray, aw, ah, init, &mut pts);
     }
     // [素材の秒, 中心の横・縦（割合）, 最初の大きさに対する倍率, 最初の向きからの回転（度。時計回り）]。見つからなかったフレームは飛ばす
     let list: Vec<[f64; 5]> = pts

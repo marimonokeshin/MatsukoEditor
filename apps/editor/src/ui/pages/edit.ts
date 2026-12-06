@@ -209,7 +209,9 @@ function strokeRows(c){var t=sv(c,'spStT'),imgs=P.media.filter(function(m){retur
      t==='image'?'<div class="fg"><span>画像</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="spStImg" aria-label="ストロークの画像">'+opt('','（選ぶ）',sv(c,'spStImg'))+imgs.map(function(m){return opt(m.id,m.n,sv(c,'spStImg'));}).join('')+'</select></div>'+(imgs.length?'':'<div class="mu" style="padding:2px 0 6px">画像の素材がありません</div>'):
      colorRow('ストロークの色',c,'spStroke'));}
 /* 調整レイヤーの範囲：幅・高さ（画面に対する %）と中心の位置（キーフレームで動かせる） */
-export function maskForm(c){return '<div class="fg"><span>形</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="maskS" aria-label="範囲の形">'+[['rect','四角'],['ellipse','楕円']].map(function(x){return '<option value="'+x[0]+'"'+((c.maskS||'rect')===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>'+
+export function maskForm(c){return '<div class="fg"><span>形</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="maskS" aria-label="範囲の形">'+[['rect','四角'],['ellipse','楕円'],['path','パス']].map(function(x){return '<option value="'+x[0]+'"'+((c.maskS||'rect')===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>'+
+  /* パス：プレビューに点を置いて形を描く（エフェクトページのプレビューで） */
+  (c.maskS==='path'?'<div class="fg"><span>パス</span><span class="row" style="gap:6px">'+'<button class="b s'+(S.pDraw&&S.pDraw.cid===c.id?' on':'')+'" data-a="pathDraw" data-v="'+c.id+'">'+(c.maskP&&c.maskP.length>=3?'描き直す':'パスを描く')+'</button>'+(c.maskP&&c.maskP.length>=3?'<span class="mu">点 '+c.maskP.length+' 個</span>':'')+'</span></div>':'')+
   numRow('幅',c,'maskW')+numRow('高さ',c,'maskH')+numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('回転',c,'rot')+numRow('境界のぼかし',c,'maskF')+'<div class="fg"><span>外側に掛ける</span><input type="checkbox" data-in="fxChk" data-cid="'+c.id+'" data-k="maskI"'+(+c.maskI?' checked':'')+' aria-label="範囲の外側に掛ける" style="justify-self:start"></div>';}
 /* スタイル（deco.ts）の欄：色・選択・チェックの行 */
 export function colorRow(label,c,key){var cv=c[key]!=null?c[key]:dv(c,key)!=null?dv(c,key):sv(c,key);

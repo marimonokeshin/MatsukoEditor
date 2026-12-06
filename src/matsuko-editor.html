@@ -5470,6 +5470,7 @@ var PREF_DEV = {
   buf: 0,
   inDev: "",
   recOfs: 0,
+  recGain: 0,
   gl: true,
   hwdec: false,
   enc: "",
@@ -5524,6 +5525,7 @@ function pushHost() {
 function applyAll() {
   REC_PREF.dev = PREF.inDev || "";
   REC_PREF.ofs = (PREF.recOfs || 0) / 1e3;
+  setRecGain(PREF.recGain || 0);
   setGpuOff(!PREF.gl);
   pushHost();
   applySink();
@@ -5610,7 +5612,7 @@ function audioTab() {
     return [d.id, d.name + (d.default && desk ? "（既定）" : "")];
   });
   if (!ins.length) ins = [["", RC.devs ? "マイクが見つかりません" : "探しています…"]];
-  return '<h3>オーディオ</h3><div class="pgrp">出力</div>' + prefRow("出力デバイス", row$2((out ? sel$3("pdOut", outOpts(), PREF.outDev, 260, "出力デバイス") : '<span class="mu">既定の出力</span>') + btn("テスト音", "pdTone", "", "s"))) + (desk ? prefRow("バッファサイズ", row$2(sel$3("pdBuf", [[0, "自動"], [128, "128 サンプル"], [256, "256 サンプル"], [512, "512 サンプル"], [1024, "1024 サンプル"], [2048, "2048 サンプル"]], PREF.buf, 160, "バッファサイズ") + lat)) + prefRow("ドライバー", '<span class="mu pdval">' + h(D.devs && D.devs.host || "—") + "</span>") : "") + '<div class="pgrp">入力</div>' + prefRow("入力デバイス", row$2(sel$3("recDev", ins, RC.dev, 260, "入力デバイス") + btn("更新", "pdInRe", "", "s"))) + prefRow("録音のずれの補正", row$2('<input class="inp" type="number" min="0" max="500" step="1" data-in="pdOfs" value="' + (PREF.recOfs | 0) + '" aria-label="録音のずれの補正（ms）" style="width:90px"><span class="mu">ms</span>'));
+  return '<h3>オーディオ</h3><div class="pgrp">出力</div>' + prefRow("出力デバイス", row$2((out ? sel$3("pdOut", outOpts(), PREF.outDev, 260, "出力デバイス") : '<span class="mu">既定の出力</span>') + btn("テスト音", "pdTone", "", "s"))) + (desk ? prefRow("バッファサイズ", row$2(sel$3("pdBuf", [[0, "自動"], [128, "128 サンプル"], [256, "256 サンプル"], [512, "512 サンプル"], [1024, "1024 サンプル"], [2048, "2048 サンプル"]], PREF.buf, 160, "バッファサイズ") + lat)) + prefRow("ドライバー", '<span class="mu pdval">' + h(D.devs && D.devs.host || "—") + "</span>") : "") + '<div class="pgrp">入力</div>' + prefRow("入力デバイス", row$2(sel$3("recDev", ins, RC.dev, 260, "入力デバイス") + btn("更新", "pdInRe", "", "s"))) + prefRow("入力のゲイン", gainSlider(220)) + prefRow("録音のずれの補正", row$2('<input class="inp" type="number" min="0" max="500" step="1" data-in="pdOfs" value="' + (PREF.recOfs | 0) + '" aria-label="録音のずれの補正（ms）" style="width:90px"><span class="mu">ms</span>'));
 }
 function gpuName() {
   if (D.gpu != null) return D.gpu;
@@ -5751,12 +5753,30 @@ function devNav() {
 function langRow() {
   return prefRow("言語", sel$3("pdLang", [["ja", "日本語"], ["en", "English（準備中）", 1]], PREF.lang, 160, "言語"));
 }
+function onGain(e) {
+  var t = e.target;
+  if (!t || !t.dataset || t.dataset.in !== "recGain") return;
+  setRecGain(+t.value);
+  [].forEach.call(document.querySelectorAll('[data-in="recGain"]'), function(x) {
+    if (x !== t) x.value = REC_PREF.gain;
+    x.style.setProperty("--p", (REC_PREF.gain + 20) / 40 * 100 + "%");
+  });
+  [].forEach.call(document.querySelectorAll("[data-recgain]"), function(x) {
+    x.textContent = gainLabel(REC_PREF.gain);
+  });
+}
 function onChange$4(e) {
   var t = e.target, k = t && t.dataset && t.dataset.in;
   if (!k) return;
   if (k === "recDev") {
     PREF.inDev = t.value;
     REC_PREF.dev = t.value;
+    savePref();
+    return;
+  }
+  if (k === "recGain") {
+    onGain(e);
+    PREF.recGain = REC_PREF.gain;
     savePref();
     return;
   }
@@ -5810,6 +5830,15 @@ function init$C() {
   applyAll();
   REC_PREF.onDevs = again;
   document.addEventListener("change", onChange$4);
+  document.addEventListener("input", onGain);
+  document.addEventListener("dblclick", function(e) {
+    var t = e.target;
+    if (!t || !t.dataset || t.dataset.in !== "recGain") return;
+    t.value = 0;
+    onGain({ target: t });
+    PREF.recGain = 0;
+    savePref();
+  });
   Object.assign(ACT, {
     pdTone: testTone,
     pdInRe: function() {
@@ -7638,13 +7667,20 @@ function srcDims(c) {
   var m = M(c.m), r = m && String(m.res || "").split(/[×x]/);
   return r && +r[0] && +r[1] ? [+r[0], +r[1]] : [1920, 1080];
 }
+function geo(c, t, W2, H, min) {
+  var d = srcDims(c), s0 = Math.min(W2 / d[0], H / d[1]), sc = Math.max(min, valueAt(c, "scale", t)) / 100, rs = rsScale(c);
+  return { dw: d[0] * s0 * sc * rs[0], dh: d[1] * s0 * sc * rs[1], cx: W2 / 2 + valueAt(c, "x", t) / 100 * W2, cy: H / 2 + valueAt(c, "y", t) / 100 * H, r: valueAt(c, "rot", t) * Math.PI / 180 };
+}
 function toCanvas$1(c, t, u, v, W2, H) {
-  var d = srcDims(c), s0 = Math.min(W2 / d[0], H / d[1]), sc = Math.max(0, valueAt(c, "scale", t)) / 100, dw = d[0] * s0 * sc, dh = d[1] * s0 * sc;
-  return [W2 / 2 + valueAt(c, "x", t) / 100 * W2 + (u - 0.5) * dw, H / 2 + valueAt(c, "y", t) / 100 * H + (v - 0.5) * dh, dw, dh];
+  var g = geo(c, t, W2, H, 0), x = (u - 0.5) * g.dw, y = (v - 0.5) * g.dh, ca = Math.cos(g.r), sa = Math.sin(g.r);
+  return [g.cx + x * ca - y * sa, g.cy + x * sa + y * ca, g.dw, g.dh];
 }
 function fromCanvas(c, t, x, y, W2, H) {
-  var d = srcDims(c), s0 = Math.min(W2 / d[0], H / d[1]), sc = Math.max(1e-3, valueAt(c, "scale", t)) / 100, dw = d[0] * s0 * sc, dh = d[1] * s0 * sc;
-  return [(x - (W2 / 2 + valueAt(c, "x", t) / 100 * W2)) / dw + 0.5, (y - (H / 2 + valueAt(c, "y", t) / 100 * H)) / dh + 0.5];
+  var g = geo(c, t, W2, H, 1e-3), dx = x - g.cx, dy = y - g.cy, ca = Math.cos(g.r), sa = Math.sin(g.r);
+  return [(dx * ca + dy * sa) / Math.max(1e-6, g.dw) + 0.5, (-dx * sa + dy * ca) / Math.max(1e-6, g.dh) + 0.5];
+}
+function clipRot(c, t) {
+  return valueAt(c, "rot", t);
 }
 function pv(q) {
   return [q[1], q[2], q[3] != null ? q[3] : 1, q[4] != null ? q[4] : 0];
@@ -7769,8 +7805,8 @@ function trackStart(c, back) {
   if (!box) return toast("先にプレビューで追跡する対象を囲んでください");
   var vit = S.trMethod === "vit" && aiHas("vit"), dm = S.trMethod === "det" ? detModel() : null;
   if (S.trMethod === "det" && (!dm || S.trCls == null || !(S.trBox && S.trBox.cid === c.id))) return toast("「対象を探す」で、追うものを選んでください");
-  var d = srcDims(c), id = uid("trk"), pose = !vit && !dm && S.trPose !== false;
-  TRK.job = { id, cid: c.id, p: 0, back: !!back, box: base || [box.w, box.h], s0, a0, fresh: !base, pose };
+  var d = srcDims(c), id = uid("trk"), pose = S.trPose !== false;
+  TRK.job = { id, cid: c.id, p: 0, back: !!back, box: base || [box.w, box.h], s0, a0, fresh: !base, pose, path: base ? c.track.path : box.path };
   HOST.track.start({ id, path: m.path, at: mediaAt(c, s), box: [box.u - box.w / 2, box.v - box.h / 2, box.w, box.h], until: mediaAt(c, back ? c.in : c.out), back: !!back, fps: fpsNum(ps().fps), ar: d[0] / d[1], pose, method: dm ? "det:" + dm : vit ? "vit" : void 0, cls: dm ? S.trCls : void 0 }).then(function() {
     draw();
   }).catch(function(e) {
@@ -7832,7 +7868,7 @@ function onJob$2(e) {
   }
   mark();
   var lo = pts[0][0], hi = pts[pts.length - 1][0], old = j.fresh ? [] : c.track && c.track.pts || [];
-  c.track = { box: j.box, shape: trShape(c), pts: old.filter(function(q) {
+  c.track = { box: j.box, shape: trShape(c), path: j.path || void 0, pts: old.filter(function(q) {
     return q[0] < lo - 1e-4 || q[0] > hi + 1e-4;
   }).concat(pts).sort(function(a, b22) {
     return a[0] - b22[0];
@@ -7883,7 +7919,7 @@ function pathPct(c, a, b) {
     var v = trackAt(c, c.in + (t - c.start)) || (q ? pv(q) : null);
     if (!v) return null;
     var p = toCanvas$1(c, t, v[0], v[1], W2, H);
-    return { t, x: (p[0] - W2 / 2) / W2 * 100, y: (p[1] - H / 2) / H * 100, s: v[2], r: v[3] };
+    return { t, x: (p[0] - W2 / 2) / W2 * 100, y: (p[1] - H / 2) / H * 100, s: v[2], k: v[2] * Math.max(0, valueAt(c, "scale", t)) / 100, r: v[3] + clipRot(c, t) };
   };
   var lo = Math.max(c.start, a == null ? -Infinity : a), hi = Math.min(cEnd(c), b == null ? Infinity : b);
   var L = (c.track && c.track.pts || []).map(function(q) {
@@ -7909,6 +7945,11 @@ function toKf(target2, list2, key, add, mul, tol) {
     return { t: +(target2.in + (q[0] - target2.start)).toFixed(4), v: +q[1].toFixed(3) };
   });
 }
+function moves(L) {
+  return L.some(function(q) {
+    return Math.abs(q.k - L[0].k) > 1e-3 || Math.abs(q.r - L[0].r) > 0.01 || Math.abs(q.s - 1) > 1e-3;
+  });
+}
 function followTrack(c, tid) {
   var tg = C(tid);
   if (!tg) return toast("追従させるクリップを選んでください");
@@ -7919,11 +7960,9 @@ function followTrack(c, tid) {
   tg.kf = tg.kf || {};
   tg.kf.x = toKf(tg, L, "x", dx);
   tg.kf.y = toKf(tg, L, "y", dy);
-  if (S.trFollowPose !== false && L.some(function(q) {
-    return Math.abs(q.s - 1) > 1e-3 || Math.abs(q.r) > 0.01;
-  })) {
-    var sc0 = valueAt(tg, "scale", L[0].t), r0 = valueAt(tg, "rot", L[0].t), ls0 = L[0].s, lr0 = L[0].r;
-    tg.kf.scale = toKf(tg, L, "s", 0, sc0 / ls0, 0.2);
+  if (S.trFollowPose !== false && moves(L)) {
+    var sc0 = valueAt(tg, "scale", L[0].t), r0 = valueAt(tg, "rot", L[0].t), ls0 = Math.max(1e-6, L[0].k), lr0 = L[0].r;
+    tg.kf.scale = toKf(tg, L, "k", 0, sc0 / ls0, 0.2);
     tg.kf.rot = toKf(tg, L, "r", r0 - lr0, 1, 0.2);
   }
   changed();
@@ -7934,11 +7973,10 @@ function hideTrack(c, kind, outside) {
   var L = pathPct(c);
   if (L.length < 2) return toast("先に追跡してください");
   var wh = seqWH(), W2 = wh[0], H = wh[1], t0 = L[0].t, t1 = L[L.length - 1].t, b = c.track.box || [0.1, 0.1];
-  var sz = toCanvas$1(c, t0, 0.5, 0.5, W2, H);
+  var sz = toCanvas$1(c, t0, 0.5, 0.5, W2, H), k0 = Math.max(1e-6, L[0].k), shp = trShape(c), path = shp === "path" && c.track.path && c.track.path.length >= 3 ? c.track.path : null, mg = path ? 1.03 : 1.15;
+  if (shp === "path" && !path) shp = "rect";
   mark();
-  var mw0 = b[0] * sz[2] / W2 * 100 * 1.15, mh0 = b[1] * sz[3] / H * 100 * 1.15, pose = L.some(function(q) {
-    return Math.abs(q.s - 1) > 1e-3 || Math.abs(q.r) > 0.01;
-  });
+  var mw0 = b[0] * sz[2] / W2 * 100 * mg * L[0].s / k0, mh0 = b[1] * sz[3] / H * 100 * mg * L[0].s / k0, pose = moves(L);
   var tr = freeTrack(c.tr, [[t0, t1]]), a = {
     id: uid("c"),
     tr: tr.id,
@@ -7950,19 +7988,23 @@ function hideTrack(c, kind, outside) {
       return x[0] === kind;
     })[0] || TR_FX[0])[1] + "（追跡" + (outside ? "・外側" : "") + "）",
     ccSat: 0,
-    maskW: Math.min(100, +mw0.toFixed(2)),
-    maskH: Math.min(100, +mh0.toFixed(2)),
-    maskS: trShape(c),
-    maskF: 6
+    maskW: Math.min(100, +(mw0 * k0).toFixed(2)),
+    maskH: Math.min(100, +(mh0 * k0).toFixed(2)),
+    maskS: shp,
+    maskF: 6,
+    rot: +L[0].r.toFixed(2)
   };
+  if (path) a.maskP = path.map(function(q) {
+    return q.slice();
+  });
   Object.assign(a, (TR_FX.filter(function(x) {
     return x[0] === kind;
   })[0] || TR_FX[0])[2]);
   if (outside) a.maskI = 1;
   a.kf = { x: toKf(a, L, "x", 0), y: toKf(a, L, "y", 0) };
   if (pose) {
-    a.kf.maskW = toKf(a, L, "s", 0, mw0, 0.2);
-    a.kf.maskH = toKf(a, L, "s", 0, mh0, 0.2);
+    a.kf.maskW = toKf(a, L, "k", 0, mw0, 0.2);
+    a.kf.maskH = toKf(a, L, "k", 0, mh0, 0.2);
     a.kf.rot = toKf(a, L, "r", 0, 1, 0.2);
   }
   P.clips.push(a);
@@ -8070,20 +8112,51 @@ function drawOverlay() {
   });
   var bx = null;
   var live2 = TRK.job && TRK.job.cid === c.id && TRK.job.live && TRK.job.live.length;
-  if (S.trBox && S.trBox.cid === c.id && !live2) bx = { u: S.trBox.u, v: S.trBox.v, w: S.trBox.w, h: S.trBox.h, r: 0 };
+  if (S.trBox && S.trBox.cid === c.id && !live2) bx = { u: S.trBox.u, v: S.trBox.v, w: S.trBox.w, h: S.trBox.h, r: 0, path: S.trBox.path };
   else {
     var p0 = trackAt(c, srcTime(c, t)), bb = live2 ? TRK.job.box : c.track && c.track.box;
-    if (p0 && bb) bx = { u: p0[0], v: p0[1], w: bb[0] * p0[2], h: bb[1] * p0[2], r: p0[3] };
+    if (p0 && bb) bx = { u: p0[0], v: p0[1], w: bb[0] * p0[2], h: bb[1] * p0[2], r: p0[3], path: live2 ? TRK.job.path : c.track && c.track.path };
   }
   if (bx) {
     var ctr = toCanvas$1(c, t, bx.u, bx.v, W2, H), bw = bx.w * ctr[2], bh = bx.h * ctr[3];
     x.save();
     x.translate(ctr[0], ctr[1]);
-    x.rotate(bx.r * Math.PI / 180);
+    x.rotate((bx.r + clipRot(c, t)) * Math.PI / 180);
     x.beginPath();
-    if (trShape(c) === "ellipse") x.ellipse(0, 0, bw / 2, bh / 2, 0, 0, Math.PI * 2);
+    if (trShape(c) === "path" && bx.path && bx.path.length >= 3) polyPath(x, bx.path, bw / 2, bh / 2);
+    else if (trShape(c) === "ellipse") x.ellipse(0, 0, bw / 2, bh / 2, 0, 0, Math.PI * 2);
     else x.rect(-bw / 2, -bh / 2, bw, bh);
     x.stroke();
+    x.restore();
+  }
+  if (c.type === "adj" && c.maskS === "path" && c.maskP && c.maskP.length >= 3 && !(S.pDraw && S.pDraw.cid === c.id)) {
+    var mg0 = adjGeo(c, t, W2, H);
+    x.save();
+    x.translate(mg0.cx, mg0.cy);
+    x.rotate(mg0.r);
+    x.setLineDash([6, 4]);
+    x.beginPath();
+    polyPath(x, c.maskP, mg0.hw, mg0.hh);
+    x.stroke();
+    x.setLineDash([]);
+    x.restore();
+  }
+  if (S.pDraw && S.pDraw.cid === c.id) {
+    var pd = S.pDraw, rr = Math.max(3, W2 / 320);
+    x.save();
+    x.beginPath();
+    pd.pts.forEach(function(q, i) {
+      if (i) x.lineTo(q[0], q[1]);
+      else x.moveTo(q[0], q[1]);
+    });
+    if (pd.hov && pd.pts.length) x.lineTo(pd.hov[0], pd.hov[1]);
+    x.stroke();
+    pd.pts.forEach(function(q, i) {
+      x.beginPath();
+      x.arc(q[0], q[1], i ? rr : rr * 1.6, 0, Math.PI * 2);
+      if (i) x.fill();
+      else x.stroke();
+    });
     x.restore();
   }
   var dts = S.trDets && S.trDets.cid === c.id && Math.abs(srcTime(c, t) - S.trDets.at) < 0.05 ? S.trDets.list : null;
@@ -8133,11 +8206,118 @@ function drawOverlay() {
     x.setLineDash([]);
   }
 }
+function polyPath(x, L, hw, hh) {
+  L.forEach(function(q, i) {
+    if (i) x.lineTo(q[0] * hw, q[1] * hh);
+    else x.moveTo(q[0] * hw, q[1] * hh);
+  });
+  x.closePath();
+}
+function adjGeo(c, t, W2, H) {
+  var mw = c.maskW != null ? valueAt(c, "maskW", t) : 100, mh = c.maskH != null ? valueAt(c, "maskH", t) : 100;
+  return { cx: W2 / 2 + valueAt(c, "x", t) * W2 / 100, cy: H / 2 + valueAt(c, "y", t) * H / 100, hw: Math.max(0.5, mw * W2 / 200), hh: Math.max(0.5, mh * H / 200), r: valueAt(c, "rot", t) * Math.PI / 180 };
+}
+var PATH_MAX = 64;
+function pathStart(c, kind) {
+  S.pDraw = { cid: c.id, kind, pts: [] };
+  draw();
+  toast("プレビューで点を置き、最初の点を押すと閉じます（Esc でやめる）");
+}
+function pathCancel() {
+  if (!S.pDraw) return;
+  S.pDraw = null;
+  if (S.trSel) S.trSel = false;
+  draw();
+}
+function boxOf(L) {
+  var x0 = Math.min.apply(null, L.map(function(q) {
+    return q[0];
+  })), x1 = Math.max.apply(null, L.map(function(q) {
+    return q[0];
+  }));
+  var y0 = Math.min.apply(null, L.map(function(q) {
+    return q[1];
+  })), y1 = Math.max.apply(null, L.map(function(q) {
+    return q[1];
+  }));
+  var hw = Math.max(1e-6, (x1 - x0) / 2), hh = Math.max(1e-6, (y1 - y0) / 2), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  return { mx, my, hw, hh, path: L.map(function(q) {
+    return [+((q[0] - mx) / hw).toFixed(4), +((q[1] - my) / hh).toFixed(4)];
+  }) };
+}
+function pathFinish() {
+  var pd = S.pDraw, ov = document.querySelector("canvas[data-trov]"), c = pd && C(pd.cid);
+  if (!pd || !c || !ov) return pathCancel();
+  if (pd.pts.length < 3) return toast("点を 3 つ以上置いてください");
+  var W2 = ov.width, H = ov.height, t = S.t.edit;
+  S.pDraw = null;
+  if (pd.kind === "tr") {
+    var b = boxOf(pd.pts.map(function(q) {
+      return fromCanvas(c, t, q[0], q[1], W2, H);
+    }));
+    S.trBox = { cid: c.id, u: b.mx, v: b.my, w: b.hw * 2, h: b.hh * 2, path: b.path };
+    S.trSel = false;
+    draw();
+    return;
+  }
+  var g = adjGeo(c, t, W2, H), ca = Math.cos(g.r), sa = Math.sin(g.r);
+  var loc = boxOf(pd.pts.map(function(q) {
+    var dx = q[0] - g.cx, dy = q[1] - g.cy;
+    return [dx * ca + dy * sa, -dx * sa + dy * ca];
+  }));
+  var ncx = g.cx + loc.mx * ca - loc.my * sa, ncy = g.cy + loc.mx * sa + loc.my * ca;
+  mark();
+  c.maskS = "path";
+  c.maskP = loc.path;
+  c.x = +((ncx - W2 / 2) / W2 * 100).toFixed(2);
+  c.y = +((ncy - H / 2) / H * 100).toFixed(2);
+  c.maskW = +Math.min(100, loc.hw * 2 / W2 * 100).toFixed(2);
+  c.maskH = +Math.min(100, loc.hh * 2 / H * 100).toFixed(2);
+  changed();
+}
+function pathDown(e, ov, c) {
+  var pd = S.pDraw, r = ov.getBoundingClientRect(), k = ov.width / r.width, p = [(e.clientX - r.left) * k, (e.clientY - r.top) * k];
+  p = [Math.max(0, Math.min(ov.width, p[0])), Math.max(0, Math.min(ov.height, p[1]))];
+  e.preventDefault();
+  if (e.detail >= 2 && pd.pts.length >= 3) return pathFinish();
+  var f = pd.pts[0], near2 = Math.max(8, ov.width / 90);
+  if (f && pd.pts.length >= 3 && Math.hypot(p[0] - f[0], p[1] - f[1]) < near2) return pathFinish();
+  if (pd.pts.length >= PATH_MAX) return toast("点は " + PATH_MAX + " 個までです");
+  pd.pts.push(p);
+  drawOverlay();
+}
+function onMove$5(e) {
+  var pd = S.pDraw;
+  if (!pd) return;
+  var ov = document.querySelector("canvas[data-trov]");
+  if (!ov) return;
+  var r = ov.getBoundingClientRect(), k = ov.width / r.width;
+  pd.hov = [(e.clientX - r.left) * k, (e.clientY - r.top) * k];
+  drawOverlay();
+}
+function onKey$3(e) {
+  if (!S.pDraw) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    pathCancel();
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    e.stopPropagation();
+    pathFinish();
+  } else if (e.key === "Backspace") {
+    e.preventDefault();
+    e.stopPropagation();
+    S.pDraw.pts.pop();
+    drawOverlay();
+  }
+}
 function onDown$5(e) {
   var ov = e.target.closest && e.target.closest("canvas[data-trov]");
   if (!ov) return;
   var c = C(ov.dataset.trov);
   if (!c) return;
+  if (S.pDraw && S.pDraw.cid === c.id) return pathDown(e, ov);
   if (!S.trSel && c.fc && c.fcT === "sel") {
     var r12 = ov.getBoundingClientRect(), k1 = ov.width / r12.width, p1 = fromCanvas(c, S.t.edit, (e.clientX - r12.left) * k1, (e.clientY - r12.top) * k1, ov.width, ov.height);
     var fh = (faceBoxes(c, srcTime(c, S.t.edit)) || []).filter(function(q) {
@@ -8184,8 +8364,8 @@ function onDown$5(e) {
       drawOverlay();
       return;
     }
-    var W2 = ov.width, H = ov.height, a = fromCanvas(c, S.t.edit, d[0], d[1], W2, H), b = fromCanvas(c, S.t.edit, d[2], d[3], W2, H);
-    S.trBox = { cid: c.id, u: (a[0] + b[0]) / 2, v: (a[1] + b[1]) / 2, w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]) };
+    var W2 = ov.width, H = ov.height, m0 = fromCanvas(c, S.t.edit, (d[0] + d[2]) / 2, (d[1] + d[3]) / 2, W2, H), g = toCanvas$1(c, S.t.edit, 0.5, 0.5, W2, H);
+    S.trBox = { cid: c.id, u: m0[0], v: m0[1], w: (d[2] - d[0]) / Math.max(1e-6, g[2]), h: (d[3] - d[1]) / Math.max(1e-6, g[3]) };
     S.trSel = false;
     draw();
   };
@@ -8195,6 +8375,8 @@ function onDown$5(e) {
 function init$x() {
   if (HOST && HOST.track) HOST.track.onJob(onJob$2);
   document.addEventListener("pointerdown", onDown$5);
+  document.addEventListener("pointermove", onMove$5);
+  document.addEventListener("keydown", onKey$3, true);
   AFTER.push(drawOverlay);
 }
 var TITLE_IN = [["", "なし"], ["fade", "フェード"], ["up", "下から"], ["left", "左から"], ["zoom", "ズーム"], ["pop", "ポップ"], ["wipe", "ワイプ"], ["type", "タイプライター"], ["charFade", "1文字ずつ"], ["charDrop", "1文字ずつ落ちる"]];
@@ -10053,7 +10235,7 @@ function trackForm(c) {
   (S.trMethod === "det" && detModels().length ? '<div class="fg"><span>モデル</span><select class="inp" data-in="trDetModel" aria-label="物を見つけるモデル">' + detModels().map(function(x) {
     return '<option value="' + x[0] + '"' + (detModel() === x[0] ? " selected" : "") + ">" + x[1] + "</option>";
   }).join("") + '</select></div><div class="row" style="gap:6px;flex-wrap:wrap">' + btn("対象を探す", "trFind", "", "s" + (S.trFinding ? " on" : "")) + (S.trDets && S.trDets.cid === c.id ? '<span class="t-ac">' + S.trDets.list.length + " 個。追うものを押してください</span>" : S.trBox && S.trBox.cid === c.id && S.trCls != null ? '<span class="t-ok">選びました：' + h(S.trClsName || "") + "</span>" : "") + "</div>" : "") + /* 追う形と、大きさ・向きも追うか */
-  '<div class="fg"><span>形</span><span class="seg">' + [["rect", "四角"], ["ellipse", "楕円"]].map(function(x) {
+  '<div class="fg"><span>形</span><span class="seg">' + [["rect", "四角"], ["ellipse", "楕円"], ["path", "パス"]].map(function(x) {
     return btn(x[1], "trShape", x[0], "s" + (trShape(c) === x[0] ? " on" : ""));
   }).join("") + '</span></div><div class="fg"><span>大きさ・回転</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="trPose"' + (S.trPose !== false ? " checked" : "") + ' aria-label="大きさ・回転も追う">追う</label></div><div class="row" style="gap:6px">' + btn(TRI.l + "後方へ", "trGo", "back", "s", "後方へ追跡") + btn("止める", "trStop", "", "s") + btn("前方へ" + TRI.r, "trGo", "fwd", "s", "前方へ追跡") + "</div>" + (run2 ? '<div class="row" style="gap:8px"><span class="prog" style="flex:1"><i data-trbar style="width:' + Math.round(TRK.job.p * 100) + '%"></i></span><span class="t-ac">追跡中</span></div>' : '<div class="fg"><span>状態</span><span>' + (has ? '<span class="t-ok">追跡済み</span>　' + range2 : '<span class="mu">なし</span>') + "</span></div>") + (has ? '<div class="fg"><span>追従先</span><select class="inp" data-in="trTarget" aria-label="追従させるクリップ"><option value="">選ぶ…</option>' + others.map(function(x) {
     return '<option value="' + x.id + '"' + (S.trTarget === x.id ? " selected" : "") + ">" + h(name(x)) + "</option>";
@@ -10698,7 +10880,7 @@ function init$s() {
     var c = fxClip(), after = S.ba !== "before";
     E.noFx = after || !c ? null : c.id;
     if (c && S.sel.indexOf(c.id) < 0) S.sel = [c.id];
-    return '<div class="pn l" style="width:' + pw("fxL") + 'px">' + splitter("fxL", "l") + ph("エフェクト") + '<div style="padding:10px 12px"><input class="inp" type="search" placeholder="エフェクトを検索" aria-label="エフェクトを検索" data-in="fxq" value="' + h(S.fxq || "") + '" style="width:100%"></div><div class="scroll">' + libPanel(c) + '</div></div><div class="pc">' + ph("プレビュー", '<span class="x">' + h(clipName$1(c)) + '</span><span class="seg">' + btn("適用前", "ba", "before", "s" + (after ? "" : " on")) + btn("適用後", "ba", "after", "s" + (after ? " on" : "")) + "</span>") + '<div class="mon" ' + pvh("fxP", 290) + '"><canvas data-prog ' + canvasAttrs() + " " + pvh("fxP", 270) + ';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>' + (c && (isVideoClip(c) || c.fc) && HOST ? '<canvas data-trov="' + c.id + '" style="position:absolute;' + (S.trSel ? "cursor:crosshair" : S.trDets && S.trDets.cid === c.id || c.fc && c.fcT === "sel" ? "cursor:pointer" : "pointer-events:none") + '"></canvas>' : "") + vsplitter("fxP") + '</div><div class="tp"><span class="row" style="gap:10px">' + tlModeBtns() + '<span class="tc" data-time="edit">' + tc(S.t.edit) + '</span></span><span class="mid">' + ibtn("inPt", "イン点を設定（I キー）", "pin") + ibtn("outPt", "アウト点を設定（O キー）", "pout") + '<span class="vsep"></span>' + ibtn("toStart", "前のカットへ", "fxPrevCut") + ibtn("back", "1フレーム戻る（←）", "fb") + playBtn(E.playing) + ibtn("fwd", "1フレーム進む（→）", "ff") + ibtn("nextCut", "次のカットへ", "fxNextCut") + '<span class="vsep"></span>' + ibtn("split", "再生ヘッドで分割（S キー）", "split") + '</span><span class="end"></span></div>' + lowerArea(c) + "</div>" + (insClosed() ? '<div class="pn r insc"><button class="ib" aria-label="エフェクトコントロールを開く" title="エフェクトコントロールを開く"' + A("insToggle") + ">" + ic("chevL", 16) + '</button><span class="vt">エフェクトコントロール</span></div>' : '<div class="pn r" style="width:' + insWidth() + 'px">' + ph("エフェクトコントロール", '<span class="x">' + h(clipName$1(c)) + '</span><button class="ib" aria-label="エフェクトコントロールを閉じる" title="エフェクトコントロールを閉じる"' + A("insToggle") + ">" + ic("chevR", 16) + "</button>") + '<div class="scroll">' + controls(c) + "</div></div>");
+    return '<div class="pn l" style="width:' + pw("fxL") + 'px">' + splitter("fxL", "l") + ph("エフェクト") + '<div style="padding:10px 12px"><input class="inp" type="search" placeholder="エフェクトを検索" aria-label="エフェクトを検索" data-in="fxq" value="' + h(S.fxq || "") + '" style="width:100%"></div><div class="scroll">' + libPanel(c) + '</div></div><div class="pc">' + ph("プレビュー", '<span class="x">' + h(clipName$1(c)) + '</span><span class="seg">' + btn("適用前", "ba", "before", "s" + (after ? "" : " on")) + btn("適用後", "ba", "after", "s" + (after ? " on" : "")) + "</span>") + '<div class="mon" ' + pvh("fxP", 290) + '"><canvas data-prog ' + canvasAttrs() + " " + pvh("fxP", 270) + ';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>' + (c && ((isVideoClip(c) || c.fc) && HOST || c.type === "adj" && (c.maskS === "path" || S.pDraw && S.pDraw.cid === c.id)) ? '<canvas data-trov="' + c.id + '" style="position:absolute;' + (S.trSel || S.pDraw && S.pDraw.cid === c.id ? "cursor:crosshair" : S.trDets && S.trDets.cid === c.id || c.fc && c.fcT === "sel" ? "cursor:pointer" : "pointer-events:none") + '"></canvas>' : "") + vsplitter("fxP") + '</div><div class="tp"><span class="row" style="gap:10px">' + tlModeBtns() + '<span class="tc" data-time="edit">' + tc(S.t.edit) + '</span></span><span class="mid">' + ibtn("inPt", "イン点を設定（I キー）", "pin") + ibtn("outPt", "アウト点を設定（O キー）", "pout") + '<span class="vsep"></span>' + ibtn("toStart", "前のカットへ", "fxPrevCut") + ibtn("back", "1フレーム戻る（←）", "fb") + playBtn(E.playing) + ibtn("fwd", "1フレーム進む（→）", "ff") + ibtn("nextCut", "次のカットへ", "fxNextCut") + '<span class="vsep"></span>' + ibtn("split", "再生ヘッドで分割（S キー）", "split") + '</span><span class="end"></span></div>' + lowerArea(c) + "</div>" + (insClosed() ? '<div class="pn r insc"><button class="ib" aria-label="エフェクトコントロールを開く" title="エフェクトコントロールを開く"' + A("insToggle") + ">" + ic("chevL", 16) + '</button><span class="vt">エフェクトコントロール</span></div>' : '<div class="pn r" style="width:' + insWidth() + 'px">' + ph("エフェクトコントロール", '<span class="x">' + h(clipName$1(c)) + '</span><button class="ib" aria-label="エフェクトコントロールを閉じる" title="エフェクトコントロールを閉じる"' + A("insToggle") + ">" + ic("chevR", 16) + "</button>") + '<div class="scroll">' + controls(c) + "</div></div>");
   };
 }
 function styleArray(label, runs) {
@@ -12881,8 +13063,30 @@ function init$n() {
       fxApplySel(fxClip(), v);
     },
     trSel: function() {
+      var c = fxClip();
+      if (S.pDraw) {
+        pathCancel();
+        return;
+      }
       S.trSel = !S.trSel;
+      if (S.trSel && c && trShape(c) === "path") {
+        pathStart(c, "tr");
+        return;
+      }
       draw();
+    },
+    pathDraw: function(v) {
+      var c = C(v) || fxClip();
+      if (!c) return;
+      if (S.pDraw && S.pDraw.cid === c.id) {
+        pathCancel();
+        return;
+      }
+      if (S.page !== "fx") {
+        S.sel = [c.id];
+        ACT.go("fx");
+      }
+      pathStart(c, "adj");
     },
     trShape: function(v) {
       S.trShape = v;
@@ -13378,7 +13582,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.26.0（ブラウザ版）"], ["更新日時", "2026/12/06 16:54"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.26.0（ブラウザ版）"], ["更新日時", "2026/12/06 17:09"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -14138,7 +14342,21 @@ function init$m() {
   });
 }
 var RC = { on: false, count: 0, t: 0, lv: [0, 0], devs: null, dev: "", at: null, row: null, play: null, playId: null, web: null };
-var REC_PREF = { dev: "", ofs: 0, onDevs: null };
+var REC_PREF = { dev: "", ofs: 0, gain: 0, onDevs: null };
+function gainLabel(db) {
+  db = +db || 0;
+  return (db > 0 ? "+" : db < 0 ? "−" : "") + Math.abs(db).toFixed(1) + " dB";
+}
+function gainSlider(w) {
+  var p = (REC_PREF.gain + 20) / 40 * 100;
+  return '<span class="row" style="gap:8px;min-width:0;width:100%"><input type="range" class="rg" min="-20" max="20" step="0.5" value="' + REC_PREF.gain + '" style="--p:' + p + "%;" + (w ? "width:" + w + "px" : "flex:1;min-width:0") + '" data-in="recGain" aria-label="入力のゲイン" title="入力のゲイン（ダブルクリックで 0 dB）"><span class="mu" data-recgain style="min-width:58px;text-align:right;font-variant-numeric:tabular-nums">' + gainLabel(REC_PREF.gain) + "</span></span>";
+}
+function setRecGain(db) {
+  REC_PREF.gain = Math.max(-20, Math.min(20, +db || 0));
+  if (HOST && HOST.rec.gain) HOST.rec.gain(REC_PREF.gain).catch(function() {
+  });
+  if (RC.web && RC.web.g) RC.web.g.gain.value = Math.pow(10, REC_PREF.gain / 20);
+}
 function loadDevices() {
   if (RC.devs) return;
   RC.devs = [];
@@ -14180,8 +14398,9 @@ function loadDevices() {
 function webStart(devId) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error("このブラウザでは録音できません"));
   return navigator.mediaDevices.getUserMedia({ audio: { deviceId: devId ? { exact: devId } : void 0, echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function(st) {
-    var AC2 = window.AudioContext || window.webkitAudioContext, ac = new AC2(), src = ac.createMediaStreamSource(st), sp = ac.createScriptProcessor(4096, 2, 2), sink = ac.createGain();
-    var w = { st, ac, sp, bufs: [[], []], n: 0, rate: ac.sampleRate, t0: performance.now() };
+    var AC2 = window.AudioContext || window.webkitAudioContext, ac = new AC2(), src = ac.createMediaStreamSource(st), sp = ac.createScriptProcessor(4096, 2, 2), sink = ac.createGain(), g = ac.createGain();
+    g.gain.value = Math.pow(10, REC_PREF.gain / 20);
+    var w = { st, ac, sp, g, bufs: [[], []], n: 0, rate: ac.sampleRate, t0: performance.now() };
     sink.gain.value = 0;
     sp.onaudioprocess = function(e) {
       var ib = e.inputBuffer, l = ib.getChannelData(0), r = ib.numberOfChannels > 1 ? ib.getChannelData(1) : l, pl = 0, pr = 0;
@@ -14195,7 +14414,8 @@ function webStart(devId) {
       }
       level({ l: pl, r: pr, t: w.n / w.rate });
     };
-    src.connect(sp);
+    src.connect(g);
+    g.connect(sp);
     sp.connect(sink);
     sink.connect(ac.destination);
     if (ac.state === "suspended") ac.resume();
@@ -14347,6 +14567,7 @@ function recStart() {
     RC.count = 0;
     var nm = takeName(recRow());
     RC.name = nm;
+    if (HOST) setRecGain(REC_PREF.gain);
     var p = HOST ? HOST.rec.start(RC.dev || null, nm.name) : webStart(RC.dev);
     p.then(function() {
       RC.on = true;
@@ -15106,9 +15327,10 @@ function strokeRows(c) {
   }).join("") + "</select></div>" + (imgs.length ? "" : '<div class="mu" style="padding:2px 0 6px">画像の素材がありません</div>') : colorRow("ストロークの色", c, "spStroke"));
 }
 function maskForm(c) {
-  return '<div class="fg"><span>形</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="maskS" aria-label="範囲の形">' + [["rect", "四角"], ["ellipse", "楕円"]].map(function(x) {
+  return '<div class="fg"><span>形</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="maskS" aria-label="範囲の形">' + [["rect", "四角"], ["ellipse", "楕円"], ["path", "パス"]].map(function(x) {
     return '<option value="' + x[0] + '"' + ((c.maskS || "rect") === x[0] ? " selected" : "") + ">" + x[1] + "</option>";
-  }).join("") + "</select></div>" + numRow("幅", c, "maskW") + numRow("高さ", c, "maskH") + numRow("位置 X", c, "x") + numRow("位置 Y", c, "y") + numRow("回転", c, "rot") + numRow("境界のぼかし", c, "maskF") + '<div class="fg"><span>外側に掛ける</span><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="maskI"' + (+c.maskI ? " checked" : "") + ' aria-label="範囲の外側に掛ける" style="justify-self:start"></div>';
+  }).join("") + "</select></div>" + /* パス：プレビューに点を置いて形を描く（エフェクトページのプレビューで） */
+  (c.maskS === "path" ? '<div class="fg"><span>パス</span><span class="row" style="gap:6px"><button class="b s' + (S.pDraw && S.pDraw.cid === c.id ? " on" : "") + '" data-a="pathDraw" data-v="' + c.id + '">' + (c.maskP && c.maskP.length >= 3 ? "描き直す" : "パスを描く") + "</button>" + (c.maskP && c.maskP.length >= 3 ? '<span class="mu">点 ' + c.maskP.length + " 個</span>" : "") + "</span></div>" : "") + numRow("幅", c, "maskW") + numRow("高さ", c, "maskH") + numRow("位置 X", c, "x") + numRow("位置 Y", c, "y") + numRow("回転", c, "rot") + numRow("境界のぼかし", c, "maskF") + '<div class="fg"><span>外側に掛ける</span><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="maskI"' + (+c.maskI ? " checked" : "") + ' aria-label="範囲の外側に掛ける" style="justify-self:start"></div>';
 }
 function colorRow(label, c, key) {
   var cv = c[key] != null ? c[key] : dv(c, key) != null ? dv(c, key) : sv(c, key);
@@ -17555,9 +17777,23 @@ function drawPair(cx, W2, H, q, t) {
   drawClip(lb.getContext("2d"), W2, H, q.b, t);
   mixTransition(cx, q.k, la, lb, (t - q.w0) / q.d, W2, H);
 }
+function adjPath(c) {
+  return !!c && c.maskS === "path" && !!c.maskP && c.maskP.length >= 3;
+}
+function pathDist(P0, u, v, hw, hh) {
+  var best = 1e9, cr = 0, n = P0.length, un = u / hw, vn = v / hh;
+  for (var i = 0; i < n; i++) {
+    var a = P0[i], b = P0[(i + 1) % n], ex = b[0] - a[0], ey = b[1] - a[1], ax = a[0] * hw, ay = a[1] * hh, exp = ex * hw, eyp = ey * hh, l2 = exp * exp + eyp * eyp, k = l2 > 1e-9 ? ((u - ax) * exp + (v - ay) * eyp) / l2 : 0;
+    k = k < 0 ? 0 : k > 1 ? 1 : k;
+    var dx = u - ax - k * exp, dy = v - ay - k * eyp, dd = Math.sqrt(dx * dx + dy * dy);
+    if (dd < best) best = dd;
+    if (Math.abs(ey) > 1e-9 && a[1] > vn !== b[1] > vn && un < a[0] + (vn - a[1]) * (ex / ey)) cr++;
+  }
+  return cr % 2 ? -best : best;
+}
 function adjShaped(c) {
   var kf = c.kf || {};
-  return !!+c.maskI || c.maskS === "ellipse" || (+c.maskF || 0) > 0 || (+c.rot || 0) !== 0 || !!(kf.rot && kf.rot.length) || !!(kf.maskW && kf.maskW.length) || !!(kf.maskH && kf.maskH.length);
+  return !!+c.maskI || c.maskS === "ellipse" || adjPath(c) || (+c.maskF || 0) > 0 || (+c.rot || 0) !== 0 || !!(kf.rot && kf.rot.length) || !!(kf.maskW && kf.maskW.length) || !!(kf.maskH && kf.maskH.length);
 }
 function adjust(cx, W2, H, c, t) {
   if (c && E.noFx === c.id) return;
@@ -17566,7 +17802,7 @@ function adjust(cx, W2, H, c, t) {
   if (t == null) t = S.t.edit;
   var mw = c && c.maskW != null ? valueAt(c, "maskW", t) : 100, mh = c && c.maskH != null ? valueAt(c, "maskH", t) : 100;
   try {
-    if (c && (mw < 100 || mh < 100 || +c.maskI) && adjShaped(c)) {
+    if (c && (mw < 100 || mh < 100 || +c.maskI || adjPath(c)) && adjShaped(c)) {
       var cz2 = process(cx.canvas, W2, H, W2, H, p, fx, H);
       if (!cz2) return;
       var tm = adjust.s || (adjust.s = document.createElement("canvas"));
@@ -17579,9 +17815,13 @@ function adjust(cx, W2, H, c, t) {
       tx.globalCompositeOperation = "copy";
       tx.drawImage(cz2, 0, 0, W2, H);
       tx.globalCompositeOperation = "source-over";
-      var im = tx.getImageData(0, 0, W2, H), d = im.data, ccx = W2 / 2 + valueAt(c, "x", t) * W2 / 100, ccy = H / 2 + valueAt(c, "y", t) * H / 100, hw = Math.max(0.5, mw * W2 / 200), hh = Math.max(0.5, mh * H / 200), rr = valueAt(c, "rot", t) * Math.PI / 180, co = Math.cos(rr), si = Math.sin(rr), ff = Math.max(1, (+c.maskF || 0) * H / 1080), el = c.maskS === "ellipse", mn = Math.min(hw, hh), inv = !!+c.maskI;
+      var im = tx.getImageData(0, 0, W2, H), d = im.data, ccx = W2 / 2 + valueAt(c, "x", t) * W2 / 100, ccy = H / 2 + valueAt(c, "y", t) * H / 100, hw = Math.max(0.5, mw * W2 / 200), hh = Math.max(0.5, mh * H / 200), rr = valueAt(c, "rot", t) * Math.PI / 180, co = Math.cos(rr), si = Math.sin(rr), ff = Math.max(1, (+c.maskF || 0) * H / 1080), el = c.maskS === "ellipse", pp = adjPath(c) ? c.maskP : null, mn = Math.min(hw, hh), inv = !!+c.maskI, pbu = 0, pbv = 0;
+      if (pp) pp.forEach(function(q) {
+        pbu = Math.max(pbu, Math.abs(q[0]) * hw + ff);
+        pbv = Math.max(pbv, Math.abs(q[1]) * hh + ff);
+      });
       for (var yy = 0; yy < H; yy++) for (var xx = 0; xx < W2; xx++) {
-        var dx = xx + 0.5 - ccx, dy = yy + 0.5 - ccy, u = dx * co + dy * si, v = -dx * si + dy * co, dd = el ? (Math.sqrt(u * u / (hw * hw) + v * v / (hh * hh)) - 1) * mn : Math.max(Math.abs(u) - hw, Math.abs(v) - hh), al = 0.5 - dd / ff;
+        var dx = xx + 0.5 - ccx, dy = yy + 0.5 - ccy, u = dx * co + dy * si, v = -dx * si + dy * co, dd = pp ? Math.abs(u) > pbu || Math.abs(v) > pbv ? 1e9 : pathDist(pp, u, v, hw, hh) : el ? (Math.sqrt(u * u / (hw * hw) + v * v / (hh * hh)) - 1) * mn : Math.max(Math.abs(u) - hw, Math.abs(v) - hh), al = 0.5 - dd / ff;
         al = al < 0 ? 0 : al > 1 ? 1 : al;
         if (inv) al = 1 - al;
         d[(yy * W2 + xx) * 4 + 3] *= al;
@@ -23739,7 +23979,7 @@ function takePanel() {
   var devSel = '<select class="inp" data-in="recDev" aria-label="入力"' + (lv ? " disabled" : "") + ">" + (devs.length ? devs.map(function(d) {
     return '<option value="' + h(d.id) + '"' + (d.id === RC.dev ? " selected" : "") + ">" + h(d.name) + "</option>";
   }).join("") : '<option value="">' + (RC.devs ? HOST ? "マイクが見つかりません" : "既定のマイク" : "読み込み中…") + "</option>") + "</select>";
-  return '<div class="ph"><span class="t">' + h(row2 ? nn[row2.id] || "台本行" : "行なし") + '</span><span class="x">' + L.length + ' テイク</span></div><div class="scroll" style="flex:1;padding:6px 0">' + takeRows(L) + '</div><div class="row mxfoot">' + btn("削除", "takeDel", sel3 ? sel3.id : "", "s" + (sel3 ? "" : " dis")) + '<span class="grow"></span>' + btn("タイムラインに配置", "takePlace", sel3 ? sel3.id : "", "s" + (sel3 ? "" : " dis")) + '</div><div class="mxh2">入力</div><div class="mxf"><span>マイク</span>' + devSel + '</div><div class="mxf"><span>レベル</span><span style="display:flex;flex-direction:column;gap:5px;min-width:0;width:100%"><span class="lvl"><i data-lvl="0" style="width:' + (RC.on ? lvPct(RC.lv[0]) : 0) + '%"></i></span><span class="lvl"><i data-lvl="1" style="width:' + (RC.on ? lvPct(RC.lv[1]) : 0) + '%"></i></span></span></div><div style="height:10px"></div>';
+  return '<div class="ph"><span class="t">' + h(row2 ? nn[row2.id] || "台本行" : "行なし") + '</span><span class="x">' + L.length + ' テイク</span></div><div class="scroll" style="flex:1;padding:6px 0">' + takeRows(L) + '</div><div class="row mxfoot">' + btn("削除", "takeDel", sel3 ? sel3.id : "", "s" + (sel3 ? "" : " dis")) + '<span class="grow"></span>' + btn("タイムラインに配置", "takePlace", sel3 ? sel3.id : "", "s" + (sel3 ? "" : " dis")) + '</div><div class="mxh2">入力</div><div class="mxf"><span>マイク</span>' + devSel + '</div><div class="mxf"><span>ゲイン</span>' + gainSlider(0) + '</div><div class="mxf"><span>レベル</span><span style="display:flex;flex-direction:column;gap:5px;min-width:0;width:100%"><span class="lvl"><i data-lvl="0" style="width:' + (RC.on ? lvPct(RC.lv[0]) : 0) + '%"></i></span><span class="lvl"><i data-lvl="1" style="width:' + (RC.on ? lvPct(RC.lv[1]) : 0) + '%"></i></span></span></div><div style="height:10px"></div>';
 }
 function rightPanel() {
   var rt = S.audRt === "tk" || S.audRt === "au" ? S.audRt : "tr";

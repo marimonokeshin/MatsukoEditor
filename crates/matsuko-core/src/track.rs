@@ -410,6 +410,72 @@ pub fn track_pose(
     out
 }
 
+/// AI の追い方（中心と倍率だけ分かる）に、向きを足す。最初の四角の絵を、少しずつ回し・大きさを変えて、
+/// 各フレームでいちばん似ているものを探す（前のフレームの向き・倍率の近くを探すので、大きく回っても追える）。
+/// frames はグレーの画素（幅 w × 高さ h）。poses は AI の結果（None は見つからなかったフレーム）で、a と s を書きかえる
+pub fn refine_pose(
+    frames: &[Vec<u8>],
+    w: usize,
+    h: usize,
+    init: (f64, f64, f64, f64),
+    poses: &mut [Option<Pose>],
+) {
+    if frames.is_empty() || w < 2 || h < 2 {
+        return;
+    }
+    // 速さのため、比べる絵は 1 辺 32 まで
+    let k = (init.2.max(init.3) / 32.0).max(1.0);
+    let tw = ((init.2 / k).round() as usize).max(6);
+    let th = ((init.3 / k).round() as usize).max(6);
+    let c0 = (init.0 + init.2 / 2.0, init.1 + init.3 / 2.0);
+    let ref0 = sample(&frames[0], w, h, tw, th, c0.0, c0.1, k, 0.0);
+    let (mut sc, mut an) = (1.0f64, 0.0f64);
+    let deg = std::f64::consts::PI / 180.0;
+    for (f, p) in frames.iter().zip(poses.iter_mut()).skip(1) {
+        let Some(p) = p.as_mut() else { continue };
+        let q = |s: f64, a: f64| ncc(&sample(f, w, h, tw, th, p.x, p.y, s * k, a), &ref0);
+        // 倍率：前の倍率の近くと、AI の倍率
+        let mut cands: Vec<f64> = [0.94, 0.97, 1.0, 1.03, 1.06]
+            .iter()
+            .map(|m| sc * m)
+            .collect();
+        cands.push(p.s);
+        let (mut bv, mut bs, mut ba) = (-2.0, sc, an);
+        for &s in &cands {
+            let mut d = -12.0;
+            while d <= 12.0 {
+                let a = an + d * deg;
+                let v = q(s, a);
+                if v > bv {
+                    (bv, bs, ba) = (v, s, a);
+                }
+                d += 2.0;
+            }
+        }
+        // 細かく（1 度・1.5%）
+        for (ds, da) in [(1.0, -1.0), (1.0, 1.0), (0.985, 0.0), (1.015, 0.0)] {
+            let (s, a) = (bs * ds, ba + da * deg);
+            let v = q(s, a);
+            if v > bv {
+                (bv, bs, ba) = (v, s, a);
+            }
+        }
+        // 向きは放物線で 1 度より細かく
+        let (l, r) = (q(bs, ba - deg), q(bs, ba + deg));
+        let dd = l - 2.0 * bv + r;
+        if dd.abs() > 1e-9 {
+            ba += (0.5 * (l - r) / dd).clamp(-0.5, 0.5) * deg;
+        }
+        // 似ていないときは、前の向き・倍率のまま（倍率は AI のものを使う）
+        if bv >= LOST {
+            sc = bs.clamp(0.2, 5.0);
+            an = ba;
+            p.s = sc;
+        }
+        p.a = an;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -522,5 +588,52 @@ mod tests {
             |_| true,
         );
         assert_eq!(pts.len(), 2);
+    }
+    /// AI が中心だけ教えるとき：回りながら大きくなる模様の向き・倍率を足す
+    #[test]
+    fn refine_adds_rotation() {
+        let (w, h) = (200, 160);
+        let (cx, cy) = (100.0, 80.0);
+        let draw = |s: f64, a: f64| -> Vec<u8> {
+            let mut f = vec![50u8; w * h];
+            for y in 0..h {
+                for x in 0..w {
+                    let (dx, dy) = ((x as f64 - cx) / s, (y as f64 - cy) / s);
+                    let (u, v) = (dx * a.cos() + dy * a.sin(), -dx * a.sin() + dy * a.cos());
+                    if u.abs() < 20.0 && v.abs() < 20.0 {
+                        let (bu, bv) = (
+                            ((u + 20.0) / 4.0).floor() as i64,
+                            ((v + 20.0) / 4.0).floor() as i64,
+                        );
+                        let hsh = ((bu * 73_856_093) ^ (bv * 19_349_663)).rem_euclid(1000) as f64;
+                        f[y * w + x] = (40.0 + hsh * 0.18) as u8;
+                    }
+                }
+            }
+            f
+        };
+        let n = 30;
+        // 1 フレームに 4 度：合わせて 116 度回る
+        let frames: Vec<Vec<u8>> = (0..n)
+            .map(|k| draw(1.0 + 0.01 * k as f64, (4.0 * k as f64).to_radians()))
+            .collect();
+        let mut ps: Vec<Option<Pose>> = (0..n)
+            .map(|_| {
+                Some(Pose {
+                    x: cx,
+                    y: cy,
+                    s: 1.0,
+                    a: 0.0,
+                })
+            })
+            .collect();
+        refine_pose(&frames, w, h, (cx - 20.0, cy - 20.0, 40.0, 40.0), &mut ps);
+        let last = ps[n - 1].unwrap();
+        let (ws, wa) = (
+            1.0 + 0.01 * (n - 1) as f64,
+            (4.0 * (n - 1) as f64).to_radians(),
+        );
+        assert!((last.a - wa).abs() < 0.06, "回転 {} / {wa}", last.a);
+        assert!((last.s - ws).abs() < 0.06, "倍率 {} / {ws}", last.s);
     }
 }

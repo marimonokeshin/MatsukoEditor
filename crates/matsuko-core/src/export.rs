@@ -488,7 +488,8 @@ fn stack(
                         continue;
                     }
                     let (mw, mh) = (c.mask_w.unwrap_or(100.0), c.mask_h.unwrap_or(100.0));
-                    if (mw < 100.0 || mh < 100.0 || c.mask_i.unwrap_or(0.0) >= 0.5) && adj_shaped(c)
+                    if (mw < 100.0 || mh < 100.0 || c.mask_i.unwrap_or(0.0) >= 0.5 || adj_path(c))
+                        && adj_shaped(c)
                     {
                         // 形のある範囲（楕円・回転・境界のぼかし・大きさのキーフレーム）：全体に掛けてから、範囲の形の透明度で重ねる（画面の engine.ts の adjust と同じ式）
                         let off = c.src_in + ta - c.start;
@@ -1456,11 +1457,43 @@ pub fn adj_shaped(c: &Clip) -> bool {
     let has = |k: &str| c.kf_of(k).is_some_and(|l| !l.is_empty());
     c.mask_i.unwrap_or(0.0) >= 0.5
         || c.mask_s.as_deref() == Some("ellipse")
+        || adj_path(c)
         || c.mask_f.unwrap_or(0.0) > 0.0
         || c.rot.unwrap_or(0.0) != 0.0
         || has("rot")
         || has("maskW")
         || has("maskH")
+}
+
+/// 範囲の形がパス（点が 3 つ以上）か（画面の adjPath と同じ）
+pub fn adj_path(c: &Clip) -> bool {
+    c.mask_s.as_deref() == Some("path") && c.mask_p.len() >= 3
+}
+
+/// パスの境目からの距離（px。内側は負）の式。ld(3)・ld(4)：範囲の中での位置（px）、ld(5)・ld(6)：幅・高さの半分（px）。
+/// ld(7) に辺までのいちばん近い距離、ld(8) に右へ伸ばした線が辺と交わる数（奇数なら内側）、ld(9) は計算の途中に使う
+/// （画面の engine.ts の pathDist と同じ計算）
+fn path_dist(p: &[[f64; 2]]) -> String {
+    let mut e = String::from("st(7,1e9);st(8,0);");
+    let n = p.len();
+    for i in 0..n {
+        let (a, b) = (p[i], p[(i + 1) % n]);
+        let (ex, ey) = (b[0] - a[0], b[1] - a[1]);
+        let (ax, ay) = (a[0], a[1]);
+        // 辺の上でいちばん近い点の割合 ld(9)
+        e += &format!(
+            "st(9,clip(((ld(3)-({ax:.5})*ld(5))*({ex:.5})*ld(5)+(ld(4)-({ay:.5})*ld(6))*({ey:.5})*ld(6))/max(1e-9,({ex:.5})*({ex:.5})*ld(5)*ld(5)+({ey:.5})*({ey:.5})*ld(6)*ld(6)),0,1));st(7,min(ld(7),hypot(ld(3)-(({ax:.5})+ld(9)*({ex:.5}))*ld(5),ld(4)-(({ay:.5})+ld(9)*({ey:.5}))*ld(6))));"
+        );
+        // 横の線との交わり（縦に動かない辺は数えない）
+        if ey.abs() > 1e-9 {
+            let k = ex / ey;
+            e += &format!(
+                "st(8,ld(8)+if(not(eq(gt({ay:.5},ld(4)/ld(6)),gt({by:.5},ld(4)/ld(6)))),lt(ld(3)/ld(5),({ax:.5})+(ld(4)/ld(6)-({ay:.5}))*({k:.5}))));",
+                by = b[1]
+            );
+        }
+    }
+    e + "ld(7)*(1-2*mod(ld(8),2))"
 }
 
 /// 範囲の形の透明度（0〜1）の geq の式。中心 x・y、幅・高さ（%）、回転（度）はキーフレームで動く。
@@ -1476,7 +1509,11 @@ fn adj_alpha(c: &Clip, off: f64, h: u32) -> String {
     );
     let r = e("rot", c.rot.unwrap_or(0.0));
     let f = (c.mask_f.unwrap_or(0.0) * h as f64 / 1080.0).max(1.0);
-    let d = if c.mask_s.as_deref() == Some("ellipse") {
+    let pd;
+    let d = if adj_path(c) {
+        pd = path_dist(&c.mask_p);
+        pd.as_str()
+    } else if c.mask_s.as_deref() == Some("ellipse") {
         "(sqrt(ld(3)*ld(3)/(ld(5)*ld(5))+ld(4)*ld(4)/(ld(6)*ld(6)))-1)*min(ld(5),ld(6))"
     } else {
         "max(abs(ld(3))-ld(5),abs(ld(4))-ld(6))"
@@ -1919,6 +1956,27 @@ fn volume_filter(c: &Clip, gain: f64, off: f64) -> String {
 mod tests {
     use super::*;
     use crate::model::{Track, TrackKind};
+
+    /// パスの範囲：点が 3 つ以上で形になり、geq の式に辺ごとの距離と交わりの数が入る
+    #[test]
+    fn path_mask_expression() {
+        let mut c: Clip = serde_json::from_value(serde_json::json!({
+            "id": "a", "tr": "V2", "type": "adj", "start": 0.0, "in": 0.0, "out": 2.0,
+            "maskW": 40.0, "maskH": 50.0, "maskS": "path",
+            "maskP": [[-1.0, 1.0], [1.0, 1.0], [0.0, -1.0]]
+        }))
+        .unwrap();
+        assert!(adj_path(&c) && adj_shaped(&c));
+        let a = adj_alpha(&c, 0.0, 1080);
+        assert_eq!(a.matches("hypot(").count(), 3);
+        // 横の辺（-1,1 → 1,1）は交わりを数えない
+        assert_eq!(a.matches("st(8,ld(8)+").count(), 2);
+        if std::env::var("PRINT_GEQ").is_ok() {
+            println!("GEQ={a}");
+        }
+        c.mask_p.truncate(2);
+        assert!(!adj_path(&c));
+    }
 
     /// トランジションのオブジェクトの A・B（画面の transObj.test.ts と同じ）
     #[test]

@@ -8,7 +8,7 @@
 
 use std::io::BufWriter;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -180,11 +180,12 @@ fn run(
         frames: &AtomicU64,
     ) {
         let mut pk = [0f32; 2];
+        let gain = f32::from_bits(GAIN.load(Ordering::Relaxed));
         let mut g = w.lock().unwrap();
         let Some(w) = g.as_mut() else { return };
         for f in data.chunks(ch_in) {
             for (c, pkc) in pk.iter_mut().enumerate().take(ch_out) {
-                let v = f.get(c).copied().unwrap_or(0.0).clamp(-1.0, 1.0);
+                let v = (f.get(c).copied().unwrap_or(0.0) * gain).clamp(-1.0, 1.0);
                 *pkc = pkc.max(v.abs());
                 let _ = w.write_sample((v * 32767.0) as i16);
             }
@@ -292,6 +293,20 @@ pub fn rec_stop(app: AppHandle) -> Result<RecDone, String> {
     })
 }
 
+/// 入力のゲイン（倍。f32 のビット）。録音中にも変えられる
+static GAIN: AtomicU32 = AtomicU32::new(0x3f80_0000);
+
+/// dB を倍にする（-20〜+20 dB）
+fn gain_of(db: f64) -> f32 {
+    10f64.powf(db.clamp(-20.0, 20.0) / 20.0) as f32
+}
+
+/// 入力のゲインを変える（dB）。録音中にも効く
+#[tauri::command]
+pub fn rec_gain(db: f64) {
+    GAIN.store(gain_of(db).to_bits(), Ordering::Relaxed);
+}
+
 /// 録音をやめる（ファイルを消す）
 #[tauri::command]
 pub fn rec_cancel(app: AppHandle) {
@@ -314,6 +329,12 @@ pub fn stop_all(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn gain_is_db() {
+        assert!((super::gain_of(0.0) - 1.0).abs() < 1e-6);
+        assert!((super::gain_of(6.0) - 1.995).abs() < 1e-3);
+        assert!((super::gain_of(99.0) - 10.0).abs() < 1e-4);
+    }
     #[test]
     fn file_names_are_safe() {
         assert_eq!(super::safe_name("R-001 ナレーション"), "R-001 ナレーション");

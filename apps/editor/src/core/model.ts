@@ -171,6 +171,14 @@ export interface Clip {
   fxBlur?: number;
   fxMosaic?: number;
   fxVig?: number;
+  /** 調整レイヤーの範囲（M6）：幅・高さ（画面に対する %）、形（rect・ellipse・path）、境界のぼかし、外側に掛ける（1） */
+  maskW?: number;
+  maskH?: number;
+  maskS?: 'rect' | 'ellipse' | 'path';
+  maskF?: number;
+  maskI?: number;
+  /** パスの形の点：[横, 縦]。範囲の中心からの位置を、幅・高さの半分に対する割合（-1〜1）で。回転・幅・高さのキーフレームでいっしょに動く */
+  maskP?: [number, number][];
 }
 
 /** プロジェクト設定（プロジェクト → プロジェクト設定…）。足りない項目は初期値（1920×1080・29.97 fps・標準・720p・48 kHz） */

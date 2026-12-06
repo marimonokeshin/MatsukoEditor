@@ -10,7 +10,7 @@ import { A, btn, h, ibtn, ic, ph, playBtn, tc, waveOf } from '../util';
 import { HOST } from '../desktop';
 import { E } from '../engine';
 import { R } from './media';
-import { RC, armTrack, lvPct, loadDevices, recRow, rowTakes } from '../recorder';
+import { RC, armTrack, gainSlider, lvPct, loadDevices, recRow, rowTakes } from '../recorder';
 import { excerpt, nums } from '../scriptLink';
 import { inspector, lufsBox, startMeters } from '../mixer';
 import { audioTl } from '../audioTl';
@@ -89,6 +89,7 @@ function takePanel() {
     '<div class="row mxfoot">' + btn('削除', 'takeDel', sel ? sel.id : '', 's' + (sel ? '' : ' dis')) + '<span class="grow"></span>' + btn('タイムラインに配置', 'takePlace', sel ? sel.id : '', 's' + (sel ? '' : ' dis')) + '</div>' +
     '<div class="mxh2">入力</div>' +
     '<div class="mxf"><span>マイク</span>' + devSel + '</div>' +
+    '<div class="mxf"><span>ゲイン</span>' + gainSlider(0) + '</div>' +
     '<div class="mxf"><span>レベル</span><span style="display:flex;flex-direction:column;gap:5px;min-width:0;width:100%"><span class="lvl"><i data-lvl="0" style="width:' + (RC.on ? lvPct(RC.lv[0]) : 0) + '%"></i></span><span class="lvl"><i data-lvl="1" style="width:' + (RC.on ? lvPct(RC.lv[1]) : 0) + '%"></i></span></span></div>' +
     '<div style="height:10px"></div>';
 }

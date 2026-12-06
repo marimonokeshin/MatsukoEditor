@@ -169,6 +169,8 @@ export interface Host {
     start(device: string | null, name: string): Promise<string>;
     stop(): Promise<{ path: string; seconds: number }>;
     cancel(): Promise<void>;
+    /** 入力のゲイン（dB。-20〜+20）。録音中にも効く */
+    gain(db: number): Promise<void>;
     /** 音の大きさ（0〜1 のピーク）と、始めてからの秒 */
     onLevel(fn: (e: { l: number; r: number; t: number }) => void): Promise<UnlistenFn>;
   };
@@ -322,6 +324,7 @@ const host: Host = {
     start: (device, name) => invoke('rec_start', { device, name }),
     stop: () => invoke('rec_stop'),
     cancel: () => invoke('rec_cancel'),
+    gain: (db: number) => invoke('rec_gain', { db }),
     onLevel: (fn) => listen<{ l: number; r: number; t: number }>('rec-level', (e) => fn(e.payload)),
   },
   sys: {

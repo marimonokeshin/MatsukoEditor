@@ -154,6 +154,7 @@ pub fn run() {
             rec::rec_start,
             rec::rec_stop,
             rec::rec_cancel,
+            rec::rec_gain,
             track::track_start,
             track::track_cancel,
             seg::seg_start,

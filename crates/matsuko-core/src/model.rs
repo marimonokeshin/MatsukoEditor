@@ -390,11 +390,19 @@ pub struct Clip {
     pub mask_w: Option<f64>,
     #[serde(rename = "maskH", skip_serializing_if = "Option::is_none")]
     pub mask_h: Option<f64>,
-    /// 調整レイヤーの範囲の形（rect・ellipse）と、境界のぼかし（1080p の px）。回転は rot
+    /// 調整レイヤーの範囲の形（rect・ellipse・path）と、境界のぼかし（1080p の px）。回転は rot
     #[serde(rename = "maskS", skip_serializing_if = "Option::is_none")]
     pub mask_s: Option<String>,
     #[serde(rename = "maskF", skip_serializing_if = "Option::is_none")]
     pub mask_f: Option<f64>,
+    /// パスの形の点：[横, 縦]。範囲の中心からの位置を、幅・高さの半分に対する割合（-1〜1）で
+    #[serde(
+        rename = "maskP",
+        default,
+        deserialize_with = "nd",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub mask_p: Vec<[f64; 2]>,
     /// 範囲の外側に掛ける（1）
     #[serde(
         rename = "maskI",

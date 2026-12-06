@@ -5,7 +5,7 @@ import { PREF, savePref, prefRow, renderPrefs } from './prefs';
 import { ACT } from './actions';
 import { HOST } from './desktop';
 import { E, audioInit } from './engine';
-import { RC, REC_PREF, loadDevices } from './recorder';
+import { RC, REC_PREF, gainLabel, gainSlider, loadDevices, setRecGain } from './recorder';
 import { setGpuOff } from './colorGL';
 import { draw } from './render';
 import { toast } from './menus';
@@ -14,7 +14,7 @@ import { A, btn, h, ic } from './util';
 /** PREF に足す項目と初期値 */
 export var PREF_DEV = {
   lang: 'ja',
-  outDev: '', buf: 0, inDev: '', recOfs: 0,
+  outDev: '', buf: 0, inDev: '', recOfs: 0, recGain: 0,
   gl: true, hwdec: false, enc: '', thr: 0,
   plug: { vst3: true, clap: true, scan: false, dirs: [], off: [], list: null, at: 0 }
 };
@@ -49,7 +49,7 @@ export function pushHost() {
   HOST.sys.set({ out_dev: PREF.outDev || '', buffer: PREF.buf | 0, hwdec: !!PREF.hwdec, encoder: PREF.enc || '', threads: PREF.thr | 0 }).catch(function () {});
 }
 function applyAll() {
-  REC_PREF.dev = PREF.inDev || ''; REC_PREF.ofs = (PREF.recOfs || 0) / 1000;
+  REC_PREF.dev = PREF.inDev || ''; REC_PREF.ofs = (PREF.recOfs || 0) / 1000; setRecGain(PREF.recGain || 0);
   setGpuOff(!PREF.gl);
   pushHost(); applySink();
 }
@@ -103,6 +103,7 @@ function audioTab() {
       prefRow('ドライバー', '<span class="mu pdval">' + h(D.devs && D.devs.host || '—') + '</span>') : '') +
     '<div class="pgrp">入力</div>' +
     prefRow('入力デバイス', row(sel('recDev', ins, RC.dev, 260, '入力デバイス') + btn('更新', 'pdInRe', '', 's'))) +
+    prefRow('入力のゲイン', gainSlider(220)) +
     prefRow('録音のずれの補正', row('<input class="inp" type="number" min="0" max="500" step="1" data-in="pdOfs" value="' + (PREF.recOfs | 0) + '" aria-label="録音のずれの補正（ms）" style="width:90px"><span class="mu">ms</span>'));
 }
 
@@ -194,9 +195,17 @@ export function devNav() { return [['audio', 'オーディオ'], ['video', 'ビ�
 /** 一般のページの「言語」 */
 export function langRow() { return prefRow('言語', sel('pdLang', [['ja', '日本語'], ['en', 'English（準備中）', 1]], PREF.lang, 160, '言語')); }
 
+/** 入力のゲインのつまみ：動かしている間も効かせ、ほかの場所のつまみ・値の文字もそろえる */
+function onGain(e) {
+  var t = e.target; if (!t || !t.dataset || t.dataset.in !== 'recGain') return;
+  setRecGain(+t.value);
+  [].forEach.call(document.querySelectorAll('[data-in="recGain"]'), function (x) { if (x !== t) x.value = REC_PREF.gain; x.style.setProperty('--p', (REC_PREF.gain + 20) / 40 * 100 + '%'); });
+  [].forEach.call(document.querySelectorAll('[data-recgain]'), function (x) { x.textContent = gainLabel(REC_PREF.gain); });
+}
 function onChange(e) {
   var t = e.target, k = t && t.dataset && t.dataset.in; if (!k) return;
   if (k === 'recDev') { PREF.inDev = t.value; REC_PREF.dev = t.value; savePref(); return; }
+  if (k === 'recGain') { onGain(e); PREF.recGain = REC_PREF.gain; savePref(); return; }
   if (k.slice(0, 2) !== 'pd') return;
   var v = t.value;
   if (k === 'pdOut') { PREF.outDev = v; savePref(); if (HOST) pushHost(); else applySink(); }
@@ -216,6 +225,9 @@ export function init() {
   applyAll();
   REC_PREF.onDevs = again;
   document.addEventListener('change', onChange);
+  document.addEventListener('input', onGain);
+  /* ゲインのつまみをダブルクリックで 0 dB に */
+  document.addEventListener('dblclick', function (e) { var t = e.target; if (!t || !t.dataset || t.dataset.in !== 'recGain') return; t.value = 0; onGain({ target: t }); PREF.recGain = 0; savePref(); });
   Object.assign(ACT, {
     pdTone: testTone,
     pdInRe: function () { RC.devs = null; D.devs = null; D.outs = null; loadDevices(); again(); },
