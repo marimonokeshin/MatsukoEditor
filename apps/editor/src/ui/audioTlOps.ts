@@ -1,7 +1,7 @@
 // @ts-nocheck
 /* オーディオページの音声タイムライン（docs/audio-timeline-plan.md の段階 B・E）：選択範囲の操作・範囲の再生・キー・マーカー。
    計算は core/rangeEdit.ts。描画は audioTl.ts、マウスは audioTlInput.ts */
-import { M, P, T, progDur } from './project';
+import { C, M, P, T, progDur } from './project';
 import { S } from './state';
 import { HIST, changed, mark } from './store';
 import { draw } from './render';
@@ -74,6 +74,14 @@ export function playSel() {
 
 export function opsActs() {
   return {
+    atlSplitHead: splitHead,
+    atlSelClip: function (v) { selClip(v); },
+    atlMkPrev: function () { jumpMark(-1); },
+    atlMkNext: function () { jumpMark(1); },
+    /* 右クリックメニューから：クリップを選んでから、クリップの操作（clipPanel.ts など）をする */
+    atlOnClip: function (v) { var q = String(v).split('|'), c = C(q[1]); if (!c || !ACT[q[0]]) return; S.sel = [c.id]; ACT[q[0]](); },
+    atlHere: function (v) { setProg(Math.max(0, +v || 0)); },
+    atlDesel: function () { clearSel(); },
     atlLoop: function () { var a = atl(); a.loop = !a.loop; if (!a.loop && E.playing && a.playEnd != null) a.playEnd = null; draw(); },
     atlPlaySel: playSel,
     atlSelAll: selectAll,
@@ -140,8 +148,11 @@ export function onSelField(k, v) {
 
 /* キー（オーディオページのタイムラインのときだけ。キーは環境設定の「オーディオ」で変えられる（keys.ts の KB）。
    範囲を選んでいないなど、ここで使わないときは、ほかの決まりに任せる） */
-var NEED_SEL = { aDel: 'atlDel', aRdel: 'atlRdel', aSil: 'atlSil', aSplit: 'atlSplit', aKeep: 'atlKeep', aCut: 'atlCut', aCopy: 'atlCopy' };
-var ALWAYS = { aPlaySel: 'atlPlaySel', aSelAll: 'atlSelAll', aMark: 'atlMkAdd' };
+var NEED_SEL = { aDel: 'atlDel', aRdel: 'atlRdel', aSil: 'atlSil', aSplit: 'atlSplit', aKeep: 'atlKeep', aCut: 'atlCut', aCopy: 'atlCopy', aFin: 'atlFin', aFout: 'atlFout', aNorm: 'atlNorm', aGain: 'atlGain', aRev: 'atlRev' };
+/* 範囲がなく、クリップを選んでいるとき：クリップに対して */
+var CLIP_SEL = { aDel: 'delSel', aRdel: 'rdel', aCopy: 'copy', aCut: 'cut2' };
+var ALWAYS = { aPlaySel: 'atlPlaySel', aSelAll: 'atlSelAll', aMark: 'atlMkAdd', aSplitHead: 'atlSplitHead', aSelClip: 'atlSelClip', aLoop: 'atlLoop', aStop: 'atlStop', aMkPrev: 'atlMkPrev', aMkNext: 'atlMkNext', aZin: 'atlZin', aZout: 'atlZout', aZfit: 'atlZfit', aMix: 'atlMix' };
+var TOOL_KEY = { aTEnv: 'env', aTSil: 'sil', aTSel: 'sel', aTSplit: 'split' };
 function onKey(e) {
   if (S.page !== 'audio') return;
   var ae = document.activeElement; if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
@@ -150,9 +161,10 @@ function onKey(e) {
   if (e.key === 'Escape' && (s || atl().gainPop)) { stop(); clearSel(); return; }
   var c = comboOf(e), id = c && audioActionFor(c); if (!id) return;
   if (ALWAYS[id]) { stop(); ACT[ALWAYS[id]](); return; }
-  if (id === 'aTEnv' || id === 'aTSil') { stop(); ACT.atlTool(id === 'aTEnv' ? 'env' : 'sil'); return; }
+  if (TOOL_KEY[id]) { stop(); ACT.atlTool(TOOL_KEY[id]); return; }
   if (id === 'aPaste') { if (S.clipboard) { stop(); ACT.atlPaste(); } return; }
-  if (NEED_SEL[id] && s) { stop(); ACT[NEED_SEL[id]](); }
+  if (NEED_SEL[id] && s) { stop(); ACT[NEED_SEL[id]](); return; }
+  if (CLIP_SEL[id] && S.sel.length) { stop(); ACT[CLIP_SEL[id]](); }
 }
 
 /* ---------------- マーカー（P.marks。時間順） ---------------- */
@@ -184,6 +196,56 @@ function mkDel(i) { var L = marks(); if (!L[+i]) return; mark(); L.splice(+i, 1)
 export function mkMenu(x, y, i, t) {
   if (i != null) openCx(x, y, [{ h: (marks()[i] && marks()[i].name) || 'マーカー' }, ['名前を変更', 'atlMkRen@' + i], ['削除', 'atlMkDel@' + i]]);
   else openCx(x, y, [['マーカーを追加', 'atlMkAdd@' + t.toFixed(3), keyOf('aMark')]]);
+}
+
+/* ---------------- 再生ヘッドで分割・クリップの範囲・マーカーへ移動 ---------------- */
+function splitHead() {
+  var t = S.t.edit, cs = S.sel.map(C).filter(function (c) { return c && c.start < t && cEnd(c) > t; });
+  var tids = cs.length ? cs.map(function (c) { return c.tr; }) : aTracks().filter(function (x) { return !x.lock; }).map(function (x) { return x.id; });
+  mark(); if (!splitRange(ctx(), tids, t, t).length) { HISTpop(); return toast('再生ヘッドの位置にクリップがありません'); }
+  changed(); sync(S.t.edit, E.playing);
+}
+function selClip(id) {
+  var L = (id ? [C(id)] : S.sel.map(C)).filter(function (c) { return c && T(c.tr) && T(c.tr).kind === 'a'; });
+  if (!L.length) return toast('音声クリップを選んでください');
+  var a = Math.min.apply(null, L.map(function (c) { return c.start; })), b = Math.max.apply(null, L.map(cEnd)), tr = [];
+  L.forEach(function (c) { if (tr.indexOf(c.tr) < 0) tr.push(c.tr); });
+  atl().sel = { a: a, b: b, tr: aTracks().map(function (x) { return x.id; }).filter(function (x) { return tr.indexOf(x) >= 0; }) }; draw();
+}
+function jumpMark(d) {
+  var t = S.t.edit, to = null;
+  marks().forEach(function (m) { var x = m.t; if (d > 0 ? x > t + 1e-3 && (to == null || x < to) : x < t - 1e-3 && (to == null || x > to)) to = x; });
+  if (to == null) return toast(d > 0 ? '後ろにマーカーがありません' : '前にマーカーがありません');
+  setProg(to);
+}
+
+/* ---------------- 右クリックメニュー（レーン） ---------------- */
+/** レーンの右クリック：選択範囲の上・クリップの上・何もないところで項目を変える */
+export function laneMenu(x, y, t, tid, cid) {
+  var s = sel(), it = function (l, a, id) { return [l, a, id ? keyOf(id) : '']; }, L = [];
+  if (s && t >= s.a && t <= s.b && s.tr.indexOf(tid) >= 0) {
+    L.push({ h: '選択範囲' }, it('範囲を再生', 'atlPlaySel', 'aPlaySel'), '-',
+      it('切り取り', 'atlCut', 'aCut'), it('コピー', 'atlCopy', 'aCopy'), it('貼り付け', 'atlPaste', 'aPaste'), '-',
+      it('削除（すき間を残す）', 'atlDel', 'aDel'), it('削除して詰める', 'atlRdel', 'aRdel'), it('無音化', 'atlSil', 'aSil'), it('範囲の端で分割', 'atlSplit', 'aSplit'), it('範囲だけ残す', 'atlKeep', 'aKeep'), '-',
+      it('フェードイン', 'atlFin', 'aFin'), it('フェードアウト', 'atlFout', 'aFout'), it('ノーマライズ', 'atlNorm', 'aNorm'), it('音量…', 'atlGain', 'aGain'), it('逆再生', 'atlRev', 'aRev'), '-',
+      ['選択を解除', 'atlDesel', 'Esc']);
+    return openCx(x, y, L);
+  }
+  var c = cid && C(cid);
+  if (c) {
+    if (S.sel.indexOf(c.id) < 0) { S.sel = [c.id]; draw(); }
+    var on = function (a) { return 'atlOnClip@' + a + '|' + c.id; };
+    L.push({ h: h((M(c.m) || {}).n || 'クリップ') }, it('クリップの範囲を選ぶ', 'atlSelClip@' + c.id, 'aSelClip'), it('再生ヘッドで分割', 'atlSplitHead', 'aSplitHead'), '-',
+      it('切り取り', on('cut2'), 'aCut'), it('コピー', on('copy'), 'aCopy'), it('削除（すき間を残す）', on('delSel'), 'aDel'), it('削除して詰める', on('rdel'), 'aRdel'), '-',
+      ['ノーマライズ', on('weNorm')], ['逆再生', on('weRev'), '', !!c.rev]);
+    if (c.sil && c.sil.length) L.push(['無音化を解除', on('weUnsil')]);
+    if (c.env && c.env.length) L.push(['エンベロープを削除', on('weEnvClr')]);
+    return openCx(x, y, L);
+  }
+  L.push(['ここに再生ヘッドを移動', 'atlHere@' + t.toFixed(3)]);
+  if (S.clipboard) L.push(it('貼り付け', 'atlPaste', 'aPaste'));
+  L.push(it('全体を選ぶ', 'atlSelAll', 'aSelAll'), ['マーカーを追加', 'atlMkAdd@' + t.toFixed(3), keyOf('aMark')], it('再生ヘッドで分割', 'atlSplitHead', 'aSplitHead'));
+  openCx(x, y, L);
 }
 
 export function initOps() { document.addEventListener('keydown', onKey, true); }

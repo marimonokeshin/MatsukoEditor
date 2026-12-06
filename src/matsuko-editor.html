@@ -5115,6 +5115,23 @@ function init$D() {
     ["aMark", "オーディオ", "マーカーを追加", ["M"]],
     ["aTEnv", "オーディオ", "エンベロープの道具", ["E"]],
     ["aTSil", "オーディオ", "無音化の道具", ["B"]],
+    ["aSplitHead", "オーディオ", "再生ヘッドで分割（選んだクリップ、なければすべての音声トラック）", ["S"]],
+    ["aFin", "オーディオ", "選択範囲をフェードイン", ["Shift+I"]],
+    ["aFout", "オーディオ", "選択範囲をフェードアウト", ["Shift+O"]],
+    ["aNorm", "オーディオ", "選択範囲をノーマライズ", ["Shift+N"]],
+    ["aGain", "オーディオ", "選択範囲の音量…", ["Shift+G"]],
+    ["aRev", "オーディオ", "選択範囲を逆再生", ["Shift+R"]],
+    ["aSelClip", "オーディオ", "選んだクリップの範囲を選ぶ", ["Shift+A"]],
+    ["aLoop", "オーディオ", "ループ再生のオン／オフ", ["L"]],
+    ["aStop", "オーディオ", "止めて再生を始めた位置へ", ["Shift+Enter"]],
+    ["aMkPrev", "オーディオ", "前のマーカーへ", [","]],
+    ["aMkNext", "オーディオ", "次のマーカーへ", ["."]],
+    ["aZin", "オーディオ", "タイムラインを拡大", ["+", "=", ";"]],
+    ["aZout", "オーディオ", "タイムラインを縮小", ["-"]],
+    ["aZfit", "オーディオ", "タイムライン全体を表示", ["\\", "¥"]],
+    ["aMix", "オーディオ", "ミキサーを開く／たたむ", ["X"]],
+    ["aTSel", "オーディオ", "選択の道具", ["V"]],
+    ["aTSplit", "オーディオ", "分割の道具", ["C"]],
     ["open", "ファイル", "プロジェクトを開く", ["Ctrl+O"]],
     ["save", "ファイル", "保存", ["Ctrl+S"]],
     ["saveAs", "ファイル", "名前を付けて保存", ["Ctrl+Shift+S"]],
@@ -11168,7 +11185,7 @@ function boundsOf(c, ar) {
   r.b = x1 < 0 ? 0 : [x0 / r.w, y0 / r.h, (x1 - x0 + 1) / r.w, (y1 - y0 + 1) / r.h];
   return r.b || null;
 }
-function selClip() {
+function selClip$1() {
   var c = C(S.sel[0]);
   return editable(c) && S.t.edit >= c.start - 1e-9 && S.t.edit < cEnd(c) ? c : null;
 }
@@ -11203,7 +11220,7 @@ function drawSel() {
   GEO = null;
   if (!onPage() || E.playing) return;
   if (document.body.classList.contains("cpkpicking")) return;
-  var c = selClip();
+  var c = selClip$1();
   if (!c) return;
   [].forEach.call(document.querySelectorAll("canvas[data-progtop]"), function(o) {
     var base = o.previousElementSibling;
@@ -11445,7 +11462,7 @@ function onDown$3(e) {
   var cv = e.target.closest && e.target.closest("canvas[data-prog]");
   if (!cv) return;
   var f = fracOf(cv, e);
-  var hd = handleAt(f), sc0 = selClip();
+  var hd = handleAt(f), sc0 = selClip$1();
   if (hd && sc0 && hd !== "m") {
     e.preventDefault();
     return dragHandle(sc0, hd, f, e);
@@ -11533,7 +11550,7 @@ function init$q() {
   var setAlt = function(v) {
     if (ALT === v) return;
     ALT = v;
-    if (onPage() && selClip()) redrawProg();
+    if (onPage() && selClip$1()) redrawProg();
   };
   addEventListener("keydown", function(e) {
     if (e.key === "Alt") setAlt(true);
@@ -11556,7 +11573,7 @@ var RG = null;
 function rotGesture(phase, deg) {
   if (phase === "start") {
     if (!onPage() || ED) return false;
-    var c = selClip();
+    var c = selClip$1();
     if (!c) return false;
     RG = { c, r0: propVal(c, "rot"), moved: false };
     return true;
@@ -13361,7 +13378,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.25.0（ブラウザ版）"], ["更新日時", "2026/12/06 14:42"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.25.0（ブラウザ版）"], ["更新日時", "2026/12/06 14:58"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -20476,6 +20493,29 @@ function playSel() {
 }
 function opsActs() {
   return {
+    atlSplitHead: splitHead,
+    atlSelClip: function(v) {
+      selClip(v);
+    },
+    atlMkPrev: function() {
+      jumpMark(-1);
+    },
+    atlMkNext: function() {
+      jumpMark(1);
+    },
+    /* 右クリックメニューから：クリップを選んでから、クリップの操作（clipPanel.ts など）をする */
+    atlOnClip: function(v) {
+      var q = String(v).split("|"), c = C(q[1]);
+      if (!c || !ACT[q[0]]) return;
+      S.sel = [c.id];
+      ACT[q[0]]();
+    },
+    atlHere: function(v) {
+      setProg(Math.max(0, +v || 0));
+    },
+    atlDesel: function() {
+      clearSel();
+    },
     atlLoop: function() {
       var a = atl();
       a.loop = !a.loop;
@@ -20661,8 +20701,10 @@ function onSelField(k, v) {
   else s.b = Math.max(s.a + 1e-3, Math.min(d, s.a + t));
   draw();
 }
-var NEED_SEL = { aDel: "atlDel", aRdel: "atlRdel", aSil: "atlSil", aSplit: "atlSplit", aKeep: "atlKeep", aCut: "atlCut", aCopy: "atlCopy" };
-var ALWAYS = { aPlaySel: "atlPlaySel", aSelAll: "atlSelAll", aMark: "atlMkAdd" };
+var NEED_SEL = { aDel: "atlDel", aRdel: "atlRdel", aSil: "atlSil", aSplit: "atlSplit", aKeep: "atlKeep", aCut: "atlCut", aCopy: "atlCopy", aFin: "atlFin", aFout: "atlFout", aNorm: "atlNorm", aGain: "atlGain", aRev: "atlRev" };
+var CLIP_SEL = { aDel: "delSel", aRdel: "rdel", aCopy: "copy", aCut: "cut2" };
+var ALWAYS = { aPlaySel: "atlPlaySel", aSelAll: "atlSelAll", aMark: "atlMkAdd", aSplitHead: "atlSplitHead", aSelClip: "atlSelClip", aLoop: "atlLoop", aStop: "atlStop", aMkPrev: "atlMkPrev", aMkNext: "atlMkNext", aZin: "atlZin", aZout: "atlZout", aZfit: "atlZfit", aMix: "atlMix" };
+var TOOL_KEY = { aTEnv: "env", aTSil: "sil", aTSel: "sel", aTSplit: "split" };
 function onKey$2(e) {
   if (S.page !== "audio") return;
   var ae = document.activeElement;
@@ -20685,9 +20727,9 @@ function onKey$2(e) {
     ACT[ALWAYS[id]]();
     return;
   }
-  if (id === "aTEnv" || id === "aTSil") {
+  if (TOOL_KEY[id]) {
     stop();
-    ACT.atlTool(id === "aTEnv" ? "env" : "sil");
+    ACT.atlTool(TOOL_KEY[id]);
     return;
   }
   if (id === "aPaste") {
@@ -20700,6 +20742,11 @@ function onKey$2(e) {
   if (NEED_SEL[id] && s) {
     stop();
     ACT[NEED_SEL[id]]();
+    return;
+  }
+  if (CLIP_SEL[id] && S.sel.length) {
+    stop();
+    ACT[CLIP_SEL[id]]();
   }
 }
 function marks() {
@@ -20756,6 +20803,112 @@ function mkDel(i) {
 function mkMenu(x, y, i, t) {
   if (i != null) openCx(x, y, [{ h: marks()[i] && marks()[i].name || "マーカー" }, ["名前を変更", "atlMkRen@" + i], ["削除", "atlMkDel@" + i]]);
   else openCx(x, y, [["マーカーを追加", "atlMkAdd@" + t.toFixed(3), keyOf$3("aMark")]]);
+}
+function splitHead() {
+  var t = S.t.edit, cs = S.sel.map(C).filter(function(c) {
+    return c && c.start < t && cEnd$1(c) > t;
+  });
+  var tids = cs.length ? cs.map(function(c) {
+    return c.tr;
+  }) : aTracks$2().filter(function(x) {
+    return !x.lock;
+  }).map(function(x) {
+    return x.id;
+  });
+  mark();
+  if (!splitRange(ctx(), tids, t, t).length) {
+    HISTpop();
+    return toast("再生ヘッドの位置にクリップがありません");
+  }
+  changed();
+  sync$1(S.t.edit, E.playing);
+}
+function selClip(id) {
+  var L = (id ? [C(id)] : S.sel.map(C)).filter(function(c) {
+    return c && T(c.tr) && T(c.tr).kind === "a";
+  });
+  if (!L.length) return toast("音声クリップを選んでください");
+  var a = Math.min.apply(null, L.map(function(c) {
+    return c.start;
+  })), b = Math.max.apply(null, L.map(cEnd$1)), tr = [];
+  L.forEach(function(c) {
+    if (tr.indexOf(c.tr) < 0) tr.push(c.tr);
+  });
+  atl().sel = { a, b, tr: aTracks$2().map(function(x) {
+    return x.id;
+  }).filter(function(x) {
+    return tr.indexOf(x) >= 0;
+  }) };
+  draw();
+}
+function jumpMark(d) {
+  var t = S.t.edit, to = null;
+  marks().forEach(function(m) {
+    var x = m.t;
+    if (d > 0 ? x > t + 1e-3 && (to == null || x < to) : x < t - 1e-3 && (to == null || x > to)) to = x;
+  });
+  if (to == null) return toast(d > 0 ? "後ろにマーカーがありません" : "前にマーカーがありません");
+  setProg(to);
+}
+function laneMenu(x, y, t, tid, cid) {
+  var s = sel$1(), it = function(l, a, id) {
+    return [l, a, id ? keyOf$3(id) : ""];
+  }, L = [];
+  if (s && t >= s.a && t <= s.b && s.tr.indexOf(tid) >= 0) {
+    L.push(
+      { h: "選択範囲" },
+      it("範囲を再生", "atlPlaySel", "aPlaySel"),
+      "-",
+      it("切り取り", "atlCut", "aCut"),
+      it("コピー", "atlCopy", "aCopy"),
+      it("貼り付け", "atlPaste", "aPaste"),
+      "-",
+      it("削除（すき間を残す）", "atlDel", "aDel"),
+      it("削除して詰める", "atlRdel", "aRdel"),
+      it("無音化", "atlSil", "aSil"),
+      it("範囲の端で分割", "atlSplit", "aSplit"),
+      it("範囲だけ残す", "atlKeep", "aKeep"),
+      "-",
+      it("フェードイン", "atlFin", "aFin"),
+      it("フェードアウト", "atlFout", "aFout"),
+      it("ノーマライズ", "atlNorm", "aNorm"),
+      it("音量…", "atlGain", "aGain"),
+      it("逆再生", "atlRev", "aRev"),
+      "-",
+      ["選択を解除", "atlDesel", "Esc"]
+    );
+    return openCx(x, y, L);
+  }
+  var c = cid && C(cid);
+  if (c) {
+    if (S.sel.indexOf(c.id) < 0) {
+      S.sel = [c.id];
+      draw();
+    }
+    var on = function(a) {
+      return "atlOnClip@" + a + "|" + c.id;
+    };
+    L.push(
+      { h: h((M(c.m) || {}).n || "クリップ") },
+      it("クリップの範囲を選ぶ", "atlSelClip@" + c.id, "aSelClip"),
+      it("再生ヘッドで分割", "atlSplitHead", "aSplitHead"),
+      "-",
+      it("切り取り", on("cut2"), "aCut"),
+      it("コピー", on("copy"), "aCopy"),
+      it("削除（すき間を残す）", on("delSel"), "aDel"),
+      it("削除して詰める", on("rdel"), "aRdel"),
+      "-",
+      ["ノーマライズ", on("weNorm")],
+      ["逆再生", on("weRev"), "", !!c.rev]
+    );
+    if (c.sil && c.sil.length) L.push(["無音化を解除", on("weUnsil")]);
+    if (c.env && c.env.length) L.push(["エンベロープを削除", on("weEnvClr")]);
+    return openCx(x, y, L);
+  }
+  L.push(["ここに再生ヘッドを移動", "atlHere@" + t.toFixed(3)]);
+  if (S.clipboard) L.push(it("貼り付け", "atlPaste", "aPaste"));
+  L.push(it("全体を選ぶ", "atlSelAll", "aSelAll"), ["マーカーを追加", "atlMkAdd@" + t.toFixed(3), keyOf$3("aMark")], it("再生ヘッドで分割", "atlSplitHead", "aSplitHead"));
+  openCx(x, y, L);
 }
 function initOps() {
   document.addEventListener("keydown", onKey$2, true);
@@ -22004,7 +22157,16 @@ function onKeyIn(e) {
   }
 }
 function onCx(e) {
-  if (S.page !== "audio" || !e.target.closest || !e.target.closest("[data-atlrul]")) return;
+  if (S.page !== "audio" || !e.target.closest) return;
+  var ln = e.target.closest("[data-atlln]");
+  if (ln && !e.target.closest("[data-alane]")) {
+    e.preventDefault();
+    e.stopPropagation();
+    var ce = e.target.closest("[data-atlc]");
+    laneMenu(e.clientX, e.clientY, Math.max(0, tAt(e)), ln.dataset.atlln, ce ? ce.dataset.atlc : null);
+    return;
+  }
+  if (!e.target.closest("[data-atlrul]")) return;
   e.preventDefault();
   e.stopPropagation();
   var mk = e.target.closest("[data-atlmk]");

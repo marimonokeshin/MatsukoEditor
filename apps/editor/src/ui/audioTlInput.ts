@@ -2,7 +2,7 @@
 /* オーディオページの音声タイムライン（docs/audio-timeline-plan.md の段階 A・B）：マウス・ホイール・ボタン。
    描画は audioTl.ts。クリップの操作と道具は audioTlClip.ts。オートメーションの点の編集は mixer.ts */
 import { P, T } from './project';
-import { initOps, mkMenu, mkRename, onPlayHead, onPlayStart, onSelField, sortMarks } from './audioTlOps';
+import { initOps, laneMenu, mkMenu, mkRename, onPlayHead, onPlayStart, onSelField, sortMarks } from './audioTlOps';
 import { S } from './state';
 import { changed, mark, HIST } from './store';
 import { draw } from './render';
@@ -159,7 +159,14 @@ function onKeyIn(e) {
 }
 /* 目盛りの右クリック：マーカーのメニュー */
 function onCx(e) {
-  if (S.page !== 'audio' || !e.target.closest || !e.target.closest('[data-atlrul]')) return;
+  if (S.page !== 'audio' || !e.target.closest) return;
+  var ln = e.target.closest('[data-atlln]');
+  if (ln && !e.target.closest('[data-alane]')) {
+    e.preventDefault(); e.stopPropagation();
+    var ce = e.target.closest('[data-atlc]');
+    laneMenu(e.clientX, e.clientY, Math.max(0, tAt(e)), ln.dataset.atlln, ce ? ce.dataset.atlc : null); return;
+  }
+  if (!e.target.closest('[data-atlrul]')) return;
   e.preventDefault(); e.stopPropagation();
   var mk = e.target.closest('[data-atlmk]');
   mkMenu(e.clientX, e.clientY, mk ? +mk.dataset.atlmk : null, Math.max(0, tAt(e)));
