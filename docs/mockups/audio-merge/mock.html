@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>オーディオ統合案</title>
+<style>
+:root{--bg0:#1b1b1b;--bg1:#252525;--bg2:#2c2c2c;--bg3:#323232;--bg4:#3e3e3e;--ln:#141414;--dv:#383838;--bd:#5a5a5a;--tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--ac:#378ef0;--ok:#33ab84;--wn:#f29423;--er:#ec5b62;--lane:#202020;--page:#121212}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:900px;background:var(--bg1);color:var(--tx);font:11px/1.4 "Noto Sans CJK JP","Noto Sans JP",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+.top{height:32px;display:flex;align-items:center;gap:18px;padding:0 14px;background:var(--bg1);border-bottom:1px solid var(--ln)}
+.top .logo{color:var(--ac);font-weight:700;font-size:12px}.top .t{position:absolute;left:0;right:0;text-align:center;pointer-events:none;font-weight:700}
+.top .sv{margin-left:auto;color:var(--ok);font-size:10px}
+.main{flex:1;display:flex;min-height:0}
+.left{width:248px;background:var(--bg1);border-right:1px solid var(--ln);display:flex;flex-direction:column}
+.ph{height:30px;display:flex;align-items:center;padding:0 12px;font-weight:700;border-bottom:1px solid var(--ln)}
+.ph .r{margin-left:auto;font-weight:400;color:var(--mu)}
+.prev{margin:10px;height:128px;background:#000;border-radius:3px;position:relative;overflow:hidden}
+.prev .img{position:absolute;inset:0;background:linear-gradient(160deg,#30475e 0%,#1d2b38 55%,#121a22 100%)}
+.prev .sub{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:#fff;font-size:11px;text-shadow:0 1px 2px #000}
+.prev .tc{position:absolute;left:5px;top:4px;color:#ddd;font-size:9px}
+.lines{flex:1;overflow:hidden;padding:4px 8px}
+.ln{display:flex;gap:8px;padding:7px 6px;border-radius:3px;color:var(--tx2);margin-bottom:2px}
+.ln i{font-style:normal;color:var(--mu);width:16px;text-align:right;flex:none}
+.ln .ls{margin-left:auto;flex:none;font-size:9px;color:var(--ok)}
+.ln.done{color:var(--mu)}
+.ln.cur{background:color-mix(in srgb,var(--er) 22%,var(--bg1));color:var(--tx);outline:1px solid color-mix(in srgb,var(--er) 60%,transparent)}
+.ln.cur .ls{color:var(--er)}
+.center{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg0)}
+.hdr{height:30px;display:flex;align-items:center;padding:0 12px;gap:10px;background:var(--bg1);border-bottom:1px solid var(--ln)}
+.hdr .nm{font-weight:700}
+.grow{flex:1}
+.lu b{color:var(--ok)}
+.sel{height:22px;border:1px solid var(--bd);border-radius:3px;padding:0 22px 0 8px;display:inline-flex;align-items:center;color:var(--tx2);position:relative;background:var(--bg2)}
+.sel:after{content:"";position:absolute;right:8px;top:8px;border:4px solid transparent;border-top-color:var(--tx2)}
+.tp{height:40px;display:flex;align-items:center;padding:0 12px;gap:6px;background:var(--bg1);border-bottom:1px solid var(--ln)}
+.tcb{color:var(--ac);font-size:13px;width:110px}
+.tcb.rec{color:var(--er)}
+.ib{width:26px;height:24px;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;color:var(--tx2)}
+.ib.play{background:var(--bg3);width:30px}
+.ib.recb{width:30px;background:var(--er);color:#fff}
+.ib.recb span{width:10px;height:10px;border-radius:50%;background:#fff}
+.vsep{width:1px;height:18px;background:var(--dv);margin:0 6px}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:3px;overflow:hidden}
+.seg span{padding:3px 9px;color:var(--tx2)}.seg span.on{background:var(--ac);color:#fff}
+.b{height:22px;border:1px solid var(--bd);border-radius:3px;padding:0 9px;display:inline-flex;align-items:center;color:var(--tx2)}
+.b.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.chk{display:inline-flex;align-items:center;gap:5px;color:var(--tx2)}
+.chk i{width:12px;height:12px;border-radius:2px;background:var(--ac);display:inline-block;position:relative}
+.chk i:after{content:"";position:absolute;left:4px;top:1px;width:3px;height:7px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.tl{flex:1;display:flex;min-height:0;position:relative}
+.th{width:200px;background:var(--bg1);border-right:1px solid var(--ln);flex:none}
+.lanes{flex:1;position:relative;overflow:hidden;background:var(--bg0)}
+.ruler{height:22px;border-bottom:1px solid var(--ln);background:var(--bg1);position:relative}
+.ruler span{position:absolute;top:5px;font-size:9px;color:var(--mu);border-left:1px solid var(--bd);padding-left:3px;height:16px}
+.trh{display:flex;align-items:center;gap:5px;padding:0 8px;border-bottom:1px solid var(--ln)}
+.trh .id{width:20px;color:var(--tx2)}
+.trh .n{color:var(--tx2);flex:1;white-space:nowrap;overflow:hidden}
+.sm{width:17px;height:16px;border:1px solid var(--bd);border-radius:2px;font-size:9px;display:inline-flex;align-items:center;justify-content:center;color:var(--tx2)}
+.sm.r{border-color:var(--er);color:var(--er)}
+.sm.r.on{background:var(--er);color:#fff}
+.im{width:5px;height:22px;background:#111;border-radius:1px;position:relative;overflow:hidden}
+.im i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(to top,var(--ok) 0 70%,var(--wn) 70% 88%,var(--er) 88%)}
+.lane{border-bottom:1px solid var(--ln);position:relative}
+.clip{position:absolute;top:3px;bottom:3px;border-radius:3px;overflow:hidden;padding:2px 5px;font-size:9px;color:#fff}
+.v{background:#5a4ea8}.a{background:#2b7a63}.m{background:#2d6797}
+.rc{background:color-mix(in srgb,var(--er) 55%,#3a1416);outline:1px solid var(--er)}
+.clip canvas{position:absolute;left:0;right:0;bottom:0;width:100%;height:70%}
+.ph2{position:absolute;top:0;bottom:0;width:1px;background:var(--er)}
+.ph2:before{content:"";position:absolute;top:0;left:-5px;border:5px solid transparent;border-top:7px solid var(--er)}
+.pr{position:absolute;top:22px;bottom:0;background:rgba(236,91,98,.06);border-left:1px dashed rgba(236,91,98,.6)}
+.mix{height:330px;border-top:1px solid var(--ln);background:var(--bg1);display:flex;flex:none}
+.st{width:86px;border-right:1px solid var(--ln);padding:6px 5px 8px;display:flex;flex-direction:column;align-items:stretch;gap:3px}
+.st.sel2{background:color-mix(in srgb,var(--ac) 14%,var(--bg1));outline:1px solid var(--ac);outline-offset:-1px}
+.st .nm{background:var(--bg3);border-radius:2px;text-align:center;font-weight:700;padding:2px 0}
+.st .lb{font-size:9px;color:var(--mu);margin-top:2px}
+.slot{border:1px dashed var(--bd);border-radius:2px;height:16px;font-size:9px;display:flex;align-items:center;justify-content:center;color:var(--mu)}
+.slot.f{border-style:solid;background:var(--bg3);color:var(--tx2);justify-content:flex-start;padding:0 4px}
+.slot.in{border-style:solid;border-color:var(--er);color:var(--tx2);justify-content:flex-start;padding:0 4px;background:color-mix(in srgb,var(--er) 12%,var(--bg1))}
+.up{height:130px;overflow:hidden;display:flex;flex-direction:column;gap:3px;flex:none}.fd{height:96px;flex:none;display:flex;gap:5px;justify-content:center;align-items:stretch;margin-top:4px;position:relative}
+.scale{font-size:8px;color:var(--mu);display:flex;flex-direction:column;justify-content:space-between;text-align:right;width:14px}
+.rail{width:3px;background:#111;position:relative;border-radius:2px}
+.cap{position:absolute;left:-8px;width:19px;height:12px;background:#9a9a9a;border-radius:2px;border-top:1px solid #ccc}
+.mt{display:flex;gap:2px}.mt i{width:4px;background:#111;position:relative;border-radius:1px;overflow:hidden}
+.mt i b{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(to top,var(--ok) 0 72%,var(--wn) 72% 88%,var(--er) 88%)}
+.db{text-align:center;color:var(--tx2);font-size:9px}
+.ms{display:flex;gap:3px;justify-content:center}
+.knob{display:flex;align-items:center;gap:5px;padding-left:4px}
+.knob i{width:16px;height:16px;border-radius:50%;border:2px solid var(--bd);border-top-color:var(--ac)}
+.right{width:226px;background:var(--bg1);border-left:1px solid var(--ln);display:flex;flex-direction:column}
+.tabs2{height:30px;display:flex;border-bottom:1px solid var(--ln)}
+.tabs2 span{padding:0 12px;display:flex;align-items:center;color:var(--mu)}
+.tabs2 span.on{color:var(--tx);font-weight:700;box-shadow:inset 0 -2px var(--ac)}
+.sec{padding:10px 12px;border-bottom:1px solid var(--ln)}
+.sec h4{font-size:11px;margin-bottom:8px}
+.row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.row .k{width:64px;white-space:nowrap;color:var(--tx2)}
+.row .sel{flex:1}
+.tk{display:flex;align-items:center;gap:7px;padding:7px 6px;border-radius:3px;margin-bottom:3px;background:var(--bg2)}
+.tk.on{background:color-mix(in srgb,var(--ac) 24%,var(--bg1));outline:1px solid var(--ac)}
+.tk .no{font-weight:700;width:48px;white-space:nowrap}
+.tk canvas{flex:1;height:18px;width:60px}
+.tk .d{color:var(--mu);font-size:9px;width:34px;text-align:right}
+.star{color:var(--wn)}
+.bot{height:32px;display:flex;background:var(--bg1);border-top:1px solid var(--ln)}
+.bot span{flex:1;display:flex;align-items:center;justify-content:center;color:var(--mu)}
+.bot span.on{color:var(--tx);font-weight:700;box-shadow:inset 0 2px var(--ac)}
+.recdot{display:inline-flex;align-items:center;gap:5px;color:var(--er);font-weight:700}
+.recdot i{width:8px;height:8px;border-radius:50%;background:var(--er)}
+
+.left,.right{position:relative;flex:none}
+.rz{position:absolute;top:0;bottom:0;width:7px;z-index:5;display:flex;align-items:center;justify-content:center}
+.left .rz{right:-4px}.right .rz{left:-4px}
+.rz i{width:3px;height:28px;border-radius:2px;background:var(--bd);box-shadow:0 0 0 1px var(--bg1)}
+.rz.act i{background:var(--ac);height:100%;width:2px;border-radius:0}
+.cb{width:18px;height:18px;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;color:var(--tx2);margin-left:8px}
+.cb:hover{background:var(--bg3)}
+.left.col{width:30px}.left.col>*:not(.rail2){display:none}
+.rail2{display:none}.left.col .rail2{display:flex;flex-direction:column;align-items:center;padding-top:6px;gap:10px;color:var(--tx2)}
+.rail2 .vt{writing-mode:vertical-rl;letter-spacing:2px;font-weight:700}
+.vw{display:inline-flex;border:1px solid var(--bd);border-radius:3px;overflow:hidden;margin-left:14px}
+.vw span{padding:2px 9px;color:var(--tx2)}.vw span.on{background:var(--bg4);color:var(--tx)}
+.big{flex:1;display:none;flex-direction:column;background:var(--page);min-height:0}
+body.pv .tl{display:none}body.pv .big{display:flex}body.pv .left .prev{display:none}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:14px}
+.scr{height:100%;aspect-ratio:16/9;max-width:100%;position:relative;border-radius:3px;overflow:hidden;background:linear-gradient(160deg,#30475e 0%,#1d2b38 55%,#121a22 100%)}
+.scr .tc{position:absolute;left:10px;top:8px;color:#ddd;font-size:11px}
+.scr .rb{position:absolute;right:10px;top:8px;color:#fff;background:var(--er);border-radius:3px;padding:1px 7px;font-weight:700}
+.scr .now{position:absolute;left:0;right:0;bottom:46px;text-align:center;color:#fff;font-size:22px;text-shadow:0 1px 3px #000}
+.scr .nx{position:absolute;left:0;right:0;bottom:20px;text-align:center;color:rgba(255,255,255,.5);font-size:13px}
+.strip{height:44px;flex:none;background:var(--bg1);border-top:1px solid var(--ln);position:relative;overflow:hidden}
+.strip .seg2{position:absolute;top:10px;height:24px;border-radius:3px}
+.strip .ph3{position:absolute;top:0;bottom:0;width:1px;background:var(--er)}
+.cd{position:absolute;inset:0;display:none}
+.tp>*,.hdr>*{white-space:nowrap;flex-shrink:0}.tp .grow,.hdr .grow{flex-shrink:1;min-width:4px}.tp,.hdr{overflow:hidden}
+</style></head><body>
+<div class="top"><span class="logo">Matsuko Editor</span><span>ファイル</span><span>編集</span><span>表示</span><span>プロジェクト</span><span>ヘルプ</span><span class="t">新規プロジェクト</span><span class="sv">● このブラウザに自動保存</span></div>
+<div class="main">
+ <div class="left" id="left"><div class="rz"><i></i></div>
+  <div class="rail2"><span class="cb">»</span><span class="vt">台本</span></div><div class="ph">台本<span class="r">4 / 9</span><span class="cb">«</span></div>
+  <div class="prev"><div class="img"></div><span class="tc">00:00:15:18</span><div class="sub">駅前の商店街は、朝七時に動き出す。</div></div>
+  <div class="lines" id="lines"></div>
+ </div>
+ <div class="rz" style="display:none"></div><div class="center">
+  <div class="hdr"><span class="recdot"><i></i>録音中</span><span style="color:var(--mu)">録音先：A1・台本 4 行目</span><span class="vw"><span class="vtl">タイムライン</span><span class="vpv">プレビュー</span></span><span class="grow"></span>
+   <span class="lu">マスター <b>−14.2 LUFS</b></span><span class="sel">目標 YouTube・配信 −14</span></div>
+  <div class="tp"><span class="tcb rec">00:00:15:18</span>
+   <span class="grow"></span>
+   <span class="ib">[</span><span class="ib">]</span><span class="vsep"></span>
+   <span class="ib">⏮</span><span class="ib">◀</span><span class="ib play">■</span><span class="ib recb"><span></span></span><span class="ib">▶</span><span class="ib">⏭</span>
+   <span class="vsep"></span>
+   <span class="seg"><span class="on">動画に合わせて</span><span>自由に</span></span>
+   <span class="chk"><i></i>カウントイン</span>
+   <span class="grow"></span>
+   <span class="b on">スナップ</span><span class="sel">オートメーション：なし</span></div>
+  <div class="big"><div class="stage"><div class="scr"><span class="tc">00:00:15:18</span><span class="rb">● REC</span><div class="now">駅前の商店街は、朝七時に動き出す。</div><div class="nx">パン屋の前には、もう行列ができていた。</div></div></div><div class="strip" id="strip"></div></div>
+  <div class="tl">
+   <div class="th" id="th"></div>
+   <div class="lanes" id="lanes"><div class="ruler" id="ruler"></div></div>
+  </div>
+  <div class="mix" id="mix"></div>
+ </div>
+ <div class="right"><div class="rz"><i></i></div>
+  <div class="tabs2"><span>トラック</span><span class="on">テイク</span><span class="grow"></span><span style="color:var(--tx2)">A1</span></div>
+  <div class="sec"><h4>台本 4 行目</h4><div id="takes"></div>
+   <div style="display:flex;gap:6px;margin-top:8px"><span class="b">試聴</span><span class="b">削除</span><span class="grow"></span><span class="b on">採用</span></div></div>
+  <div class="sec"><h4>台本 3 行目</h4><div id="takes2"></div></div>
+  <div class="sec"><h4>入力</h4>
+   <div class="row"><span class="k">デバイス</span><span class="sel">USB マイク</span></div>
+   <div class="row"><span class="k">チャンネル</span><span class="sel">1（モノラル）</span></div>
+   <div class="row"><span class="k">モニター</span><span class="sel">録音中のみ</span></div>
+  </div>
+  <div class="grow"></div>
+  <div class="sec" style="border-bottom:0;border-top:1px solid var(--ln)"><span class="b" style="width:100%;justify-content:center">タイムラインに配置</span></div>
+ </div>
+</div>
+<div class="bot"><span>メディア</span><span>台本</span><span>カット</span><span>編集</span><span>エフェクト</span><span class="on">オーディオ</span><span>出力</span></div>
+<script>
+const Q=new URLSearchParams(location.search);const LW=+(Q.get('lw')||248),RW=+(Q.get('rw')||226);
+if(Q.get('pv'))document.body.classList.add('pv');
+document.querySelector(Q.get('pv')?'.vpv':'.vtl').classList.add('on');
+const lf=document.getElementById('left');if(Q.get('col'))lf.classList.add('col');else lf.style.width=LW+'px';
+document.querySelector('.right').style.width=RW+'px';
+if(Q.get('act'))document.querySelector('.'+Q.get('act')+' .rz').classList.add('act');
+
+let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+const L=['オープニング','この町に暮らして、もう十年になる。','毎朝、同じ道を歩いて仕事に向かう。','駅前の商店街は、朝七時に動き出す。','パン屋の前には、もう行列ができていた。','店主の佐々木さんは、四十年この店を続けている。','「毎日同じことの繰り返しですよ」','そう言って、彼は笑った。','エンディング'];
+document.getElementById('lines').innerHTML=L.map((t,i)=>{const c=i<3?'done':i==3?'cur':'';const st=i<3?'✓':i==3?'●':'';return `<div class="ln ${c}"><i>${i+1}</i><span>${t}</span><span class="ls">${st}</span></div>`}).join('');
+const tracks=[['V2','',30,0],['V1','映像',52,0],['A1','ナレーション',64,1],['A2','インタビュー',52,0],['A3','BGM',52,0]];
+const th=document.getElementById('th');th.innerHTML='<div style="height:22px;border-bottom:1px solid var(--ln);background:var(--bg1);padding:4px 8px;color:var(--ac)">00:00:15:18</div>'+tracks.map(t=>{const a=t[0][0]=='A';return `<div class="trh" style="height:${t[2]}px"><span class="id">${t[0]}</span><span class="n">${t[1]}</span>${a?`<span class="sm r${t[3]?' on':''}">R</span><span class="sm">M</span><span class="sm">S</span>${t[3]?'<span class="im"><i style="height:62%"></i></span>':'<span class="im"></span>'}`:'<span class="sm"><svg width="10" height="8"><ellipse cx="5" cy="4" rx="4.5" ry="3" fill="none" stroke="#c8c8c8"/><circle cx="5" cy="4" r="1.4" fill="#c8c8c8"/></svg></span><span class="sm"><svg width="8" height="9"><rect x="0.5" y="4" width="7" height="4.5" fill="#c8c8c8"/><path d="M2 4V2.5a2 2 0 0 1 4 0V4" fill="none" stroke="#c8c8c8"/></svg></span>'}</div>`}).join('');
+const ln=document.getElementById('lanes');const W=1440-(Q.get('col')?30:LW)-RW-200;const px=W/24;
+document.getElementById('ruler').innerHTML=Array.from({length:12},(_,i)=>`<span style="left:${i*2*px}px">00:00:${String(i*2).padStart(2,'0')}:00</span>`).join('');
+const clips={V2:[],V1:[[0,9.5,'v','街の朝.mp4'],[9.5,19,'v','商店街.mp4'],[19,24,'v','パン屋.mp4']],A1:[[0.6,3.4,'a','台本1_テイク1'],[4,7.4,'a','台本2_テイク2'],[8.2,12.6,'a','台本3_テイク3'],[12.9,15.6,'rc','● 台本4_テイク3']],A2:[[16,23,'m','インタビュー.wav']],A3:[[0,24,'m','bgm_morning.mp3']]};
+let y=22;tracks.forEach(t=>{const d=document.createElement('div');d.className='lane';d.style.height=t[2]+'px';(clips[t[0]]||[]).forEach(c=>{const e=document.createElement('div');e.className='clip '+c[2];e.style.left=c[0]*px+'px';e.style.width=(c[1]-c[0])*px+'px';e.textContent=c[3];if(t[0][0]=='A'){const cv=document.createElement('canvas');e.appendChild(cv);requestAnimationFrame(()=>wave(cv,t[0]=='A3'?.45:.9))}d.appendChild(e)});ln.appendChild(d)});
+const p=15.6*px;ln.insertAdjacentHTML('beforeend',`<div class="pr" style="left:${12.9*px}px;width:${(15.6-12.9)*px}px"></div><div class="ph2" style="left:${p}px"></div>`);
+function wave(cv,amp){const r=cv.getBoundingClientRect();cv.width=r.width*2;cv.height=r.height*2;const g=cv.getContext('2d');g.fillStyle='rgba(255,255,255,.55)';const h=cv.height/2;let e=.5;for(let x=0;x<cv.width;x+=2){e+=(rnd()-.5)*.35;e=Math.max(.08,Math.min(1,e));const a=h*amp*e*(.5+rnd()*.5);g.fillRect(x,h-a,1.6,a*2)}}
+function takes(id,n,on,ds){const el=document.getElementById(id);el.innerHTML=Array.from({length:n},(_,i)=>`<div class="tk${i==on?' on':''}"><span class="no">テイク ${n-i}</span><canvas></canvas><span class="d">${ds[i]}</span>${i==on?'<span class="star">★</span>':'<span style="width:9px"></span>'}</div>`).join('');el.querySelectorAll('canvas').forEach(c=>wave(c,.85))}
+takes('takes',3,1,['録音中','0:04.1','0:04.6']);takes('takes2',3,0,['0:04.4','0:04.9','0:05.2']);
+const strips=[['A1','ナレーション','USB マイク',1,['ノイズ除去','EQ','コンプレッサー'],-3,[78,70]],['A2','インタビュー','',0,['EQ'],-6,[0,0]],['A3','BGM','',0,['EQ','ダッキング'],-12,[44,42]],['声','バス','',0,['ディエッサー','リミッター'],0,[60,55]]];
+const fy=v=>({12:0,6:.16,0:.3,'-6':.44,'-12':.56,'-24':.72,'-40':.9})[v];
+const fdr=(db,m)=>`<div class="fd"><div class="scale"><span>+12</span><span>+6</span><span>0</span><span>−6</span><span>−12</span><span>−24</span><span>−40</span></div><div class="rail"><div class="cap" style="top:calc(${fy(String(db))*100}% - 6px)"></div></div><div class="mt"><i><b style="height:${m[0]}%"></b></i><i><b style="height:${m[1]}%"></b></i></div></div>`;
+document.getElementById('mix').innerHTML=strips.map((t,i)=>`<div class="st${i==0?' sel2':''}"><div class="nm">${t[0]}</div><div class="up"><div class="lb">入力</div>${t[2]?`<div class="slot in">● ${t[2]}</div>`:'<div class="slot">＋</div>'}<div class="lb">エフェクト</div>${t[4].map(f=>`<div class="slot f">${f}</div>`).join('')}<div class="slot">＋</div></div><div class="knob"><i></i>C</div>${fdr(t[5],t[6])}<div class="db">${t[5]==0?'0.0':(t[5]<0?'−':'')+Math.abs(t[5]).toFixed(1)} dB</div><div class="ms">${t[0]!='声'?`<span class="sm r${t[3]?' on':''}">R</span>`:''}<span class="sm">M</span><span class="sm">S</span></div></div>`).join('')+
+`<div style="width:60px;display:flex;align-items:center;justify-content:center"><div class="slot" style="width:44px;height:40px">＋<br>バス</div></div><div class="grow" style="flex:1"></div><div class="st" style="border-left:1px solid var(--ln);border-right:0;width:92px"><div class="nm">M<div style="font-size:8px;font-weight:400;color:var(--mu)">マスター</div></div><div class="up"><div class="lb">エフェクト</div><div class="slot f">リミッター</div><div class="slot">＋</div></div><div style="height:18px"></div>${fdr(0,[74,71])}<div class="db">0.0 dB</div></div>`;
+</script></body></html>
+<script>
+(function(){const st=document.getElementById('strip');const w=st.getBoundingClientRect().width;const q=w/24;
+const C=[[0.6,3.4,'#2b7a63'],[4,7.4,'#2b7a63'],[8.2,12.6,'#2b7a63'],[12.9,15.6,'#c2474e']];
+st.innerHTML=C.map(c=>`<div class="seg2" style="left:${c[0]*q}px;width:${(c[1]-c[0])*q}px;background:${c[2]}"></div>`).join('')+`<div class="ph3" style="left:${15.6*q}px"></div>`;})();
+</script>
