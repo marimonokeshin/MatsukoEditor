@@ -66,7 +66,11 @@ export function exportLuts(clips) {
   return Object.keys(by).map(function (k) { var b = by[k]; return { clips: b.clips, cube: toCube(buildLut(b.p, cubeOf(b.p))) }; });
 }
 
+var OFF = false;
+/** プレビューの描画を CPU にする（環境設定のビデオと GPU） */
+export function setGpuOff(v) { OFF = !!v; }
 function setup() {
+  if (OFF) return null;
   if (GL || BAD) return GL;
   try {
     GLC = document.createElement('canvas');

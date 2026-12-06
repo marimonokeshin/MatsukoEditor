@@ -190,6 +190,8 @@ pub fn encoder_args(enc: &str, bitrate: u64, fps: Fps) -> Vec<String> {
         }
         "h264_mf" => a.extend(["-b:v", &br, "-rate_control", "cbr"].map(String::from)),
         "libopenh264" => a.extend(["-b:v", &br].map(String::from)),
+        "h264_nvenc" => a.extend(["-preset", "p4", "-b:v", &br].map(String::from)),
+        "h264_amf" => a.extend(["-quality", "speed", "-b:v", &br].map(String::from)),
         _ => a.extend(["-preset", "veryfast", "-b:v", &br].map(String::from)),
     }
     a.extend(["-g", &gop, "-pix_fmt", "yuv420p"].map(String::from));
@@ -198,6 +200,9 @@ pub fn encoder_args(enc: &str, bitrate: u64, fps: Fps) -> Vec<String> {
 
 /// 書き出しに使える H.264 のエンコーダー（好ましい順）
 pub const H264_ENCODERS: &[&str] = &["h264_videotoolbox", "h264_mf", "libopenh264", "libx264"];
+
+/// ハードウェアの H.264 のエンコーダー（NVIDIA・Intel・AMD）。自動では使わず、環境設定で選んだときだけ先に試す
+pub const HW_H264: &[&str] = &["h264_nvenc", "h264_qsv", "h264_amf"];
 
 fn s(v: impl ToString) -> String {
     v.to_string()
@@ -1916,6 +1921,21 @@ mod tests {
     use crate::model::{Track, TrackKind};
 
     /// トランジションのオブジェクトの A・B（画面の transObj.test.ts と同じ）
+    #[test]
+    fn hardware_encoder_args() {
+        let f = Fps { num: 30, den: 1 };
+        let j = encoder_args("h264_nvenc", 8_000_000, f).join(" ");
+        assert!(
+            j.starts_with("-c:v h264_nvenc -preset p4 -b:v 8000000"),
+            "{j}"
+        );
+        let j = encoder_args("h264_amf", 8_000_000, f).join(" ");
+        assert!(j.contains("-quality speed"), "{j}");
+        let j = encoder_args("h264_qsv", 8_000_000, f).join(" ");
+        assert!(j.contains("-c:v h264_qsv -preset veryfast"), "{j}");
+        assert!(HW_H264.iter().all(|e| !H264_ENCODERS.contains(e)));
+    }
+
     #[test]
     fn trans_view_rules() {
         let c = |start: f64, i: f64, o: f64| Clip {

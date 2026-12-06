@@ -21,12 +21,20 @@ import { addTrack } from './editOps';
 
 /** 録音の状態。on：録音中、count：カウントインの残り（秒）、t：録った長さ、lv：音の大きさ（左右） */
 export var RC = { on: false, count: 0, t: 0, lv: [0, 0], devs: null, dev: '', at: null, row: null, play: null, playId: null, web: null };
+/** 環境設定（prefsDev.ts）：使いたいマイク（ブラウザ版は deviceId、デスクトップ版は名前）、録音のずれの補正（秒）、マイクの一覧ができたときに呼ぶ関数 */
+export var REC_PREF = { dev: '', ofs: 0, onDevs: null };
 
 /* ---------- マイク ---------- */
 export function loadDevices() {
   if (RC.devs) return;
   RC.devs = [];
-  var done = function (L) { RC.devs = L; if (!RC.dev) { var d = L.filter(function (x) { return x.default; })[0] || L[0]; RC.dev = d ? d.id : ''; } if (S.page === 'audio') draw(); };
+  var done = function (L) {
+    RC.devs = L;
+    var by = function (id) { return L.filter(function (x) { return x.id === id; })[0]; };
+    var d = (RC.dev && by(RC.dev)) || (REC_PREF.dev && by(REC_PREF.dev)) || L.filter(function (x) { return x.default; })[0] || L[0]; RC.dev = d ? d.id : '';
+    if (REC_PREF.onDevs) REC_PREF.onDevs();
+    if (S.page === 'audio') draw();
+  };
   if (HOST) { HOST.rec.devices().then(function (L) { done((L || []).map(function (d) { return { id: d.name, name: d.name, default: d.default }; })); }).catch(function () { done([]); }); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return done([]);
   navigator.mediaDevices.enumerateDevices().then(function (L) {
@@ -163,7 +171,8 @@ export function recStop() {
     S.takeSel = m.id;
     /* パンチイン録音：範囲の長さに切って、そのトラックの範囲に上書きで置く */
     if (pu && T(pu.tr) && !T(pu.tr).lock) {
-      var len = Math.min(r.seconds, pu.b - pu.a), c = { id: uid('c'), tr: pu.tr, type: 'media', m: m.id, start: pu.a, in: 0, out: len, link: null };
+      /* 録音のずれの補正（環境設定）：録った音の頭をその分だけ使わない（音が遅れて届くため） */
+      var ofs = Math.max(0, Math.min(REC_PREF.ofs, r.seconds * 0.5)), len = Math.min(r.seconds - ofs, pu.b - pu.a), c = { id: uid('c'), tr: pu.tr, type: 'media', m: m.id, start: pu.a, in: ofs, out: ofs + len, link: null };
       carve({ p: P, id: uid }, pu.tr, pu.a, pu.a + len);
       P.clips.push(c); S.sel = [c.id];
     }

@@ -603,9 +603,20 @@ async fn encode(
     // 操作が重くならないよう、CPU を1つ空けておく
     let ph = it.proxy_height.unwrap_or(720).clamp(240, 2160);
     let vf = format!("scale=w=-2:h='min({ph},ih)':flags=bilinear,format=yuv420p");
-    let threads = std::thread::available_parallelism()
-        .map(|n| n.get().saturating_sub(1).max(1))
-        .unwrap_or(2);
+    let opt = crate::settings::opts();
+    let threads = if opt.threads > 0 {
+        opt.threads as usize
+    } else {
+        std::thread::available_parallelism()
+            .map(|n| n.get().saturating_sub(1).max(1))
+            .unwrap_or(2)
+    };
+    // ハードウェアデコード（環境設定）。映像のときだけ
+    let hw: &[&str] = if opt.hwdec && ext != "m4a" {
+        &["-hwaccel", "auto"]
+    } else {
+        &[]
+    };
     let mut child = tools::command("ffmpeg")
         .args([
             "-hide_banner",
@@ -616,8 +627,9 @@ async fn encode(
             "-progress",
             "pipe:1",
             "-nostats",
-            "-i",
         ])
+        .args(hw)
+        .arg("-i")
         .arg(src)
         .args(if ext == "m4a" {
             vec!["-map", "0:a:0"]

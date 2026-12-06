@@ -47,6 +47,7 @@ import { init as iSpk } from './spectrum';
 import { init as iTp } from './trackpad';
 import { init as iTouch } from './touch';
 import { init as iMix } from './mixer';
+import { init as iPdev } from './prefsDev';
 
 initPanels(); // パネルの幅（最初に描く前に読み込む）
 i0();
@@ -94,4 +95,5 @@ iSpk();
 iTp();
 iTouch();
 iMix();
+iPdev();
 i26();

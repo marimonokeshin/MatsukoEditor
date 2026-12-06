@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use base64::Engine;
-use matsuko_core::export::{Deco, Fps, Seq, Settings, TitleImage, H264_ENCODERS};
+use matsuko_core::export::{Deco, Fps, Seq, Settings, TitleImage, H264_ENCODERS, HW_H264};
 use matsuko_core::model::Project;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -136,8 +136,8 @@ fn emit(app: &AppHandle, id: &str, st: &str, p: f64, data: Value) {
     );
 }
 
-/// 同梱の FFmpeg で使える H.264 のエンコーダー（好ましい順）
-async fn h264_encoders() -> Vec<String> {
+/// 同梱の FFmpeg にある H.264 のエンコーダー（ハードウェアのもの、自動で使うものの順）
+pub async fn available_encoders() -> Vec<String> {
     let out = tools::command("ffmpeg")
         .args(["-hide_banner", "-encoders"])
         .output()
@@ -149,11 +149,28 @@ async fn h264_encoders() -> Vec<String> {
         .lines()
         .filter_map(|l| l.split_whitespace().nth(1))
         .collect();
-    H264_ENCODERS
+    HW_H264
         .iter()
+        .chain(H264_ENCODERS)
         .filter(|e| have.contains(e))
         .map(|e| e.to_string())
         .collect()
+}
+
+/// 書き出しで試す順。環境設定で選んだものがあれば先に試す（だめなら自動の順へ）
+async fn h264_encoders() -> Vec<String> {
+    let all = available_encoders().await;
+    let mut v: Vec<String> = all
+        .iter()
+        .filter(|e| H264_ENCODERS.contains(&e.as_str()))
+        .cloned()
+        .collect();
+    let pick = crate::settings::opts().encoder;
+    if !pick.is_empty() && all.contains(&pick) {
+        v.retain(|e| *e != pick);
+        v.insert(0, pick);
+    }
+    v
 }
 
 /// 書き出しを始める。すぐに戻り、進み具合と結果は "export-job" で届く

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>環境設定案</title>
+<style>
+:root{--bg0:#1b1b1b;--bg1:#252525;--bg2:#2c2c2c;--bg3:#323232;--bg4:#3e3e3e;--ln:#141414;--dv:#383838;--bd:#5a5a5a;--tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--ac:#378ef0;--sel:#2b4a6e;--ok:#33ab84;--wn:#f29423;--er:#ec5b62}
+*{box-sizing:border-box;margin:0;padding:0;white-space:nowrap}
+body{width:1440px;height:900px;background:#101010;color:var(--tx);font:12px/1.4 "Noto Sans CJK JP","Noto Sans JP",sans-serif;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.bgapp{position:absolute;inset:0;background:linear-gradient(#252525 0 32px,#1b1b1b 32px);opacity:.35}
+.dlg{position:relative;width:920px;height:640px;background:var(--bg2);border:1px solid var(--bd);border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--dv)}.ph h2{flex:1;font-size:15px}
+.b{height:26px;padding:0 12px;border:1px solid var(--bd);border-radius:4px;background:var(--bg3);color:var(--tx);font:inherit;display:inline-flex;align-items:center;gap:6px}
+.b.pri{background:var(--ac);border-color:var(--ac);color:#fff}.b.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.body{flex:1;display:flex;min-height:0}
+.nav{width:180px;padding:8px;border-right:1px solid var(--dv);display:flex;flex-direction:column;gap:2px}
+.nav div{height:32px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:4px;color:var(--tx2)}
+.nav div.on{background:var(--sel);color:#fff;font-weight:600}
+.nav i{width:14px;height:14px;border:1.5px solid currentColor;border-radius:3px;opacity:.7}
+.nav .sp{flex:1}.nav .ver{color:var(--mu);font-size:10px;padding:0 10px;height:auto}
+.cont{flex:1;overflow:hidden;padding:4px 22px 18px}
+h3{font-size:14px;margin:12px 0 6px}
+.grp{font-weight:600;color:var(--tx2);margin:16px 0 2px;font-size:11px;letter-spacing:.04em}
+.row{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:center;min-height:40px;border-bottom:1px solid var(--dv)}
+.row>span:first-child{color:var(--tx2)}
+.r{display:flex;align-items:center;gap:8px}
+.sel{height:26px;min-width:260px;padding:0 28px 0 10px;border:1px solid var(--bd);border-radius:4px;background:var(--bg1);display:inline-flex;align-items:center;position:relative}
+.sel:after{content:"";position:absolute;right:10px;top:9px;width:6px;height:6px;border-right:1.5px solid var(--tx2);border-bottom:1.5px solid var(--tx2);transform:rotate(45deg)}
+.sel.s{min-width:120px}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:4px;overflow:hidden}.seg span{padding:4px 12px;border-right:1px solid var(--bd)}.seg span:last-child{border:0}.seg .on{background:var(--ac);color:#fff}
+.chk{display:inline-flex;align-items:center;gap:6px}.chk b{width:14px;height:14px;border-radius:3px;border:1px solid var(--bd);display:inline-block}.chk b.on{background:var(--ac);border-color:var(--ac);position:relative}.chk b.on::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.mu{color:var(--mu)}.ok{color:var(--ok)}.wn{color:var(--wn)}
+.meter{width:260px;height:8px;background:var(--bg0);border-radius:2px;overflow:hidden}.meter i{display:block;height:100%;width:62%;background:linear-gradient(90deg,#33ab84 0 70%,#f2c423 70% 90%,#ec5b62 90%)}
+.inp{height:26px;padding:0 10px;border:1px solid var(--bd);border-radius:4px;background:var(--bg1);display:inline-flex;align-items:center}
+.tbl{border:1px solid var(--dv);border-radius:4px;margin-top:6px}
+.tr{display:grid;grid-template-columns:28px 1fr 90px 120px 90px;gap:8px;align-items:center;height:30px;padding:0 10px;border-bottom:1px solid var(--dv)}
+.tr.h{color:var(--mu);font-size:11px;height:26px;background:var(--bg1)}.tr:last-child{border:0}
+.pill{font-size:10px;padding:1px 6px;border-radius:8px;background:var(--bg4)}
+.pill.ok{background:rgba(51,171,132,.18)}.pill.er{background:rgba(236,91,98,.18);color:var(--er)}
+.fl{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-bottom:1px solid var(--dv)}.fl:last-child{border:0}.fl .p{flex:1;font-family:monospace;font-size:11px}
+.x{width:22px;height:22px;border:1px solid var(--bd);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--mu)}
+.bar{height:10px;width:300px;border-radius:2px;background:var(--bg0);overflow:hidden;display:flex}.bar i{height:100%}
+.tag{position:absolute;right:-1px;top:-30px;color:var(--mu);font-size:11px}
+</style></head><body><div class="bgapp"></div>
+<div class="dlg"><div class="ph"><h2>環境設定</h2><span class="b">閉じる</span></div>
+<div class="body"><div class="nav" id="nav"></div><div class="cont" id="cont"></div></div></div>
+<script>
+var TABS=[['general','一般'],['timeline','タイムライン'],['audio','オーディオ'],['video','ビデオと GPU'],['plugins','プラグイン'],['cache','キャッシュ'],['keys','ショートカット'],['ai','AI 機能']];
+var t=(location.hash||'#audio').slice(1);
+document.getElementById('nav').innerHTML=TABS.map(function(x){return '<div class="'+(x[0]===t?'on':'')+'">'+x[1]+'</div>';}).join('')+'<div class="sp"></div><div class="ver">Alpha 0.25.0</div>';
+function row(l,b){return '<div class="row"><span>'+l+'</span><div class="r">'+b+'</div></div>';}
+function sel(v,s){return '<span class="sel'+(s?' s':'')+'">'+v+'</span>';}
+function chk(l,on){return '<span class="chk"><b class="'+(on?'on':'')+'"></b>'+l+'</span>';}
+function seg(L,i){return '<span class="seg">'+L.map(function(x,j){return '<span class="'+(j===i?'on':'')+'">'+x+'</span>';}).join('')+'</span>';}
+var C={
+general:'<h3>一般</h3>'+
+ '<div class="grp">表示</div>'+row('言語',sel('日本語')+'<span class="mu">再起動して反映</span>')+row('テーマ',seg(['ライト','ダーク','システムに合わせる'],1))+row('表示サイズ',seg(['大','デフォルト','小'],1))+
+ row('アクセントカラー','<span style="display:flex;gap:8px">'+['#378ef0','#2d9d78','#e68619','#9256d9'].map(function(c,i){return '<b style="width:18px;height:18px;border-radius:50%;background:'+c+(i?'':';outline:2px solid #fff;outline-offset:2px')+'"></b>';}).join('')+'</span>')+
+ row('時間の表示',sel('00h00m00.00s',1))+
+ '<div class="grp">保存</div>'+row('自動保存',sel('1 分ごと',1)+chk('バックアップを残す（5 個）',true))+row('プロジェクトの保存先',  '<span class="inp" style="width:340px">~/Documents/Matsuko Editor</span><span class="b">変更</span>')+
+ row('起動したとき',sel('前のプロジェクトを開く'))+
+ '<div class="grp">更新</div>'+row('更新',chk('起動したときに確認する',true)+'<span class="b">今すぐ確認</span><span class="ok">最新です</span>'),
+audio:'<h3>オーディオ</h3>'+
+ '<div class="grp">出力</div>'+row('出力デバイス',sel('スピーカー（Realtek High Definition Audio）')+'<span class="b">テスト音</span>')+
+ row('サンプリング周波数',sel('48000 Hz',1)+'<span class="mu">デバイス：48000 Hz</span>')+row('バッファサイズ',sel('512 サンプル',1)+'<span class="mu">遅れ 10.7 ms</span>')+
+ row('ドライバー',seg(['WASAPI 共有','WASAPI 排他','ASIO'],0))+
+ '<div class="grp">入力</div>'+row('入力デバイス',sel('マイク（USB Audio CODEC）')+'<span class="b">更新</span>')+
+ row('入力レベル','<span class="meter"><i></i></span><span class="mu">−12.4 dB</span>')+row('入力チャンネル',seg(['モノラル（1）','モノラル（2）','ステレオ'],0))+
+ row('録音のずれの補正',sel('自動（11 ms）',1)+'<span class="b">測る</span>')+
+ '<div class="grp">録音</div>'+row('録音の保存先','<span class="inp" style="width:340px">プロジェクトのフォルダー / Takes</span><span class="b">変更</span>')+row('ファイルの形式',sel('WAV 24 bit',1))+row('カウントイン',sel('3 拍',1)+chk('クリック音',true)),
+video:'<h3>ビデオと GPU</h3>'+
+ '<div class="grp">GPU</div>'+row('使う GPU',sel('NVIDIA GeForce RTX 4060')+'<span class="ok">使用中</span>')+
+ row('プレビューの描画',seg(['GPU','CPU'],0))+row('ハードウェアデコード',chk('使う',true)+sel('D3D11VA',1))+
+ '<div class="grp">プレビュー</div>'+row('プレビューの画質',seg(['最高','高','中','低'],1))+row('再生中に間引く',chk('重いときは画質を下げる',true))+row('プロキシ',chk('4K 以上の素材で作る',true)+sel('960×540',1))+
+ '<div class="grp">書き出し</div>'+row('エンコーダー',sel('自動（NVENC）')+'<span class="ok">NVENC 使用可</span>')+row('同時に使うスレッド',sel('自動（12）',1)),
+plugins:'<h3>プラグイン</h3>'+
+ row('形式',chk('VST3',true)+chk('CLAP',true))+row('読み込み',seg(['別のプロセス（安全）','同じプロセス'],0))+row('起動したとき',chk('新しいプラグインを探す',true))+
+ '<div class="grp">探すフォルダー</div><div class="tbl">'+
+ ['C:\\Program Files\\Common Files\\VST3','C:\\Program Files\\Common Files\\CLAP','D:\\Plugins\\VST3'].map(function(p,i){return '<div class="fl"><span class="p">'+p+'</span>'+(i<2?'<span class="pill">標準</span>':'<span class="x">✕</span>')+'</div>';}).join('')+'</div>'+
+ '<div class="r" style="margin:8px 0"><span class="b">＋ フォルダーを追加</span><span class="b pri">今すぐ探す</span><span class="mu">24 個　前回 12/06 10:42</span></div>'+
+ '<div class="grp">見つかったプラグイン</div><div class="tbl">'+
+ '<div class="tr h"><span></span><span>名前</span><span>形式</span><span>作った人</span><span>状態</span></div>'+
+ [['FabFilter Pro-Q 3','VST3','FabFilter','ok'],['Valhalla VintageVerb','VST3','Valhalla DSP','ok'],['iZotope RX 10 De-click','VST3','iZotope','ok'],['Surge XT Effects','CLAP','Surge Synth Team','ok'],['OldComp x86','VST3','—','er']].map(function(r){return '<div class="tr"><span>'+chk('',r[3]==='ok')+'</span><span>'+r[0]+'</span><span class="mu">'+r[1]+'</span><span class="mu">'+r[2]+'</span><span class="pill '+r[3]+'">'+(r[3]==='ok'?'使える':'読めません')+'</span></div>';}).join('')+'</div>',
+cache:'<h3>キャッシュ</h3>'+
+ row('使っている量','<span class="bar"><i style="width:38%;background:#378ef0"></i><i style="width:22%;background:#33ab84"></i><i style="width:9%;background:#f29423"></i></span><span>6.9 GB</span>')+
+ row('音声（デコード済み）','<span class="mu" style="width:80px">3.8 GB</span><span class="b">削除</span>')+row('プロキシ・サムネイル','<span class="mu" style="width:80px">2.2 GB</span><span class="b">削除</span>')+row('波形・解析','<span class="mu" style="width:80px">0.9 GB</span><span class="b">削除</span>')+
+ row('キャッシュの場所','<span class="inp" style="width:340px">C:\\Users\\…\\AppData\\Local\\MatsukoEditor</span><span class="b">変更</span>')+row('上限',sel('20 GB',1)+chk('古いものから削除',true))
+};
+document.getElementById('cont').innerHTML=C[t]||'';
+</script></body></html>

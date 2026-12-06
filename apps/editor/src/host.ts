@@ -172,6 +172,19 @@ export interface Host {
     /** 音の大きさ（0〜1 のピーク）と、始めてからの秒 */
     onLevel(fn: (e: { l: number; r: number; t: number }) => void): Promise<UnlistenFn>;
   };
+  /** 環境設定（docs/prefs-plan.md）：音の機器、エンコーダー、プラグインのフォルダー、キャッシュ */
+  sys: {
+    /** 設定を渡す（out_dev：音を出す機器の名前・buffer：サンプル・hwdec・encoder・threads。空・0 で自動） */
+    set(opts: { out_dev: string; buffer: number; hwdec: boolean; encoder: string; threads: number }): Promise<void>;
+    devices(): Promise<{ host: string; outputs: { name: string; default: boolean }[]; inputs: { name: string; default: boolean }[] }>;
+    encoders(): Promise<string[]>;
+    pickFolder(title: string): Promise<string | null>;
+    testTone(): Promise<void>;
+    pluginDirs(): Promise<string[]>;
+    pluginScan(dirs: string[]): Promise<{ name: string; format: string; vendor: string; path: string }[]>;
+    cacheInfo(): Promise<{ k: string; bytes: number; path: string }[]>;
+    cacheClear(k: string): Promise<number>;
+  };
   /** トラッキング（M6）：素材の中の四角を追う。結果は onJob（data.pts：[素材の秒, 中心の横, 縦（割合）]、data.lost） */
   track: {
     start(req: { id: string; path: string; at: number; box: number[]; until: number; back: boolean; fps: number; ar: number; pose?: boolean; method?: string; cls?: number }): Promise<void>;
@@ -310,6 +323,17 @@ const host: Host = {
     stop: () => invoke('rec_stop'),
     cancel: () => invoke('rec_cancel'),
     onLevel: (fn) => listen<{ l: number; r: number; t: number }>('rec-level', (e) => fn(e.payload)),
+  },
+  sys: {
+    set: (opts) => invoke('settings_set', { opts }),
+    devices: () => invoke('sys_devices'),
+    encoders: () => invoke('sys_encoders'),
+    pickFolder: (title) => invoke('sys_pick_folder', { title }),
+    testTone: () => invoke('audio_test_tone'),
+    pluginDirs: () => invoke('plugin_default_dirs'),
+    pluginScan: (dirs) => invoke('plugin_scan', { dirs }),
+    cacheInfo: () => invoke('cache_info'),
+    cacheClear: (k) => invoke('cache_clear', { k }),
   },
   track: {
     start: (req) => invoke('track_start', { req }),

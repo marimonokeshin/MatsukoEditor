@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::traits::{DeviceTrait, StreamTrait};
 use matsuko_audio::feed::Feed;
 use matsuko_audio::loud::Reading;
 use matsuko_audio::mix::audible_media;
@@ -40,7 +40,7 @@ fn open_pcm(path: &Path) -> Option<Arc<Pcm>> {
 }
 
 /// キャッシュのフォルダー：開いているプロジェクトの cache/pcm（なければアプリのキャッシュ）
-fn pcm_dir(app: &AppHandle) -> PathBuf {
+pub(crate) fn pcm_dir(app: &AppHandle) -> PathBuf {
     state(app)
         .current()
         .map(|p| p.cache("pcm"))
@@ -261,24 +261,22 @@ fn pick_config(dev: &cpal::Device) -> Result<cpal::SupportedStreamConfig, String
 fn run_output(sh: Arc<Shared>, ready: mpsc::Sender<Result<(), String>>) {
     let r = (|| -> Result<cpal::Stream, String> {
         let host = cpal::default_host();
-        let dev = host
-            .default_output_device()
-            .ok_or("音を出す機器が見つかりません")?;
+        let dev = crate::settings::output_device(&host).ok_or("音を出す機器が見つかりません")?;
         let cfg = pick_config(&dev)?;
         let ch = cfg.channels() as usize;
         let rate = cfg.sample_rate().0;
         let fmt = cfg.sample_format();
         let sc: cpal::StreamConfig = cfg.into();
-        let mut out = Feed::new(rate);
-        let err = {
-            let sh = sh.clone();
-            move |_e: cpal::StreamError| sh.dead.store(true, Ordering::Relaxed)
-        };
         macro_rules! stream {
-            ($t:ty, $conv:expr) => {{
+            ($sc:expr, $t:ty, $conv:expr) => {{
                 let sh = sh.clone();
+                let mut out = Feed::new(rate);
+                let err = {
+                    let sh = sh.clone();
+                    move |_e: cpal::StreamError| sh.dead.store(true, Ordering::Relaxed)
+                };
                 dev.build_output_stream(
-                    &sc,
+                    $sc,
                     move |data: &mut [$t], info: &cpal::OutputCallbackInfo| {
                         let ts = info.timestamp();
                         if let Some(d) = ts.playback.duration_since(&ts.callback) {
@@ -309,15 +307,35 @@ fn run_output(sh: Arc<Shared>, ready: mpsc::Sender<Result<(), String>>) {
                 )
             }};
         }
-        let s = match fmt {
-            cpal::SampleFormat::F32 => stream!(f32, |v: f32| v.clamp(-1.0, 1.0)),
-            cpal::SampleFormat::I16 => stream!(i16, |v: f32| (v.clamp(-1.0, 1.0) * 32767.0) as i16),
-            cpal::SampleFormat::U16 => stream!(u16, |v: f32| ((v.clamp(-1.0, 1.0) * 32767.0)
+        let build = |sc: &cpal::StreamConfig| match fmt {
+            cpal::SampleFormat::F32 => stream!(sc, f32, |v: f32| v.clamp(-1.0, 1.0)),
+            cpal::SampleFormat::I16 => {
+                stream!(sc, i16, |v: f32| (v.clamp(-1.0, 1.0) * 32767.0) as i16)
+            }
+            cpal::SampleFormat::U16 => stream!(sc, u16, |v: f32| ((v.clamp(-1.0, 1.0) * 32767.0)
                 + 32768.0) as u16),
-            cpal::SampleFormat::I32 => stream!(i32, |v: f32| (v.clamp(-1.0, 1.0) as f64
+            cpal::SampleFormat::I32 => stream!(sc, i32, |v: f32| (v.clamp(-1.0, 1.0) as f64
                 * 2147483647.0)
                 as i32),
-            f => return Err(format!("この形式の音は出せません（{f}）")),
+            _ => Err(cpal::BuildStreamError::StreamConfigNotSupported),
+        };
+        if !matches!(
+            fmt,
+            cpal::SampleFormat::F32
+                | cpal::SampleFormat::I16
+                | cpal::SampleFormat::U16
+                | cpal::SampleFormat::I32
+        ) {
+            return Err(format!("この形式の音は出せません（{fmt}）"));
+        }
+        // バッファの大きさ（環境設定）。機器が受け付けなければ、機器に任せる
+        let buf = crate::settings::opts().buffer;
+        let s = if buf > 0 {
+            let mut fixed = sc.clone();
+            fixed.buffer_size = cpal::BufferSize::Fixed(buf);
+            build(&fixed).or_else(|_| build(&sc))
+        } else {
+            build(&sc)
         }
         .map_err(|e| format!("音を出せません：{e}"))?;
         s.play().map_err(|e| format!("音を出せません：{e}"))?;
@@ -369,6 +387,14 @@ impl AudioEngine {
             .map_err(|_| "音を出す機器が応答しません".to_string())??;
         *g = Some(sh.clone());
         Ok(sh)
+    }
+
+    /// 出力を作り直す（環境設定で機器・バッファを変えたとき）。次に鳴らすときに新しく作る
+    pub fn reopen(&self) {
+        if let Some(s) = self.shared.lock().unwrap().take() {
+            s.playing.store(false, Ordering::Relaxed);
+            s.dead.store(true, Ordering::Relaxed);
+        }
     }
 
     fn push(&self, mix: Mix) {

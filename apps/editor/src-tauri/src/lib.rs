@@ -29,6 +29,7 @@ mod script;
 mod seg;
 #[cfg(target_os = "linux")]
 mod server;
+mod settings;
 mod state;
 mod tools;
 mod track;
@@ -133,6 +134,15 @@ pub fn run() {
             color::lut_pick,
             color::lut_read,
             audio::audio_set,
+            settings::settings_set,
+            settings::sys_devices,
+            settings::sys_encoders,
+            settings::sys_pick_folder,
+            settings::audio_test_tone,
+            settings::plugin_default_dirs,
+            settings::plugin_scan,
+            settings::cache_info,
+            settings::cache_clear,
             audio::audio_play,
             audio::audio_stop,
             audio::audio_pos,

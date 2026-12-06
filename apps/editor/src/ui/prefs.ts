@@ -6,6 +6,7 @@ import { S } from './state';
 import { A, btn, h } from './util';
 import { closeMenu, toast } from './menus';
 import { KB, KEYMAP, MOUSE, keyLabel, saveKeys } from './keys';
+import { devNav, devTab, langRow, loadDevPref } from './prefsDev';
 
 /* ---------- 環境設定（ファイル → 環境設定） ---------- */
 export var PREF;
@@ -13,7 +14,9 @@ export function savePref(){try{localStorage.setItem('matsuko.pref',JSON.stringif
 export function openPrefs(tab){closeMenu();S.ptab=tab||S.ptab||'general';S.capture=null;renderPrefs();}
 export function prefRow(label,ctl){return '<div class="prow"><div><div>'+label+'</div></div><div>'+ctl+'</div></div>';}
 export function renderPrefs(){var d=document.getElementById('dlg'),t=S.ptab,body='';
-  if(t==='general')body='<h3>一般</h3>'+
+  var dv=devTab(t);
+  if(dv!=null)body=dv;
+  else if(t==='general')body='<h3>一般</h3>'+langRow()+
     prefRow('テーマ','<span class="seg">'+[['light','ライト'],['dark','ダーク'],['system','システムに合わせる']].map(function(x){return btn(x[1],'pTheme',x[0],'s'+(S.theme===x[0]?' on':''));}).join('')+'</span>')+
     prefRow('表示サイズ','<span class="seg">'+[[0.9,'大'],[0.75,'デフォルト'],[0.65,'小']].map(function(x){return btn(x[1],'pUi',x[0],'s'+(PREF.ui===x[0]?' on':''));}).join('')+'</span>')+
     prefRow('アクセントカラー','<span class="row" style="gap:8px">'+[['blue','青','#378ef0'],['green','緑','#2d9d78'],['orange','オレンジ','#e68619'],['purple','紫','#9256d9']].map(function(x){return '<button class="sw'+(S.accent===x[0]?' on':'')+'" aria-label="'+x[1]+'" aria-pressed="'+(S.accent===x[0])+'" title="'+x[1]+'"'+A('pAcc',x[0])+' style="background:'+x[2]+'"></button>';}).join('')+'</span>')+
@@ -30,7 +33,7 @@ export function renderPrefs(){var d=document.getElementById('dlg'),t=S.ptab,body
     '<div class="pgrp">マウス操作（変更できません）</div>'+MOUSE.map(function(m){return '<div class="krow"><span>'+h(m[1])+'</span><span><kbd>'+h(m[0])+'</kbd></span><span></span></div>';}).join('')+
     '<div class="row" style="justify-content:flex-end;margin-top:12px">'+btn('すべて初期設定に戻す','kResetAll','','s')+'</div>';}
   d.innerHTML='<div class="dlg prefs" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="ph2"><h2 id="dlgT">環境設定</h2>'+btn('閉じる','dlgNo','','s')+'</div><div class="pbody"><nav class="pnav" aria-label="設定の分類">'+
-    [['general','一般'],['timeline','タイムライン'],['keys','ショートカット']].concat(aiHost()?[['ai','AI 機能']]:[]).map(function(x){return '<button'+(t===x[0]?' aria-current="true"':'')+A('ptab',x[0])+'>'+x[1]+'</button>';}).join('')+'</nav><div class="pcont">'+body+'</div></div></div>';
+    [['general','一般'],['timeline','タイムライン']].concat(devNav(),[['keys','ショートカット']],aiHost()?[['ai','AI 機能']]:[]).map(function(x){return '<button'+(t===x[0]?' aria-current="true"':'')+A('ptab',x[0])+'>'+x[1]+'</button>';}).join('')+'</nav><div class="pcont">'+body+'</div></div></div>';
   d.hidden=false;var sc=d.querySelector('.pcont');if(sc&&renderPrefs.st&&renderPrefs.tab===t)sc.scrollTop=renderPrefs.st;renderPrefs.tab=t;
   if(sc)sc.addEventListener('scroll',function(){renderPrefs.st=sc.scrollTop;});
   var fr=S.kFocus&&d.querySelector('[data-krow="'+S.kFocus+'"]');if(fr)fr.scrollIntoView({block:'nearest'});}
@@ -38,8 +41,8 @@ export function assignKey(id,c){var au=function(k){return k[1]==='オーディ�
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
-PREF={snap:true,follow:true,ui:0.75,uiv:2,autoUpdate:true};
-try{var pf=JSON.parse(localStorage.getItem('matsuko.pref')||'{}');if(typeof pf.snap==='boolean')PREF.snap=pf.snap;if(typeof pf.follow==='boolean')PREF.follow=pf.follow;if(typeof pf.autoUpdate==='boolean')PREF.autoUpdate=pf.autoUpdate;if(pf.uiv===2){if([0.65,0.75,0.9].indexOf(pf.ui)>=0)PREF.ui=pf.ui;else if(pf.ui===1)PREF.ui=0.9; /* 前の「大」（100%） */}
+PREF={snap:true,follow:true,ui:0.75,uiv:2,autoUpdate:true};loadDevPref(null);
+try{var pf=JSON.parse(localStorage.getItem('matsuko.pref')||'{}');loadDevPref(pf);if(typeof pf.snap==='boolean')PREF.snap=pf.snap;if(typeof pf.follow==='boolean')PREF.follow=pf.follow;if(typeof pf.autoUpdate==='boolean')PREF.autoUpdate=pf.autoUpdate;if(pf.uiv===2){if([0.65,0.75,0.9].indexOf(pf.ui)>=0)PREF.ui=pf.ui;else if(pf.ui===1)PREF.ui=0.9; /* 前の「大」（100%） */}
   /* 前の倍率（大 125%・デフォルト 100%・小 85% など）は、同じ名前の新しい倍率にする */
   else if(typeof pf.ui==='number')PREF.ui=pf.ui>=1.2?0.9:pf.ui>=0.95?0.75:0.65;}catch(e){}
 S.snap=PREF.snap;
