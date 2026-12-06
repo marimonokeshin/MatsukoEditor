@@ -3,12 +3,12 @@
    レイアウト: 上=ヘッダー＋メニュー / 中=左・中央・右の3パネル / 下=ページ切り替え（確定デザインの寸法のまま）
    色は Spectrum のグレー段階を基準に、パネル(bg1)より入力欄(bg0)を一段沈める。角丸は操作部品 4px、主ボタンは丸型。 */
 :root{color-scheme:dark;
-  --bg0:#1b1b1b;--bg1:#252525;--bg2:#2c2c2c;--bg3:#323232;--bg4:#3e3e3e;--ln:#141414;--dv:#383838;
+  --bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--ln:#0d0d0d;--dv:#303030;
   --bd:#5a5a5a;--bdh:#7a7a7a;--tr:#5c5c5c;--bd2:#787878;
-  --tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--wt:#ffffff;--inv:#1b1b1b;
+  --tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--wt:#ffffff;--inv:#141414;
   --ac:#378ef0;--ach:#4b9cf5;
   --ok:#33ab84;--wn:#f29423;--er:#ec5b62;
-  --chip:#3a3a3a;--page:#121212;--lane:#202020;--lkh:rgba(255,255,255,.07);--monbg:#1c1c1c;--shadow:0 4px 16px rgba(0,0,0,.5);
+  --chip:#333333;--page:#0c0c0c;--lane:#191919;--lkh:rgba(255,255,255,.07);--monbg:#151515;--shadow:0 4px 16px rgba(0,0,0,.5);
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c8c8c8' stroke-width='1.6'/%3E%3C/svg%3E");
   --mix:#000;--lbm:#ffffff;
   --sel:color-mix(in srgb,var(--ac) 24%,var(--bg1));--selh:color-mix(in srgb,var(--ac) 32%,var(--bg1));
@@ -31,11 +31,11 @@
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%234b4b4b' stroke-width='1.6'/%3E%3C/svg%3E");
   --lbm:#000000}
 :root[data-theme="dark"]{color-scheme:dark;
-  --bg0:#1b1b1b;--bg1:#252525;--bg2:#2c2c2c;--bg3:#323232;--bg4:#3e3e3e;--ln:#141414;--dv:#383838;
+  --bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--ln:#0d0d0d;--dv:#303030;
   --bd:#5a5a5a;--bdh:#7a7a7a;--tr:#5c5c5c;--bd2:#787878;
-  --tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--wt:#ffffff;--inv:#1b1b1b;
+  --tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--wt:#ffffff;--inv:#141414;
   --ac:#378ef0;--ach:#4b9cf5;--ok:#33ab84;--wn:#f29423;--er:#ec5b62;
-  --chip:#3a3a3a;--page:#121212;--lane:#202020;--lkh:rgba(255,255,255,.07);--monbg:#1c1c1c;--shadow:0 4px 16px rgba(0,0,0,.5);
+  --chip:#333333;--page:#0c0c0c;--lane:#191919;--lkh:rgba(255,255,255,.07);--monbg:#151515;--shadow:0 4px 16px rgba(0,0,0,.5);
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c8c8c8' stroke-width='1.6'/%3E%3C/svg%3E");
   --lbm:#ffffff}
 /* アクセント（Spectrum の色相）。選択色・文字色は color-mix で自動的に作る */
