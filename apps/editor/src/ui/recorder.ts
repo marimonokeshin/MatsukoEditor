@@ -61,13 +61,16 @@ function webStart(devId) {
   return navigator.mediaDevices.getUserMedia({ audio: { deviceId: devId ? { exact: devId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (st) {
     var AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), src = ac.createMediaStreamSource(st), sp = ac.createScriptProcessor(4096, 2, 2), sink = ac.createGain(), g = ac.createGain();
     g.gain.value = Math.pow(10, REC_PREF.gain / 20);
-    var w = { st: st, ac: ac, sp: sp, g: g, bufs: [[], []], n: 0, rate: ac.sampleRate, t0: performance.now() };
+    var w = { st: st, ac: ac, sp: sp, g: g, bufs: [[], []], n: 0, cur: 0, cn: 0, rate: ac.sampleRate, t0: performance.now() };
     sink.gain.value = 0; /* 自分の声をスピーカーから出さない */
     sp.onaudioprocess = function (e) {
       var ib = e.inputBuffer, l = ib.getChannelData(0), r = ib.numberOfChannels > 1 ? ib.getChannelData(1) : l, pl = 0, pr = 0;
       w.bufs[0].push(new Float32Array(l)); w.bufs[1].push(new Float32Array(r)); w.n += l.length;
       for (var i = 0; i < l.length; i += 4) { var a = Math.abs(l[i]), b = Math.abs(r[i]); if (a > pl) pl = a; if (b > pr) pr = b; }
-      level({ l: pl, r: pr, t: w.n / w.rate });
+      /* 10 ミリ秒ごとのピーク（録音中の波形） */
+      var per = Math.max(1, Math.round(w.rate / 100)), bins = [];
+      for (var k = 0; k < l.length; k++) { var v = Math.max(Math.abs(l[k]), Math.abs(r[k])); if (v > w.cur) w.cur = v; if (++w.cn >= per) { bins.push(w.cur); w.cur = 0; w.cn = 0; } }
+      level({ l: pl, r: pr, t: w.n / w.rate, w: bins });
     };
     src.connect(g); g.connect(sp); sp.connect(sink); sink.connect(ac.destination);
     if (ac.state === 'suspended') ac.resume();
@@ -94,13 +97,30 @@ export function wav(bufs, n, rate) {
 export function lvPct(v) { if (!(v > 0)) return 0; return Math.max(0, Math.min(100, (20 * Math.log10(v) + 60) / 60 * 100)); }
 function level(e) {
   RC.lv = [Math.max(e.l, RC.lv[0] * 0.8), Math.max(e.r, RC.lv[1] * 0.8)]; RC.t = e.t;
+  if (RC.on && e.w && e.w.length) { var gn = HOST ? 1 : Math.pow(10, REC_PREF.gain / 20); for (var i = 0; i < e.w.length; i++) RC.wave.push(Math.min(1, e.w[i] * gn)); }
   [0, 1].forEach(function (i) { var el = document.querySelector('[data-lvl="' + i + '"]'); if (el) el.style.width = lvPct(RC.lv[i]) + '%'; });
   var t = document.querySelector('[data-rec]'); if (t) t.textContent = tc(e.t);
   /* タイムラインの録音中の帯と、プレビューの下の帯を伸ばす */
   [].forEach.call(document.querySelectorAll('[data-reclive]'), function (el) {
-    var pps = +el.dataset.reclive; if (pps > 0) el.style.width = Math.max(2, e.t * pps).toFixed(1) + 'px';
+    var pps = +el.dataset.reclive; if (pps > 0) { el.style.width = Math.max(2, e.t * pps).toFixed(1) + 'px'; recWave(el, pps); }
     else { var d = +el.dataset.dur || 1; el.style.width = Math.min(100, e.t / d * 100).toFixed(3) + '%'; }
   });
+}
+
+/** 録音中の帯の中に、録っている音の波形を描く（RC.wave：10 ミリ秒ごとのピーク） */
+export function recWave(el, pps) {
+  var cv = el.querySelector('canvas'); if (!cv) return;
+  var W = Math.max(1, Math.round(RC.t * pps)), H = el.clientHeight || 40, d = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+  var g = cv.getContext('2d'); if (!g) return;
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.85)';
+  var L = RC.wave, n = L.length, mid = H / 2, per = 0.01 * pps;
+  for (var x = 0; x < W; x++) {
+    var a = Math.floor(x / per), b = Math.max(a + 1, Math.floor((x + 1) / per)), v = 0;
+    for (var i = a; i < b && i < n; i++) if (L[i] > v) v = L[i];
+    if (a >= n) break;
+    var hh = Math.max(0.5, v * (mid - 2)); g.fillRect(x, mid - hh, 1, hh * 2);
+  }
 }
 
 /* ---------- 録る ---------- */
@@ -133,14 +153,20 @@ function punchSel() {
   return { a: s.a, b: s.b, tr: tr };
 }
 export function recToggle() { if (RC.on || RC.count) return recStop(); recStart(); }
-export function recStart() {
+export function recStart(retake) {
   if (RC.on || RC.count) return;
+  /* 新規テイクを録音：そのクリップと同じトラック・同じ位置から録り、止めたらクリップを置き換える */
+  var rc = retake && C(retake);
+  RC.retake = rc ? rc.id : null;
+  RC.tr = rc ? rc.tr : null;
+  if (rc) { RC.row = (M(rc.m) && M(rc.m).take && M(rc.m).take.row) || null; S.t.edit = rc.start; }
+  RC.place = S.page === 'audio';
   if (E.playing) progStop();
   playTake(null);
   var ready = HOST ? ensureProject() : Promise.resolve();
   var count = S.countin ? 3 : 0;
-  RC.row = S.recRow || null;
-  RC.punch = punchSel();
+  if (!rc) RC.row = S.recRow || null;
+  RC.punch = rc ? null : punchSel();
   if (RC.punch) setProg(RC.punch.a);
   viewRec(); draw();
   ready.then(function () {
@@ -160,7 +186,7 @@ export function recStart() {
     if (HOST) setRecGain(REC_PREF.gain);
     var p = HOST ? HOST.rec.start(RC.dev || null, nm.name) : webStart(RC.dev);
     p.then(function () {
-      RC.on = true; RC.t = 0; RC.at = RC.punch ? RC.punch.a : S.rmode === 'sync' ? S.t.edit : null;
+      RC.on = true; RC.t = 0; RC.wave = []; RC.at = RC.punch ? RC.punch.a : RC.place || S.rmode === 'sync' ? S.t.edit : null;
       /* 動画に合わせて録音・パンチイン録音：再生ヘッドの位置から再生する（パンチインは範囲の終わりで止まる：audioTlOps.ts） */
       if (RC.at != null && P.clips.length) progPlay();
       draw();
@@ -168,11 +194,11 @@ export function recStart() {
   }
 }
 export function recStop() {
-  if (RC.count) { RC.cancel = true; RC.punch = null; return; }
+  if (RC.count) { RC.cancel = true; RC.punch = null; RC.retake = null; RC.tr = null; return; }
   if (!RC.on) return;
   RC.on = false; if (E.playing) progStop();
   viewBack(); draw();
-  var nm = RC.name, at = RC.at, row = RC.row, pu = RC.punch; RC.punch = null;
+  var nm = RC.name, at = RC.at, row = RC.row, pu = RC.punch, rt = RC.retake, place = RC.place, ptr = RC.tr || armTrack(); RC.punch = null; RC.retake = null; RC.tr = null;
   var p = HOST ? HOST.rec.stop() : webStop();
   p.then(function (r) {
     if (r.seconds < 0.2) { toast('短すぎるため保存しませんでした'); if (HOST) { /* ファイルは残る（録音フォルダー） */ } draw(); return; }
@@ -180,6 +206,8 @@ export function recStop() {
       col: ['#5a4a8a', '#3a2e5e'], added: new Date().toTimeString().slice(0, 5), take: { row: row, at: at, no: nm.no } };
     if (HOST) { m.path = r.path; m.f = r.path.split(/[\\/]/).pop(); m.pl = 1; m.np = 0; m.url = mediaUrl(m); }
     else { var f = new File([r.blob], nm.name + '.wav', { type: 'audio/wav' }); m.f = f.name; m.size = f.size; m.url = URL.createObjectURL(f); IDB.put('files', m.id, f); peaksOf(m, f); }
+    var oc = rt && C(rt), om = oc && M(oc.m);
+    if (om && om.k === 'テイク') m.take.grp = (om.take && om.take.grp) || om.id;
     mark(); P.media.push(m);
     /* その行の最初のテイクなら採用にする */
     if (!rowTakes(row).some(function (x) { return x !== m && x.adopt; })) m.adopt = 1;
@@ -191,8 +219,25 @@ export function recStop() {
       carve({ p: P, id: uid }, pu.tr, pu.a, pu.a + len);
       P.clips.push(c); S.sel = [c.id];
     }
+    /* オーディオページの録音：録り始めた位置にそのまま置く（新規テイクなら、元のクリップを置き換える） */
+    else if (place && at != null) {
+      var tr = T(oc ? oc.tr : ptr);
+      if (tr && !tr.lock) {
+        var o2 = Math.max(0, Math.min(REC_PREF.ofs, r.seconds * 0.5)), st = oc ? oc.start : at;
+        var c2 = oc ? Object.assign({}, oc, { m: m.id, in: o2, out: r.seconds }) : { id: uid('c'), tr: tr.id, type: 'media', m: m.id, start: st, in: o2, out: r.seconds, link: null };
+        delete c2.sil; delete c2.rev; delete c2.env;
+        if (oc) P.clips = P.clips.filter(function (x) { return x !== oc; });
+        carve({ p: P, id: uid }, tr.id, st, st + r.seconds - o2);
+        P.clips.push(c2); S.sel = [c2.id];
+        if (!oc) linkRow(c2, row);
+        /* タイムラインに置いたテイクを採用にする */
+        rowTakes(row).forEach(function (x) { delete x.adopt; }); m.adopt = 1;
+        pu = null; m.placed = tr.id;
+      } else toast('トラックがロックされているため、テイクだけ保存しました');
+    }
     changed();
     if (HOST) queueJobs(m);
+    if (m.placed) { var ptxt = m.placed; delete m.placed; return toast('「' + m.n + '」を ' + ptxt + ' に録音しました（' + r.seconds.toFixed(1) + ' 秒）'); }
     toast(pu ? '「' + m.n + '」を ' + pu.tr + ' の ' + tc(pu.a) + ' に録音しました（パンチイン）' : '「' + m.n + '」を録音しました（' + r.seconds.toFixed(1) + ' 秒）');
   }).catch(function (e) { toast(String(e && e.message || e)); draw(); });
 }
@@ -220,6 +265,27 @@ function narrationTrack(a, b) {
   var free = na.concat(L).filter(function (t) { return !busy(P, t.id, a, b); })[0];
   return free ? free.id : addTrack('a').id;
 }
+/** クリップを台本行に紐づける */
+function linkRow(c, rowId) {
+  var row = rowId && rowById(rowId);
+  if (row && !row.deleted) (P.links || (P.links = [])).push({ id: uid('lk'), clipId: c.id, rowId: row.id, rev: row.rev || 0, seen: { time: row.time || '', music: row.music || '', video: row.video || '', body: row.body || '', type: row.type || '' } });
+}
+/** 同じクリップで録ったテイク（新規テイクを録音でできたもの）。録った順 */
+export function takeGroup(m) {
+  if (!m || m.k !== 'テイク') return [];
+  var g = (m.take && m.take.grp) || m.id;
+  return P.media.filter(function (x) { return x.k === 'テイク' && (x.id === g || x.take && x.take.grp === g); });
+}
+/** クリップのテイクを切り替える */
+export function switchTake(cid, mid) {
+  var c = C(cid), m = M(mid); if (!c || !m) return;
+  mark();
+  var o = Math.max(0, Math.min(REC_PREF.ofs, (m.d || 0) * 0.5));
+  c.m = m.id; c.in = o; c.out = m.d || o + 1; delete c.sil; delete c.rev; delete c.env;
+  var sk = {}; sk[c.id] = 1; carve({ p: P, id: uid }, c.tr, c.start, cEnd(c), sk);
+  rowTakes(m.take && m.take.row).forEach(function (x) { delete x.adopt; }); m.adopt = 1;
+  S.sel = [c.id]; changed();
+}
 /** テイクをタイムラインに置く（動画に合わせて録ったものは録った位置、そうでなければ再生ヘッドの位置）。台本行に紐づける */
 export function placeTake(id) {
   var m = M(id); if (!m || !m.url) return toast('テイクを選んでください');
@@ -227,8 +293,7 @@ export function placeTake(id) {
   mark();
   var tr = narrationTrack(t, t + len), c = { id: uid('c'), tr: tr, type: 'media', m: m.id, start: t, in: 0, out: len, link: null };
   P.clips.push(c);
-  var row = m.take && m.take.row && rowById(m.take.row);
-  if (row && !row.deleted) (P.links || (P.links = [])).push({ id: uid('lk'), clipId: c.id, rowId: row.id, rev: row.rev || 0, seen: { time: row.time || '', music: row.music || '', video: row.video || '', body: row.body || '', type: row.type || '' } });
+  linkRow(c, m.take && m.take.row);
   S.sel = [c.id];
   changed();
   toast('「' + m.n + '」を ' + tr + ' の ' + tc(t) + ' に置きました');

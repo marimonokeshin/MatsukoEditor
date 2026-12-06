@@ -167,7 +167,10 @@ fn run(
         hound::WavWriter::create(path, spec)
             .map_err(|e| format!("録音のファイルを作れませんでした：{e}"))?,
     )));
-    let peak = Arc::new(Mutex::new([0f32; 2]));
+    let peak = Arc::new(Mutex::new(Peak {
+        per: (rate as usize / 100).max(1),
+        ..Default::default()
+    }));
     let failed: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
 
     // どの形式の音でも、-1〜1 の f32 にしてから書く
@@ -176,10 +179,15 @@ fn run(
         ch_in: usize,
         ch_out: usize,
         w: &Mutex<Option<Wav>>,
-        peak: &Mutex<[f32; 2]>,
+        peak: &Mutex<Peak>,
         frames: &AtomicU64,
     ) {
         let mut pk = [0f32; 2];
+        let mut bins: Vec<f32> = Vec::new();
+        let (mut cur, mut n, per) = {
+            let p = peak.lock().unwrap();
+            (p.cur, p.n, p.per)
+        };
         let gain = f32::from_bits(GAIN.load(Ordering::Relaxed));
         let mut g = w.lock().unwrap();
         let Some(w) = g.as_mut() else { return };
@@ -187,13 +195,23 @@ fn run(
             for (c, pkc) in pk.iter_mut().enumerate().take(ch_out) {
                 let v = (f.get(c).copied().unwrap_or(0.0) * gain).clamp(-1.0, 1.0);
                 *pkc = pkc.max(v.abs());
+                cur = cur.max(v.abs());
                 let _ = w.write_sample((v * 32767.0) as i16);
+            }
+            n += 1;
+            if n >= per {
+                bins.push(cur);
+                cur = 0.0;
+                n = 0;
             }
         }
         frames.fetch_add((data.len() / ch_in.max(1)) as u64, Ordering::Relaxed);
         let mut p = peak.lock().unwrap();
-        p[0] = p[0].max(pk[0]);
-        p[1] = p[1].max(if ch_out > 1 { pk[1] } else { pk[0] });
+        p.lr[0] = p.lr[0].max(pk[0]);
+        p.lr[1] = p.lr[1].max(if ch_out > 1 { pk[1] } else { pk[0] });
+        p.bins.extend(bins);
+        p.cur = cur;
+        p.n = n;
     }
     let err_fn = {
         let failed = failed.clone();
@@ -252,14 +270,28 @@ fn run(
             let _ = finish(&writer);
             return Err(e);
         }
-        let p = std::mem::take(&mut *peak.lock().unwrap());
+        let (lr, bins) = {
+            let mut p = peak.lock().unwrap();
+            (std::mem::take(&mut p.lr), std::mem::take(&mut p.bins))
+        };
+        // w：10 ミリ秒ごとのピーク（録音中の波形を描くため）
         let _ = app.emit(
             "rec-level",
-            json!({"l": p[0], "r": p[1], "t": t0.elapsed().as_secs_f64()}),
+            json!({"l": lr[0], "r": lr[1], "t": t0.elapsed().as_secs_f64(), "w": bins}),
         );
     }
     drop(stream);
     finish(&writer)
+}
+
+/// 音の大きさ：lr は知らせるまでの左右のピーク。bins は 10 ミリ秒（per フレーム）ごとのピーク
+#[derive(Default)]
+struct Peak {
+    lr: [f32; 2],
+    bins: Vec<f32>,
+    cur: f32,
+    n: usize,
+    per: usize,
 }
 
 fn finish(w: &Mutex<Option<Wav>>) -> Result<(), String> {

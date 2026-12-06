@@ -234,7 +234,7 @@ export function paintLane(tr, el) {
   });
   (P.marks || []).forEach(function (mk) { var x = xOf(mk.t); if (x >= 0 && x <= W) o += '<i class="atl-mkl" style="left:' + x.toFixed(1) + 'px"></i>'; });
   o += '<div class="atl-sel" data-atlsel hidden></div>' + autoLane(tr, W, H);
-  if (RC.on && RC.at != null && armTrack() === tr.id) o += '<div class="reclive" data-reclive="' + a.pps + '" style="left:' + xOf(RC.at).toFixed(1) + 'px;top:1px;height:' + (H - 2) + 'px;width:' + Math.max(2, RC.t * a.pps).toFixed(1) + 'px"><span>● ' + h(RC.name ? RC.name.name : '録音中') + '</span></div>';
+  if (RC.on && RC.at != null && (RC.tr || armTrack()) === tr.id) o += '<div class="reclive" data-reclive="' + a.pps + '" style="left:' + xOf(RC.at).toFixed(1) + 'px;top:1px;height:' + (H - 2) + 'px;width:' + Math.max(2, RC.t * a.pps).toFixed(1) + 'px"><canvas aria-hidden="true"></canvas><span>● ' + h(RC.name ? RC.name.name : '録音中') + '</span></div>';
   el.innerHTML = o;
   var cv = el.firstChild, g = cv.getContext && cv.getContext('2d'); if (!g) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);

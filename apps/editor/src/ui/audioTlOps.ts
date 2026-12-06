@@ -9,7 +9,7 @@ import { E, progPlay, progStop, setProg, sync } from './engine';
 import { ACT } from './actions';
 import { openCx, toast } from './menus';
 import { audioActionFor, comboOf, keyOf } from './keys';
-import { RC, recStop } from './recorder';
+import { RC, recStart, recStop, switchTake, takeGroup } from './recorder';
 import { btn, h } from './util';
 import { ctx } from './editOps';
 import { waveCols } from './util';
@@ -79,6 +79,8 @@ export function opsActs() {
     atlMkPrev: function () { jumpMark(-1); },
     atlMkNext: function () { jumpMark(1); },
     /* 右クリックメニューから：クリップを選んでから、クリップの操作（clipPanel.ts など）をする */
+    atlRetake: function (v) { if (RC.on || RC.count) return; if (!C(v)) return; recStart(v); },
+    atlTakeSw: function (v) { var q = String(v).split('|'); if (RC.on || RC.count) return; switchTake(q[0], q[1]); },
     atlOnClip: function (v) { var q = String(v).split('|'), c = C(q[1]); if (!c || !ACT[q[0]]) return; S.sel = [c.id]; ACT[q[0]](); },
     atlHere: function (v) { setProg(Math.max(0, +v || 0)); },
     atlDesel: function () { clearSel(); },
@@ -240,6 +242,12 @@ export function laneMenu(x, y, t, tid, cid) {
       ['ノーマライズ', on('weNorm')], ['逆再生', on('weRev'), '', !!c.rev]);
     if (c.sil && c.sil.length) L.push(['無音化を解除', on('weUnsil')]);
     if (c.env && c.env.length) L.push(['エンベロープを削除', on('weEnvClr')]);
+    var cm = M(c.m);
+    if (cm && cm.k === 'テイク') {
+      L.push('-', ['新規テイクを録音', 'atlRetake@' + c.id]);
+      var tg = takeGroup(cm);
+      if (tg.length > 1) L.push({ h: 'テイクを切り替え' }); if (tg.length > 1) tg.forEach(function (m) { L.push([m.n, 'atlTakeSw@' + c.id + '|' + m.id, '', m.id === cm.id]); });
+    }
     return openCx(x, y, L);
   }
   L.push(['ここに再生ヘッドを移動', 'atlHere@' + t.toFixed(3)]);

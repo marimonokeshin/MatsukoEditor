@@ -172,7 +172,7 @@ export interface Host {
     /** 入力のゲイン（dB。-20〜+20）。録音中にも効く */
     gain(db: number): Promise<void>;
     /** 音の大きさ（0〜1 のピーク）と、始めてからの秒 */
-    onLevel(fn: (e: { l: number; r: number; t: number }) => void): Promise<UnlistenFn>;
+    onLevel(fn: (e: { l: number; r: number; t: number; w?: number[] }) => void): Promise<UnlistenFn>;
   };
   /** 環境設定（docs/prefs-plan.md）：音の機器、エンコーダー、プラグインのフォルダー、キャッシュ */
   sys: {
@@ -350,7 +350,7 @@ const host: Host = {
     stop: () => invoke('rec_stop'),
     cancel: () => invoke('rec_cancel'),
     gain: (db: number) => invoke('rec_gain', { db }),
-    onLevel: (fn) => listen<{ l: number; r: number; t: number }>('rec-level', (e) => fn(e.payload)),
+    onLevel: (fn) => listen<{ l: number; r: number; t: number; w?: number[] }>('rec-level', (e) => fn(e.payload)),
   },
   sys: {
     set: (opts) => invoke('settings_set', { opts }),

@@ -781,7 +781,8 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .mxs .ms button.arm{color:var(--er)}.mxs .ms button.arm[aria-pressed=true]{background:var(--er);color:#fff}
 .tb2.r{color:var(--er)}.tb2.r[aria-pressed=true]{background:var(--er);color:#fff}
 .reclive{position:absolute;z-index:6;border-radius:4px;background:color-mix(in srgb,var(--er) 45%,transparent);box-shadow:inset 0 0 0 1px var(--er);pointer-events:none;overflow:hidden}
-.reclive span{display:block;padding:2px 6px;font-size:10px;color:#fff;white-space:nowrap}
+.reclive canvas{position:absolute;left:0;top:0;pointer-events:none}
+.reclive span{position:relative;display:block;padding:2px 6px;font-size:10px;color:#fff;white-space:nowrap}
 .abar{height:36px;flex:none;display:flex;align-items:center;background:var(--bg1);border-bottom:1px solid var(--dv);overflow:hidden;white-space:nowrap}
 .abar .seg>.b{height:24px}
 .mxf .lvl{flex:none;width:100%}
@@ -15587,7 +15588,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.29.0（ブラウザ版）"], ["更新日時", "2026/12/06 20:06"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.29.0（ブラウザ版）"], ["更新日時", "2026/12/06 20:12"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -16405,7 +16406,7 @@ function webStart(devId) {
   return navigator.mediaDevices.getUserMedia({ audio: { deviceId: devId ? { exact: devId } : void 0, echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function(st) {
     var AC2 = window.AudioContext || window.webkitAudioContext, ac = new AC2(), src = ac.createMediaStreamSource(st), sp = ac.createScriptProcessor(4096, 2, 2), sink = ac.createGain(), g = ac.createGain();
     g.gain.value = Math.pow(10, REC_PREF.gain / 20);
-    var w = { st, ac, sp, g, bufs: [[], []], n: 0, rate: ac.sampleRate, t0: performance.now() };
+    var w = { st, ac, sp, g, bufs: [[], []], n: 0, cur: 0, cn: 0, rate: ac.sampleRate, t0: performance.now() };
     sink.gain.value = 0;
     sp.onaudioprocess = function(e) {
       var ib = e.inputBuffer, l = ib.getChannelData(0), r = ib.numberOfChannels > 1 ? ib.getChannelData(1) : l, pl = 0, pr = 0;
@@ -16417,7 +16418,17 @@ function webStart(devId) {
         if (a > pl) pl = a;
         if (b > pr) pr = b;
       }
-      level({ l: pl, r: pr, t: w.n / w.rate });
+      var per = Math.max(1, Math.round(w.rate / 100)), bins2 = [];
+      for (var k = 0; k < l.length; k++) {
+        var v = Math.max(Math.abs(l[k]), Math.abs(r[k]));
+        if (v > w.cur) w.cur = v;
+        if (++w.cn >= per) {
+          bins2.push(w.cur);
+          w.cur = 0;
+          w.cn = 0;
+        }
+      }
+      level({ l: pl, r: pr, t: w.n / w.rate, w: bins2 });
     };
     src.connect(g);
     g.connect(sp);
@@ -16477,20 +16488,50 @@ function lvPct(v) {
 function level(e) {
   RC.lv = [Math.max(e.l, RC.lv[0] * 0.8), Math.max(e.r, RC.lv[1] * 0.8)];
   RC.t = e.t;
-  [0, 1].forEach(function(i) {
-    var el = document.querySelector('[data-lvl="' + i + '"]');
-    if (el) el.style.width = lvPct(RC.lv[i]) + "%";
+  if (RC.on && e.w && e.w.length) {
+    var gn = HOST ? 1 : Math.pow(10, REC_PREF.gain / 20);
+    for (var i = 0; i < e.w.length; i++) RC.wave.push(Math.min(1, e.w[i] * gn));
+  }
+  [0, 1].forEach(function(i2) {
+    var el = document.querySelector('[data-lvl="' + i2 + '"]');
+    if (el) el.style.width = lvPct(RC.lv[i2]) + "%";
   });
   var t = document.querySelector("[data-rec]");
   if (t) t.textContent = tc(e.t);
   [].forEach.call(document.querySelectorAll("[data-reclive]"), function(el) {
     var pps = +el.dataset.reclive;
-    if (pps > 0) el.style.width = Math.max(2, e.t * pps).toFixed(1) + "px";
-    else {
+    if (pps > 0) {
+      el.style.width = Math.max(2, e.t * pps).toFixed(1) + "px";
+      recWave(el, pps);
+    } else {
       var d = +el.dataset.dur || 1;
       el.style.width = Math.min(100, e.t / d * 100).toFixed(3) + "%";
     }
   });
+}
+function recWave(el, pps) {
+  var cv = el.querySelector("canvas");
+  if (!cv) return;
+  var W2 = Math.max(1, Math.round(RC.t * pps)), H = el.clientHeight || 40, d = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W2 * d) || cv.height !== Math.round(H * d)) {
+    cv.width = Math.round(W2 * d);
+    cv.height = Math.round(H * d);
+    cv.style.width = W2 + "px";
+    cv.style.height = H + "px";
+  }
+  var g = cv.getContext("2d");
+  if (!g) return;
+  g.setTransform(d, 0, 0, d, 0, 0);
+  g.clearRect(0, 0, W2, H);
+  g.fillStyle = "rgba(255,255,255,.85)";
+  var L = RC.wave, n = L.length, mid = H / 2, per = 0.01 * pps;
+  for (var x = 0; x < W2; x++) {
+    var a = Math.floor(x / per), b = Math.max(a + 1, Math.floor((x + 1) / per)), v = 0;
+    for (var i = a; i < b && i < n; i++) if (L[i] > v) v = L[i];
+    if (a >= n) break;
+    var hh = Math.max(0.5, v * (mid - 2));
+    g.fillRect(x, mid - hh, 1, hh * 2);
+  }
 }
 function armTrack() {
   var L = P.tracks.filter(function(t) {
@@ -16534,14 +16575,22 @@ function recToggle() {
   if (RC.on || RC.count) return recStop();
   recStart();
 }
-function recStart() {
+function recStart(retake) {
   if (RC.on || RC.count) return;
+  var rc = retake && C(retake);
+  RC.retake = rc ? rc.id : null;
+  RC.tr = rc ? rc.tr : null;
+  if (rc) {
+    RC.row = M(rc.m) && M(rc.m).take && M(rc.m).take.row || null;
+    S.t.edit = rc.start;
+  }
+  RC.place = S.page === "audio";
   if (E.playing) progStop();
   playTake(null);
   var ready2 = HOST ? ensureProject() : Promise.resolve();
   var count = S.countin ? 3 : 0;
-  RC.row = S.recRow || null;
-  RC.punch = punchSel();
+  if (!rc) RC.row = S.recRow || null;
+  RC.punch = rc ? null : punchSel();
   if (RC.punch) setProg(RC.punch.a);
   viewRec();
   draw();
@@ -16577,7 +16626,8 @@ function recStart() {
     p.then(function() {
       RC.on = true;
       RC.t = 0;
-      RC.at = RC.punch ? RC.punch.a : S.rmode === "sync" ? S.t.edit : null;
+      RC.wave = [];
+      RC.at = RC.punch ? RC.punch.a : RC.place || S.rmode === "sync" ? S.t.edit : null;
       if (RC.at != null && P.clips.length) progPlay();
       draw();
     }).catch(function(e) {
@@ -16590,14 +16640,18 @@ function recStop() {
   if (RC.count) {
     RC.cancel = true;
     RC.punch = null;
+    RC.retake = null;
+    RC.tr = null;
     return;
   }
   if (!RC.on) return;
   RC.on = false;
   if (E.playing) progStop();
   draw();
-  var nm = RC.name, at = RC.at, row2 = RC.row, pu = RC.punch;
+  var nm = RC.name, at = RC.at, row2 = RC.row, pu = RC.punch, rt = RC.retake, place2 = RC.place, ptr = RC.tr || armTrack();
   RC.punch = null;
+  RC.retake = null;
+  RC.tr = null;
   var p = HOST ? HOST.rec.stop() : webStop();
   p.then(function(r) {
     if (r.seconds < 0.2) {
@@ -16640,6 +16694,8 @@ function recStop() {
       IDB.put("files", m.id, f);
       peaksOf(m, f);
     }
+    var oc = rt && C(rt), om = oc && M(oc.m);
+    if (om && om.k === "テイク") m.take.grp = om.take && om.take.grp || om.id;
     mark();
     P.media.push(m);
     if (!rowTakes(row2).some(function(x) {
@@ -16651,9 +16707,36 @@ function recStop() {
       carve$1({ p: P, id: uid }, pu.tr, pu.a, pu.a + len);
       P.clips.push(c);
       S.sel = [c.id];
+    } else if (place2 && at != null) {
+      var tr = T(oc ? oc.tr : ptr);
+      if (tr && !tr.lock) {
+        var o2 = Math.max(0, Math.min(REC_PREF.ofs, r.seconds * 0.5)), st = oc ? oc.start : at;
+        var c2 = oc ? Object.assign({}, oc, { m: m.id, in: o2, out: r.seconds }) : { id: uid("c"), tr: tr.id, type: "media", m: m.id, start: st, in: o2, out: r.seconds, link: null };
+        delete c2.sil;
+        delete c2.rev;
+        delete c2.env;
+        if (oc) P.clips = P.clips.filter(function(x) {
+          return x !== oc;
+        });
+        carve$1({ p: P, id: uid }, tr.id, st, st + r.seconds - o2);
+        P.clips.push(c2);
+        S.sel = [c2.id];
+        if (!oc) linkRow(c2, row2);
+        rowTakes(row2).forEach(function(x) {
+          delete x.adopt;
+        });
+        m.adopt = 1;
+        pu = null;
+        m.placed = tr.id;
+      } else toast("トラックがロックされているため、テイクだけ保存しました");
     }
     changed();
     if (HOST) queueJobs(m);
+    if (m.placed) {
+      var ptxt = m.placed;
+      delete m.placed;
+      return toast("「" + m.n + "」を " + ptxt + " に録音しました（" + r.seconds.toFixed(1) + " 秒）");
+    }
     toast(pu ? "「" + m.n + "」を " + pu.tr + " の " + tc(pu.a) + " に録音しました（パンチイン）" : "「" + m.n + "」を録音しました（" + r.seconds.toFixed(1) + " 秒）");
   }).catch(function(e) {
     toast(String(e && e.message || e));
@@ -16735,6 +16818,38 @@ function narrationTrack(a, b) {
   })[0];
   return free ? free.id : addTrack("a").id;
 }
+function linkRow(c, rowId) {
+  var row2 = rowId && rowById(rowId);
+  if (row2 && !row2.deleted) (P.links || (P.links = [])).push({ id: uid("lk"), clipId: c.id, rowId: row2.id, rev: row2.rev || 0, seen: { time: row2.time || "", music: row2.music || "", video: row2.video || "", body: row2.body || "", type: row2.type || "" } });
+}
+function takeGroup(m) {
+  if (!m || m.k !== "テイク") return [];
+  var g = m.take && m.take.grp || m.id;
+  return P.media.filter(function(x) {
+    return x.k === "テイク" && (x.id === g || x.take && x.take.grp === g);
+  });
+}
+function switchTake(cid, mid) {
+  var c = C(cid), m = M(mid);
+  if (!c || !m) return;
+  mark();
+  var o = Math.max(0, Math.min(REC_PREF.ofs, (m.d || 0) * 0.5));
+  c.m = m.id;
+  c.in = o;
+  c.out = m.d || o + 1;
+  delete c.sil;
+  delete c.rev;
+  delete c.env;
+  var sk = {};
+  sk[c.id] = 1;
+  carve$1({ p: P, id: uid }, c.tr, c.start, cEnd(c), sk);
+  rowTakes(m.take && m.take.row).forEach(function(x) {
+    delete x.adopt;
+  });
+  m.adopt = 1;
+  S.sel = [c.id];
+  changed();
+}
 function placeTake(id) {
   var m = M(id);
   if (!m || !m.url) return toast("テイクを選んでください");
@@ -16742,8 +16857,7 @@ function placeTake(id) {
   mark();
   var tr = narrationTrack(t, t + len), c = { id: uid("c"), tr, type: "media", m: m.id, start: t, in: 0, out: len, link: null };
   P.clips.push(c);
-  var row2 = m.take && m.take.row && rowById(m.take.row);
-  if (row2 && !row2.deleted) (P.links || (P.links = [])).push({ id: uid("lk"), clipId: c.id, rowId: row2.id, rev: row2.rev || 0, seen: { time: row2.time || "", music: row2.music || "", video: row2.video || "", body: row2.body || "", type: row2.type || "" } });
+  linkRow(c, m.take && m.take.row);
   S.sel = [c.id];
   changed();
   toast("「" + m.n + "」を " + tr + " の " + tc(t) + " に置きました");
@@ -22229,7 +22343,7 @@ function paintLane(tr, el) {
     if (x >= 0 && x <= W2) o += '<i class="atl-mkl" style="left:' + x.toFixed(1) + 'px"></i>';
   });
   o += '<div class="atl-sel" data-atlsel hidden></div>' + autoLane(tr, W2, H);
-  if (RC.on && RC.at != null && armTrack() === tr.id) o += '<div class="reclive" data-reclive="' + a.pps + '" style="left:' + xOf(RC.at).toFixed(1) + "px;top:1px;height:" + (H - 2) + "px;width:" + Math.max(2, RC.t * a.pps).toFixed(1) + 'px"><span>● ' + h(RC.name ? RC.name.name : "録音中") + "</span></div>";
+  if (RC.on && RC.at != null && (RC.tr || armTrack()) === tr.id) o += '<div class="reclive" data-reclive="' + a.pps + '" style="left:' + xOf(RC.at).toFixed(1) + "px;top:1px;height:" + (H - 2) + "px;width:" + Math.max(2, RC.t * a.pps).toFixed(1) + 'px"><canvas aria-hidden="true"></canvas><span>● ' + h(RC.name ? RC.name.name : "録音中") + "</span></div>";
   el.innerHTML = o;
   var cv = el.firstChild, g = cv.getContext && cv.getContext("2d");
   if (!g) return;
@@ -22818,6 +22932,16 @@ function opsActs() {
       jumpMark(1);
     },
     /* 右クリックメニューから：クリップを選んでから、クリップの操作（clipPanel.ts など）をする */
+    atlRetake: function(v) {
+      if (RC.on || RC.count) return;
+      if (!C(v)) return;
+      recStart(v);
+    },
+    atlTakeSw: function(v) {
+      var q = String(v).split("|");
+      if (RC.on || RC.count) return;
+      switchTake(q[0], q[1]);
+    },
     atlOnClip: function(v) {
       var q = String(v).split("|"), c = C(q[1]);
       if (!c || !ACT[q[0]]) return;
@@ -23217,6 +23341,15 @@ function laneMenu(x, y, t, tid, cid) {
     );
     if (c.sil && c.sil.length) L.push(["無音化を解除", on("weUnsil")]);
     if (c.env && c.env.length) L.push(["エンベロープを削除", on("weEnvClr")]);
+    var cm = M(c.m);
+    if (cm && cm.k === "テイク") {
+      L.push("-", ["新規テイクを録音", "atlRetake@" + c.id]);
+      var tg = takeGroup(cm);
+      if (tg.length > 1) L.push({ h: "テイクを切り替え" });
+      if (tg.length > 1) tg.forEach(function(m) {
+        L.push([m.n, "atlTakeSw@" + c.id + "|" + m.id, "", m.id === cm.id]);
+      });
+    }
     return openCx(x, y, L);
   }
   L.push(["ここに再生ヘッドを移動", "atlHere@" + t.toFixed(3)]);
