@@ -798,3 +798,8 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .wedph{position:absolute;top:0;bottom:0;width:1px;background:#ff3b30;pointer-events:none}
 .tl2 .axf,.tl .axf{position:absolute;z-index:4;box-sizing:border-box;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.12);pointer-events:none}
 .ci .gl .silr{fill:rgba(0,0,0,.5)}
+/* 自動調整（autoMix.ts） */
+.aub{padding:2px 0 8px}
+.aur{display:flex;align-items:center;gap:8px;padding:4px 16px;flex-wrap:wrap}
+.auft{flex:none;border-top:1px solid var(--dv);padding:10px 16px;display:flex;flex-direction:column;gap:6px}
+.auft .b{width:100%;justify-content:center}

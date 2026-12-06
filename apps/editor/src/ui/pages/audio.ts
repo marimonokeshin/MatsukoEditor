@@ -15,6 +15,7 @@ import { excerpt, nums } from '../scriptLink';
 import { inspector, lufsBox, startMeters, strips } from '../mixer';
 import { tlInner } from './edit';
 import { waveView } from '../waveEdit';
+import { autoPanel } from '../autoMix';
 import { canvasAttrs } from '../projectSettings';
 import { pw, pwc, splitter } from '../panels';
 
@@ -121,10 +122,10 @@ function takePanel() {
     '<div style="height:10px"></div>';
 }
 function rightPanel() {
-  var rt = S.audRt === 'tk' ? 'tk' : 'tr';
+  var rt = S.audRt === 'tk' || S.audRt === 'au' ? S.audRt : 'tr';
   return '<div class="pn r" style="width:' + pwc('audR') + 'px;display:flex;flex-direction:column">' + splitter('audR', 'r') +
-    '<div class="tabs" role="tablist" aria-label="右のパネル">' + [['tr', 'トラック'], ['tk', 'テイク']].map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === rt) + '"' + A('audRt', t[0]) + '>' + t[1] + '</button>'; }).join('') + '</div>' +
-    (rt === 'tk' ? takePanel() : inspector()) + '</div>';
+    '<div class="tabs" role="tablist" aria-label="右のパネル">' + [['tr', 'トラック'], ['tk', 'テイク'], ['au', '自動']].map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === rt) + '"' + A('audRt', t[0]) + '>' + t[1] + '</button>'; }).join('') + '</div>' +
+    (rt === 'tk' ? takePanel() : rt === 'au' ? autoPanel() : inspector()) + '</div>';
 }
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */

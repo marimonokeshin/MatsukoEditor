@@ -8,6 +8,7 @@
 //! - `loud`：ラウドネス（LUFS）
 //! - `render`：書き出し用に、範囲を混ぜてファイルにする
 
+pub mod analyze;
 pub mod decode;
 pub mod denoise;
 pub mod feed;

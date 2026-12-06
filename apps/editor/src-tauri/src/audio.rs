@@ -467,6 +467,27 @@ pub async fn audio_spec(
     .map_err(|e| e.to_string())?
 }
 
+/// 自動調整の解析（段階 7）：素材のデコード済みの音を 0.1 秒ごとに解析した f32 の並び（matsuko_audio::analyze）。
+/// まだデコードしていなければ Err
+#[tauri::command]
+pub async fn audio_analyze(app: AppHandle, path: String) -> Result<tauri::ipc::Response, String> {
+    let c = decode::cache_path(&pcm_dir(&app), Path::new(&path));
+    if !c.exists() {
+        return Err("まだ読み込んでいます".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = Pcm::open(&c).map_err(|e| e.to_string())?;
+        let v = matsuko_audio::analyze::analyze(&p);
+        let mut b = Vec::with_capacity(v.len() * 4);
+        for x in v {
+            b.extend_from_slice(&x.to_le_bytes());
+        }
+        Ok(tauri::ipc::Response::new(b))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// タイムラインの t 秒から鳴らす
 #[tauri::command]
 pub async fn audio_play(app: AppHandle, t: f64) -> Result<(), String> {

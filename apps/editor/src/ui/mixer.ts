@@ -25,6 +25,7 @@ import { openCx } from './menus';
 import { openPrefs } from './prefs';
 import { setPw } from './panels';
 import { initWave, weActs } from './waveEdit';
+import { autoActs, initAuto } from './autoMix';
 import { AUTO_RANGE, FADER_MAX, FADER_MIN, FADER_TICKS, LUFS_TARGETS, autoList, delAuto, faderDb, faderPos, setAuto, stripVal } from '../core/mix';
 
 var MD = null; // ドラッグ中のもの
@@ -365,8 +366,8 @@ export function init() {
   if (HOST) aiRefresh();
   /* ノイズ除去のモデルをインストールしたら、エンジンに渡し直して処理を始める */
   if (HOST && HOST.ai && HOST.ai.onJob) HOST.ai.onJob(function (e) { if (e && e.id === 'dfn' && e.state === 'done') { NA.sig = ''; setTimeout(function () { aiRefresh().then(function () { naSync(); if (S.page === 'audio') draw(); }); }, 300); } });
-  initWave();
-  Object.assign(ACT, weActs(), {
+  initWave(); initAuto();
+  Object.assign(ACT, weActs(), autoActs(), {
     mxSel: function (v) { if (S.mxSel === v && !S.fxSel && S.audRt !== 'tk') return; S.mxSel = v; S.fxSel = null; S.audRt = 'tr'; draw(); },
     fxSel: function (v) { var q = v.split('|'); S.mxSel = q[0]; S.fxSel = { s: q[0], f: q[1] }; S.audRt = 'tr'; draw(); },
     fxAddMenu: function (id) {
@@ -394,7 +395,7 @@ export function init() {
     },
     fxAiPrefs: function () { openPrefs('ai'); },
     audView: function (v) { S.audView = v === 'pv' || v === 'wv' ? v : 'tl'; draw(); },
-    audRt: function (v) { S.audRt = v === 'tk' ? 'tk' : 'tr'; if (S.audRt === 'tk') S.fxSel = null; draw(); },
+    audRt: function (v) { S.audRt = v === 'tk' || v === 'au' ? v : 'tr'; if (S.audRt !== 'tr') S.fxSel = null; draw(); },
     audLc: function (v) { setPw('audC', v === '1' ? 1 : 0); draw(); },
     tarm: function (id) { if (RC.on || RC.count) return; S.recTr = id; draw(); },
     autoMode: function (v) { S.auto = v || null; S.apSel = null; draw(); },

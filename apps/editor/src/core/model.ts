@@ -86,6 +86,8 @@ export interface Track {
   au?: Auto;
   /** エフェクト（core/fx.ts） */
   fx?: Fx[];
+  /** 自動調整（core/autoAdjust.ts）の役割：v 声・m BGM・s 効果音・x 対象外（なしで自動） */
+  role?: string;
 }
 
 /** センド：トラックの音（フェーダーの後）を、この量（dB）だけバスへも送る */

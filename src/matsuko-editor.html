@@ -810,6 +810,11 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .wedph{position:absolute;top:0;bottom:0;width:1px;background:#ff3b30;pointer-events:none}
 .tl2 .axf,.tl .axf{position:absolute;z-index:4;box-sizing:border-box;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.12);pointer-events:none}
 .ci .gl .silr{fill:rgba(0,0,0,.5)}
+/* 自動調整（autoMix.ts） */
+.aub{padding:2px 0 8px}
+.aur{display:flex;align-items:center;gap:8px;padding:4px 16px;flex-wrap:wrap}
+.auft{flex:none;border-top:1px solid var(--dv);padding:10px 16px;display:flex;flex-direction:column;gap:6px}
+.auft .b{width:100%;justify-content:center}
 
 </style>
 <div id="app">
@@ -1150,7 +1155,7 @@ function anchorHead(c) {
   c.sa = [c.in, +mediaAt(c, c.in).toFixed(6)];
 }
 function setConstSpeed(c, v, maxLen = Infinity) {
-  const r1 = clampR(c.spd ?? 100), r2 = clampR(v), k = r1 / r2, a = c.in;
+  const r12 = clampR(c.spd ?? 100), r2 = clampR(v), k = r12 / r2, a = c.in;
   anchorHead(c);
   const len = Math.max(0.05, Math.min(maxLen, (c.out - c.in) * k));
   c.out = +(a + len).toFixed(6);
@@ -1918,7 +1923,7 @@ const TRANSITION_DEFAULT_D = 1;
 function transitionById(id) {
   return TRANSITIONS.find((t) => t.id === id);
 }
-const smooth = (e0, e1, x) => {
+const smooth$1 = (e0, e1, x) => {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 };
@@ -2016,7 +2021,7 @@ function mixTransition(cx, id, a, b, p, W2, H) {
     case "fadeblack":
     case "fadewhite": {
       const pr = 1 - p, ph2 = 0.2;
-      const wA = smooth(1 - ph2, 1, pr) * pr, wB = (1 - smooth(ph2, 1, pr)) * (1 - pr);
+      const wA = smooth$1(1 - ph2, 1, pr) * pr, wB = (1 - smooth$1(ph2, 1, pr)) * (1 - pr);
       cx.fillStyle = id === "fadeblack" ? "#000" : "#fff";
       cx.fillRect(0, 0, W2, H);
       if (wA > 0 && wB < 1) full(a, Math.min(1, wA / (1 - wB)));
@@ -2055,7 +2060,7 @@ function mixTransition(cx, id, a, b, p, W2, H) {
         tc2.drawImage(b, 0, 0, W2, H);
         const g = tc2.createRadialGradient(W2 / 2, H / 2, 0, W2 / 2, H / 2, z);
         for (let i = 0; i <= 20; i++) {
-          const r = i / 20, wB = open2 ? 1 - smooth(0, 1, r + c) : smooth(0, 1, r - c);
+          const r = i / 20, wB = open2 ? 1 - smooth$1(0, 1, r + c) : smooth$1(0, 1, r - c);
           g.addColorStop(r, "rgba(0,0,0," + wB.toFixed(3) + ")");
         }
         tc2.globalCompositeOperation = "destination-in";
@@ -2067,10 +2072,10 @@ function mixTransition(cx, id, a, b, p, W2, H) {
       break;
     }
     case "zoomin": {
-      const pr = 1 - p, zf = Math.max(4e-3, smooth(0.5, 1, pr));
+      const pr = 1 - p, zf = Math.max(4e-3, smooth$1(0.5, 1, pr));
       const sw = W2 * zf, sh = H * zf;
       cx.drawImage(a, (W2 - sw) / 2, (H - sh) / 2, sw, sh, 0, 0, W2, H);
-      full(b, 1 - smooth(0, 0.5, pr));
+      full(b, 1 - smooth$1(0, 0.5, pr));
       break;
     }
     case "pixelize": {
@@ -2147,32 +2152,32 @@ function mixTransition(cx, id, a, b, p, W2, H) {
       cx.drawImage(a, W2 * p, 0, W2, H);
       break;
     case "smoothleft":
-      maskMix(cx, a, b, W2, H, 256, 1, (u) => smooth(0, 1, u + 2 * p - 1));
+      maskMix(cx, a, b, W2, H, 256, 1, (u) => smooth$1(0, 1, u + 2 * p - 1));
       break;
     case "smoothright":
-      maskMix(cx, a, b, W2, H, 256, 1, (u) => smooth(0, 1, 1 - u + 2 * p - 1));
+      maskMix(cx, a, b, W2, H, 256, 1, (u) => smooth$1(0, 1, 1 - u + 2 * p - 1));
       break;
     case "vertopen":
-      maskMix(cx, a, b, W2, H, 256, 1, (u) => smooth(0, 1, 2 * p - Math.abs(2 * u - 1)));
+      maskMix(cx, a, b, W2, H, 256, 1, (u) => smooth$1(0, 1, 2 * p - Math.abs(2 * u - 1)));
       break;
     case "vertclose":
-      maskMix(cx, a, b, W2, H, 256, 1, (u) => smooth(0, 1, Math.abs(2 * u - 1) + 2 * p - 1));
+      maskMix(cx, a, b, W2, H, 256, 1, (u) => smooth$1(0, 1, Math.abs(2 * u - 1) + 2 * p - 1));
       break;
     case "horzopen":
-      maskMix(cx, a, b, W2, H, 1, 256, (_u, v) => smooth(0, 1, 2 * p - Math.abs(2 * v - 1)));
+      maskMix(cx, a, b, W2, H, 1, 256, (_u, v) => smooth$1(0, 1, 2 * p - Math.abs(2 * v - 1)));
       break;
     case "horzclose":
-      maskMix(cx, a, b, W2, H, 1, 256, (_u, v) => smooth(0, 1, Math.abs(2 * v - 1) + 2 * p - 1));
+      maskMix(cx, a, b, W2, H, 1, 256, (_u, v) => smooth$1(0, 1, Math.abs(2 * v - 1) + 2 * p - 1));
       break;
     case "diagtl":
-      maskMix(cx, a, b, W2, H, 160, 90, (u, v) => smooth(0, 1, u * v + 2 * p - 1));
+      maskMix(cx, a, b, W2, H, 160, 90, (u, v) => smooth$1(0, 1, u * v + 2 * p - 1));
       break;
     case "diagbr":
-      maskMix(cx, a, b, W2, H, 160, 90, (u, v) => smooth(0, 1, (1 - u) * (1 - v) + 2 * p - 1));
+      maskMix(cx, a, b, W2, H, 160, 90, (u, v) => smooth$1(0, 1, (1 - u) * (1 - v) + 2 * p - 1));
       break;
     case "radial": {
       const pr = 1 - p;
-      maskMix(cx, a, b, W2, H, 192, 108, (u, v) => smooth(0, 1, Math.atan2((u - 0.5) * W2, (v - 0.5) * H) - (pr - 0.5) * Math.PI * 2.5));
+      maskMix(cx, a, b, W2, H, 192, 108, (u, v) => smooth$1(0, 1, Math.atan2((u - 0.5) * W2, (v - 0.5) * H) - (pr - 0.5) * Math.PI * 2.5));
       break;
     }
     case "rectcrop":
@@ -2201,7 +2206,7 @@ function mixTransition(cx, id, a, b, p, W2, H) {
       break;
     }
     case "fadegrays": {
-      const pr = 1 - p, ph2 = 0.2, s1 = smooth(1 - ph2, 1, pr), s2 = smooth(ph2, 1, pr);
+      const pr = 1 - p, ph2 = 0.2, s1 = smooth$1(1 - ph2, 1, pr), s2 = smooth$1(ph2, 1, pr);
       const wA = s1 * pr, wGA = (1 - s1) * pr, wGB = s2 * (1 - pr), wB = (1 - s2) * (1 - pr);
       const L = [
         [a, wA],
@@ -2226,14 +2231,14 @@ function mixTransition(cx, id, a, b, p, W2, H) {
     case "hlslice": {
       const pr = 1 - p;
       maskMix(cx, a, b, W2, H, Math.min(W2, 960), 1, (u) => {
-        const sm = smooth(-0.5, 0, u - pr * 1.5), fr = 10 * u - Math.floor(10 * u);
+        const sm = smooth$1(-0.5, 0, u - pr * 1.5), fr = 10 * u - Math.floor(10 * u);
         return sm <= fr ? 0 : 1;
       }, false);
       break;
     }
     case "hlwind": {
       const pr = 1 - p, mh = Math.min(H, 540);
-      maskMix(cx, a, b, W2, H, 256, mh, (u, _v, _x, y) => smooth(0, -0.2, (1 - u) * 0.8 + 0.2 * frand(0, Math.round(y * H / mh)) - (1 - pr) * 1.2), true);
+      maskMix(cx, a, b, W2, H, 256, mh, (u, _v, _x, y) => smooth$1(0, -0.2, (1 - u) * 0.8 + 0.2 * frand(0, Math.round(y * H / mh)) - (1 - pr) * 1.2), true);
       break;
     }
     default:
@@ -3441,12 +3446,12 @@ function webMeters() {
   var g = L.gated, rel = lufs(avg(g)), ok2 = rel == null ? [] : g.filter(function(x) {
     return lufs(x) > rel - 10;
   });
-  var r1 = function(v) {
+  var r12 = function(v) {
     return v == null ? null : Math.round(v * 10) / 10;
   };
-  out.m = r1(lufs(m));
-  out.s = r1(lufs(avg(L.hist)));
-  out.i = r1(lufs(avg(ok2)));
+  out.m = r12(lufs(m));
+  out.s = r12(lufs(avg(L.hist)));
+  out.i = r12(lufs(avg(ok2)));
   return out;
 }
 var BUF = {};
@@ -3515,7 +3520,7 @@ function bufPlay(c, ab, lt, lin2) {
   }
   if (!s) {
     if (lt >= ab.duration - 0.01) return;
-    var wait = lt < 0 ? -lt : 0;
+    var wait2 = lt < 0 ? -lt : 0;
     var n = ctx2.createBufferSource(), g = ctx2.createGain(), head2 = n, xs = [];
     n.buffer = ab;
     g.gain.value = lin2;
@@ -3541,8 +3546,8 @@ function bufPlay(c, ab, lt, lin2) {
     head2.connect(g);
     g.connect(trackIn(c.tr) || E.master);
     var off = Math.max(0, lt);
-    n.start(ctx2.currentTime + wait, off);
-    E.src[c.id] = { n, g, ab, c0: ctx2.currentTime + wait, off, ch, xs };
+    n.start(ctx2.currentTime + wait2, off);
+    E.src[c.id] = { n, g, ab, c0: ctx2.currentTime + wait2, off, ch, xs };
     return;
   }
   try {
@@ -4103,24 +4108,24 @@ var WSRC = "var ort,S={};self.onmessage=async function(e){var d=e.data;try{if(d.
 var W$1 = null;
 function worker() {
   if (W$1) return W$1;
-  var w = new Worker(URL.createObjectURL(new Blob([WSRC], { type: "text/javascript" })), { type: "module" }), wait = {}, n = 0;
+  var w = new Worker(URL.createObjectURL(new Blob([WSRC], { type: "text/javascript" })), { type: "module" }), wait2 = {}, n = 0;
   w.onmessage = function(e) {
-    var d = e.data, p = wait[d.n];
+    var d = e.data, p = wait2[d.n];
     if (!p) return;
-    delete wait[d.n];
+    delete wait2[d.n];
     if (d.err) p[1](new Error(d.err));
     else p[0](d);
   };
   w.onerror = function(e) {
-    Object.keys(wait).forEach(function(k) {
-      wait[k][1](new Error(e.message || "計算を始められませんでした"));
+    Object.keys(wait2).forEach(function(k) {
+      wait2[k][1](new Error(e.message || "計算を始められませんでした"));
     });
-    wait = {};
+    wait2 = {};
   };
   W$1 = { w, models: {}, call: function(msg, tr) {
     return new Promise(function(res, rej) {
       msg.n = ++n;
-      wait[msg.n] = [res, rej];
+      wait2[msg.n] = [res, rej];
       w.postMessage(msg, tr || []);
     });
   } };
@@ -4141,7 +4146,7 @@ function session(model2) {
   w.models[model2] = p;
   return p;
 }
-function run(model2, x, dims) {
+function run$2(model2, x, dims) {
   return session(model2).then(function() {
     return W$1.call({ t: "run", model: model2, x, dims }, [x.buffer]);
   }).then(function(d) {
@@ -4227,7 +4232,7 @@ function fnv(s) {
   }
   return ("0000000" + h1.toString(16)).slice(-8) + ("0000000" + h2.toString(16)).slice(-8);
 }
-function keyOf$3(kind, req, model2, extra) {
+function keyOf$4(kind, req, model2, extra) {
   return fnv(["web1", kind, req.mid || "", req.size || 0, (+req.from).toFixed(3), (+req.to).toFixed(3), model2, cat(model2).sha, extra].join("|"));
 }
 function record(model2, settings) {
@@ -4242,7 +4247,7 @@ var MAX_SECONDS = 1200, MAX_FPS = 30;
 function segStart$1(req) {
   var fps = Math.min(MAX_FPS, Math.max(1, +req.fps || 30)), a = Math.max(0, +req.from), dur = Math.min(MAX_SECONDS, Math.max(0, +req.to - a));
   if (dur < 1 / fps) return Promise.reject(new Error("切り抜く長さがありません"));
-  var key = keyOf$3("seg", { mid: req.mid, size: req.size, from: a, to: a + dur }, "hseg", "fps=" + fps.toFixed(3)), name = key + ".gray", job = JOBS$1[req.id] = {};
+  var key = keyOf$4("seg", { mid: req.mid, size: req.size, from: a, to: a + dur }, "hseg", "fps=" + fps.toFixed(3)), name = key + ".gray", job = JOBS$1[req.id] = {};
   var emit = function(st, p, data) {
     BUS.seg.emit({ id: req.id, state: st, p, data });
   }, prog = throttle(function(i, p, d) {
@@ -4280,7 +4285,7 @@ function segStart$1(req) {
             total = i;
             return null;
           }
-          return run("hseg", segPrep(pixels(src.el, SEG_SIZE, SEG_SIZE), 4), [1, 3, SEG_SIZE, SEG_SIZE]).then(function(o) {
+          return run$2("hseg", segPrep(pixels(src.el, SEG_SIZE, SEG_SIZE), 4), [1, 3, SEG_SIZE, SEG_SIZE]).then(function(o) {
             var m = segMaskOf(o[Object.keys(o)[0]], prev, 0.7);
             out.push(m);
             prev = m;
@@ -4317,7 +4322,7 @@ function segStart$1(req) {
 function faceStart$1(req) {
   var fps = Math.min(MAX_FPS, Math.max(1, +req.fps || 30)), a = Math.max(0, +req.from), dur = Math.min(MAX_SECONDS, Math.max(0, +req.to - a)), ar = +req.ar || 16 / 9;
   if (dur < 1 / fps) return Promise.reject(new Error("探す長さがありません"));
-  var key = keyOf$3("face", { mid: req.mid, size: req.size, from: a, to: a + dur }, "yunet", "fps=" + fps.toFixed(3) + "|ar=" + ar.toFixed(4)), job = JOBS$1[req.id] = {};
+  var key = keyOf$4("face", { mid: req.mid, size: req.size, from: a, to: a + dur }, "yunet", "fps=" + fps.toFixed(3) + "|ar=" + ar.toFixed(4)), job = JOBS$1[req.id] = {};
   var emit = function(st, p, data) {
     BUS.face.emit({ id: req.id, state: st, p, data });
   }, prog = throttle(function(i, p, d) {
@@ -4353,7 +4358,7 @@ function faceStart$1(req) {
             total = list2.length;
             return null;
           }
-          return run("yunet", facePrep(pixels(src.el, fw, fh), fw, fh, 4, true), [1, 3, FACE_SIZE, FACE_SIZE]).then(function(o) {
+          return run$2("yunet", facePrep(pixels(src.el, fw, fh), fw, fh, 4, true), [1, 3, FACE_SIZE, FACE_SIZE]).then(function(o) {
             var L = [8, 16, 32].map(function(s) {
               return [o["cls_" + s], o["obj_" + s], o["bbox_" + s], o["kps_" + s]];
             });
@@ -4820,10 +4825,10 @@ function startPreview(id) {
   var w0 = performance.now();
   (function ready2() {
     if (PV$1 !== me) return;
-    var wait = activeVideos(L0).some(function(e) {
+    var wait2 = activeVideos(L0).some(function(e) {
       return e.readyState < 2 || e.seeking;
     });
-    if (wait && performance.now() - w0 < 1200) {
+    if (wait2 && performance.now() - w0 < 1200) {
       me.raf = requestAnimationFrame(ready2);
       return;
     }
@@ -4901,7 +4906,7 @@ function keyLabel(c) {
     return { Ctrl: IS_MAC ? "⌘" : "Ctrl", Alt: IS_MAC ? "⌥" : "Alt", Shift: IS_MAC ? "⇧" : "Shift", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Space: "Space", Escape: "Esc" }[x] || x;
   }).join(IS_MAC ? "" : "+");
 }
-function keyOf$2(id) {
+function keyOf$3(id) {
   return KEYMAP[id] && KEYMAP[id][0] ? keyLabel(KEYMAP[id][0]) : "";
 }
 function actionFor(c) {
@@ -5537,7 +5542,7 @@ function moveBefore(c, u, before) {
   c.fxOrder = o;
 }
 var OVER_KEYS = { stBorder: ["bdW", "bdC", "bdT", "bdC2", "bdAng", "bdImg"], stGrad: ["grOp", "grA", "grB", "grAng", "grT", "grX", "grY", "grS", "grAo", "grBo"], stBevel: ["bvW", "bvL"] }, MASK_KEYS = { stCrop: ["cpL", "cpR", "cpT", "cpB"], stMask: ["mkS", "mkX", "mkY", "mkW", "mkH", "mkF", "mkInv"] };
-function keyOf$1(c, keys, w, h2, k) {
+function keyOf$2(c, keys, w, h2, k) {
   return keys.map(function(x) {
     return dv(c, x);
   }).join("|") + "@" + w + "x" + h2 + "@" + k.toFixed(4);
@@ -5573,7 +5578,7 @@ function paintBorder(ctx2, c, x0, y0, w, h2) {
 function overCanvas(c, u, w, h2, k) {
   w = Math.max(1, Math.round(w));
   h2 = Math.max(1, Math.round(h2));
-  return cached("o" + u + keyOf$1(c, OVER_KEYS[u], w, h2, k) + (u === "stBorder" && dv(c, "bdT") === "image" ? borderImg(c) ? "+" : "-" : ""), function() {
+  return cached("o" + u + keyOf$2(c, OVER_KEYS[u], w, h2, k) + (u === "stBorder" && dv(c, "bdT") === "image" ? borderImg(c) ? "+" : "-" : ""), function() {
     var bp = u === "stBorder" ? borderPad(c, k) : 0;
     var cv = document.createElement("canvas");
     cv.width = w + 2 * bp;
@@ -5612,7 +5617,7 @@ function overCanvas(c, u, w, h2, k) {
 function maskCanvas(c, u, w, h2, k, gray2) {
   w = Math.max(1, Math.round(w));
   h2 = Math.max(1, Math.round(h2));
-  return cached((gray2 ? "g" : "m") + u + keyOf$1(c, MASK_KEYS[u], w, h2, k), function() {
+  return cached((gray2 ? "g" : "m") + u + keyOf$2(c, MASK_KEYS[u], w, h2, k), function() {
     var s = Math.min(1, 4096 / Math.max(w, h2)), mw = Math.max(1, Math.round(w * s)), mh = Math.max(1, Math.round(h2 * s));
     var sm = document.createElement("canvas");
     sm.width = mw;
@@ -7619,7 +7624,7 @@ function onDown$5(e) {
   var c = C(ov.dataset.trov);
   if (!c) return;
   if (!S.trSel && c.fc && c.fcT === "sel") {
-    var r1 = ov.getBoundingClientRect(), k1 = ov.width / r1.width, p1 = fromCanvas(c, S.t.edit, (e.clientX - r1.left) * k1, (e.clientY - r1.top) * k1, ov.width, ov.height);
+    var r12 = ov.getBoundingClientRect(), k1 = ov.width / r12.width, p1 = fromCanvas(c, S.t.edit, (e.clientX - r12.left) * k1, (e.clientY - r12.top) * k1, ov.width, ov.height);
     var fh = (faceBoxes(c, srcTime(c, S.t.edit)) || []).filter(function(q) {
       return p1[0] >= q[1] && p1[0] <= q[1] + q[3] && p1[1] >= q[2] && p1[1] <= q[2] + q[4];
     })[0];
@@ -8720,7 +8725,7 @@ function init$v() {
     }).join("") + '</select><span class="grow"></span><span class="seg">' + btn("リスト", "mview", "list", S.mview === "list" ? "on" : "") + btn("サムネイル", "mview", "thumb", S.mview === "thumb" ? "on" : "") + "</span>" + btn("＋ 読み込み", "imp") + "</div>" + body + '<div class="row" style="height:44px;flex:none;gap:12px;padding:0 16px;border-top:1px solid var(--dv);background:var(--bg2)">' + foot + '</div></div><div class="pn r" style="width:320px">' + (right || ph("素材の詳細")) + "</div>";
   };
 }
-function lufsOf(label) {
+function lufsOf$1(label) {
   var t = LUFS_TARGETS.filter(function(x) {
     return x[1] === label;
   })[0];
@@ -8793,7 +8798,7 @@ function newJob() {
     toast("タイムラインにクリップがありません");
     return null;
   }
-  var x = S.x, b = xBits(), j = { id: uid("j"), n: (x.file || "書き出し").replace(/[\\/:*?"<>|]/g, "_") + "." + f[2], st: "wait", p: 0, set: { from: rg[0], to: rg[1], audio: x.audio, res: x.res, fps: num(x.fps) || 30, v: b.v, a: b.a, mime: f[1], lufs: HOST ? lufsOf(x.lufs) : null } };
+  var x = S.x, b = xBits(), j = { id: uid("j"), n: (x.file || "書き出し").replace(/[\\/:*?"<>|]/g, "_") + "." + f[2], st: "wait", p: 0, set: { from: rg[0], to: rg[1], audio: x.audio, res: x.res, fps: num(x.fps) || 30, v: b.v, a: b.a, mime: f[1], lufs: HOST ? lufsOf$1(x.lufs) : null } };
   if (!HOST) S.queue.push(j);
   return j;
 }
@@ -10111,7 +10116,7 @@ function onSecDown(e) {
   if (S.page !== "fx" || e.button !== 0) return;
   var hd = e.target.closest && e.target.closest("[data-fxdrag]>.h");
   if (!hd || e.target.closest(".fxx")) return;
-  var sec = hd.parentElement, u = sec.dataset.fxu, y0 = e.clientY, gh = null, line = null, before = void 0;
+  var sec2 = hd.parentElement, u = sec2.dataset.fxu, y0 = e.clientY, gh = null, line = null, before = void 0;
   var mv = function(ev) {
     if (!gh) {
       if (Math.abs(ev.clientY - y0) < 6) return;
@@ -10123,7 +10128,7 @@ function onSecDown(e) {
       line = document.createElement("div");
       line.className = "fxline";
       document.body.appendChild(line);
-      sec.classList.add("fxmoving");
+      sec2.classList.add("fxmoving");
     }
     gh.style.left = ev.clientX + 12 + "px";
     gh.style.top = ev.clientY + 8 + "px";
@@ -10148,7 +10153,7 @@ function onSecDown(e) {
     if (!gh) return;
     gh.remove();
     line.remove();
-    sec.classList.remove("fxmoving");
+    sec2.classList.remove("fxmoving");
     var c = fxClip();
     if (!c || before === u) return;
     mark();
@@ -10512,7 +10517,7 @@ function openPicker(btn2) {
   p.out = function(e) {
     if (PICK) return;
     var ob = e.target.closest && e.target.closest("[data-cpk]");
-    if (!el.contains(e.target) && e.target !== btn2 && !(ob && keyOf(ob) === keyOf(btn2))) closePicker();
+    if (!el.contains(e.target) && e.target !== btn2 && !(ob && keyOf$1(ob) === keyOf$1(btn2))) closePicker();
   };
   p.key = function(e) {
     if (e.key === "Escape" || e.key === "Enter" && !e.target.closest(".cpkarea,.cpkslider")) {
@@ -10537,12 +10542,12 @@ var BEFORE = [];
 function beforeOpen(f) {
   BEFORE.push(f);
 }
-function keyOf(b) {
+function keyOf$1(b) {
   return (b.dataset.cid || "") + "|" + (b.dataset.k || "");
 }
 var PRESS = null, HANDLED = 0;
 function toggle(b) {
-  if (POP && POP.btn && keyOf(POP.btn) === keyOf(b)) return closePicker();
+  if (POP && POP.btn && keyOf$1(POP.btn) === keyOf$1(b)) return closePicker();
   BEFORE.forEach(function(f) {
     try {
       f({ target: b });
@@ -10561,14 +10566,14 @@ function toggle(b) {
 function init$r() {
   document.addEventListener("pointerdown", function(e) {
     var b = e.button === 0 && e.target.closest && e.target.closest("[data-cpk]");
-    PRESS = b ? keyOf(b) : null;
+    PRESS = b ? keyOf$1(b) : null;
   }, true);
   addEventListener("pointerup", function(e) {
     var k = PRESS;
     PRESS = null;
     if (!k || e.button !== 0) return;
     var el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest && el.closest("[data-cpk]");
-    if (!b || keyOf(b) !== k) return;
+    if (!b || keyOf$1(b) !== k) return;
     HANDLED = Date.now();
     toggle(b);
   }, true);
@@ -12858,7 +12863,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.24.0（ブラウザ版）"], ["更新日時", "2026/12/06 12:04"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.24.0（ブラウザ版）"], ["更新日時", "2026/12/06 12:25"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -14658,7 +14663,7 @@ function onKey$1(e) {
     draw();
   }
 }
-function onChange$1(e) {
+function onChange$2(e) {
   var k = e.target.dataset && e.target.dataset.in;
   if (!k || k.slice(0, 2) !== "we") return;
   var c = wClip(), v = e.target.value;
@@ -14818,6 +14823,653 @@ function initWave() {
   document.addEventListener("mousemove", onMove$2);
   document.addEventListener("mouseup", onUp$2);
   document.addEventListener("keydown", onKey$1, true);
+  document.addEventListener("change", onChange$2);
+}
+const AB_RATE = 10;
+const AB_N = 2048;
+const AB_BANDS = [80, 160, 315, 630, 1250, 2500, 5e3, 1e4, 16e3];
+const AB_NB = AB_BANDS.length - 1;
+const AB_FLOOR = -120;
+function kCoefs(sr) {
+  let K = Math.tan(Math.PI * 1681.974450955533 / sr), Q2 = 0.7071752369554196;
+  const Vh = Math.pow(10, 3.999843853973347 / 20), Vb = Math.pow(Vh, 0.4996667741545416);
+  let a0 = 1 + K / Q2 + K * K;
+  const s1 = [[(Vh + Vb * K / Q2 + K * K) / a0, 2 * (K * K - Vh) / a0, (Vh - Vb * K / Q2 + K * K) / a0], [2 * (K * K - 1) / a0, (1 - K / Q2 + K * K) / a0]];
+  K = Math.tan(Math.PI * 38.13547087602444 / sr);
+  Q2 = 0.5003270373238773;
+  a0 = 1 + K / Q2 + K * K;
+  const s2 = [[1, -2, 1], [2 * (K * K - 1) / a0, (1 - K / Q2 + K * K) / a0]];
+  return [s1, s2];
+}
+function bq(c) {
+  return { b0: c[0][0], b1: c[0][1], b2: c[0][2], a1: c[1][0], a2: c[1][1], z1: 0, z2: 0 };
+}
+function run$1(f, x) {
+  const y = f.b0 * x + f.z1;
+  f.z1 = f.b1 * x - f.a1 * y + f.z2;
+  f.z2 = f.b2 * x - f.a2 * y;
+  return y;
+}
+class Analyzer {
+  constructor(chs, sr) {
+    __publicField(this, "sr");
+    __publicField(this, "B");
+    __publicField(this, "n");
+    __publicField(this, "out");
+    __publicField(this, "chs");
+    __publicField(this, "done", 0);
+    __publicField(this, "f");
+    __publicField(this, "win");
+    __publicField(this, "re");
+    __publicField(this, "im");
+    __publicField(this, "edges");
+    this.sr = sr;
+    this.chs = chs.slice(0, 2);
+    this.B = Math.round(sr / AB_RATE);
+    const len = this.chs[0] ? this.chs[0].length : 0;
+    this.n = Math.ceil(len / this.B);
+    this.out = { r: AB_RATE, n: this.n, ms: new Float32Array(this.n), pk: new Float32Array(this.n), b: new Float32Array(this.n * AB_NB) };
+    const k = kCoefs(sr);
+    this.f = this.chs.map(() => [bq(k[0]), bq(k[1])]);
+    this.win = new Float64Array(AB_N);
+    for (let i = 0; i < AB_N; i++) this.win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (AB_N - 1));
+    this.re = new Float64Array(AB_N);
+    this.im = new Float64Array(AB_N);
+    this.edges = AB_BANDS.map((f) => Math.min(AB_N / 2, Math.round(f / (sr / AB_N))));
+  }
+  /** 次の count ブロックを解析する。全部終わったら true */
+  step(count) {
+    const { B, chs, out } = this, len = chs[0] ? chs[0].length : 0, nc = chs.length, ref = AB_N / 4 * (AB_N / 4);
+    const end2 = Math.min(this.n, this.done + count);
+    for (let k = this.done; k < end2; k++) {
+      const i0 = k * B, i1 = Math.min(len, i0 + B);
+      let ms2 = 0, pk2 = 0;
+      for (let c = 0; c < nc; c++) {
+        const d = chs[c], f = this.f[c];
+        let s = 0;
+        for (let i = i0; i < i1; i++) {
+          const x = d[i], y = run$1(f[1], run$1(f[0], x));
+          s += y * y;
+          const a = x < 0 ? -x : x;
+          if (a > pk2) pk2 = a;
+        }
+        ms2 += s / B;
+      }
+      out.ms[k] = ms2;
+      out.pk[k] = pk2;
+      for (let i = 0; i < AB_N; i++) {
+        const j = i0 + i;
+        let v = 0;
+        if (j < len) {
+          for (let c = 0; c < nc; c++) v += chs[c][j];
+          v /= nc;
+        }
+        this.re[i] = v * this.win[i];
+        this.im[i] = 0;
+      }
+      fft(this.re, this.im);
+      for (let q = 0; q < AB_NB; q++) {
+        let p = 0;
+        for (let i = this.edges[q]; i < this.edges[q + 1]; i++) p += this.re[i] * this.re[i] + this.im[i] * this.im[i];
+        out.b[k * AB_NB + q] = p > 0 ? Math.max(AB_FLOOR, 10 * Math.log10(p / ref)) : AB_FLOOR;
+      }
+    }
+    this.done = end2;
+    return end2 >= this.n;
+  }
+}
+function blocksFrom(buf) {
+  const f = new Float32Array(buf), r = f[0], n = f[1] | 0;
+  return { r, n, ms: f.subarray(2, 2 + n), pk: f.subarray(2 + n, 2 + 2 * n), b: f.subarray(2 + 2 * n, 2 + 2 * n + n * AB_NB) };
+}
+function lufsOf(ms2) {
+  return ms2 > 0 ? -0.691 + 10 * Math.log10(ms2) : -Infinity;
+}
+function newSeries(n) {
+  n = Math.max(0, Math.ceil(n));
+  return { n, ms: new Float64Array(n), b: new Float64Array(n * AB_NB), sp: new Uint8Array(n) };
+}
+const ROLES = [["", "自動"], ["v", "声"], ["m", "BGM"], ["s", "効果音"], ["x", "対象外"]];
+function percentile(a, p) {
+  if (!a.length) return NaN;
+  const s = a.slice().sort((x, y) => x - y), i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i);
+  return s[lo] + (s[hi] - s[lo]) * (i - lo);
+}
+const r1 = (v) => Math.round(v * 10) / 10;
+const clamp$1 = (v, a, b) => Math.max(a, Math.min(b, v));
+function gatedLufs(ms2, use) {
+  const n = ms2.length, w = [];
+  if (n < 4) {
+    let s = 0;
+    for (let i = 0; i < n; i++) s += ms2[i];
+    return n ? lufsOf(s / n) : -Infinity;
+  }
+  for (let j = 0; j + 4 <= n; j++) {
+    if (use && !(use(j + 1) || use(j + 2))) continue;
+    const m = (ms2[j] + ms2[j + 1] + ms2[j + 2] + ms2[j + 3]) / 4;
+    if (lufsOf(m) > -70) w.push(m);
+  }
+  if (!w.length) return -Infinity;
+  const th = lufsOf(w.reduce((a, b) => a + b, 0) / w.length) - 10, g = w.filter((m) => lufsOf(m) > th);
+  return g.length ? lufsOf(g.reduce((a, b) => a + b, 0) / g.length) : -Infinity;
+}
+function detectSpeech(ms2, bdb, n) {
+  const L = new Float64Array(n), act = [], out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    L[i] = lufsOf(ms2[i]);
+    if (L[i] > -60) act.push(L[i]);
+  }
+  if (!act.length) return out;
+  const floor = percentile(act, 0.1), cand = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (!(L[i] > Math.max(floor + 10, -50))) continue;
+    let all = 0, sp = 0;
+    for (let q = 0; q < AB_NB; q++) {
+      const p = Math.pow(10, bdb[i * AB_NB + q] / 10);
+      all += p;
+      if (q >= 1 && q <= 5) sp += p;
+    }
+    if (all > 0 && sp / all > 0.5) cand[i] = 1;
+  }
+  for (let i = 0; i < n; i++) {
+    if (!cand[i]) continue;
+    let s = 0, s2 = 0, c = 0;
+    for (let j = Math.max(0, i - 5); j < Math.min(n, i + 6); j++) {
+      const v = Math.max(L[j], -70);
+      s += v;
+      s2 += v * v;
+      c++;
+    }
+    const sd = Math.sqrt(Math.max(0, s2 / c - s / c * (s / c)));
+    if (sd > 2.5) out[i] = 1;
+  }
+  return smooth(out, 3, 3, 2);
+}
+function smooth(a, gap, min, pad) {
+  const n = a.length, o = a.slice();
+  let last2 = -1;
+  for (let i = 0; i < n; i++) if (o[i]) {
+    if (last2 >= 0 && i - last2 - 1 <= gap) for (let j = last2 + 1; j < i; j++) o[j] = 1;
+    last2 = i;
+  }
+  for (let i = 0; i < n; ) {
+    if (!o[i]) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < n && o[j]) j++;
+    if (j - i < min) for (let k = i; k < j; k++) o[k] = 0;
+    i = j;
+  }
+  const p = o.slice();
+  for (let i = 0; i < n; i++) if (o[i]) for (let j = Math.max(0, i - pad); j <= Math.min(n - 1, i + pad); j++) p[j] = 1;
+  return p;
+}
+function matchGains(items2, target2) {
+  const ok2 = items2.filter((x) => isFinite(x.lufs)), o = {};
+  if (!ok2.length) return o;
+  const t = percentile(ok2.map((x) => x.lufs), 0.5);
+  ok2.forEach((x) => {
+    o[x.id] = r1(clamp$1(t - x.lufs, -24, 24));
+  });
+  return o;
+}
+const MIX_DEF = { voice: -18, music: 15, sfx: 8 };
+function mixFaders(list2, opt = MIX_DEF) {
+  const o = {};
+  list2.forEach((t) => {
+    if (!isFinite(t.lufs) || t.role === "x") return;
+    const want = t.role === "v" ? opt.voice : t.role === "m" ? opt.voice - opt.music : opt.voice - opt.sfx;
+    o[t.id] = r1(clamp$1(want - t.lufs, -60, 12));
+  });
+  return o;
+}
+const SPEECH_REF = [-6, -2, 0, -2, -6, -11, -17, -26];
+function voiceStats(s) {
+  const lv = [], nz = [], bp = new Array(AB_NB).fill(0), sb = [];
+  let c = 0;
+  for (let i = 0; i < s.n; i++) {
+    const L = lufsOf(s.ms[i]);
+    if (s.sp[i]) {
+      if (L > -70) {
+        lv.push(L);
+        c++;
+        for (let q = 0; q < AB_NB; q++) bp[q] += s.b[i * AB_NB + q];
+        const v = s.b[i * AB_NB + 6];
+        sb.push(v > 0 ? 10 * Math.log10(v) : -120);
+      }
+    } else if (L > -90) nz.push(L);
+  }
+  if (c < 10) return null;
+  return { bands: bp.map((p) => p > 0 ? 10 * Math.log10(p / c) : -120), levels: lv, noise: nz.length >= 5 ? percentile(nz, 0.5) : -Infinity, sib: percentile(sb, 0.9) };
+}
+function voiceFx(st, dn2) {
+  const d0 = st.bands.map((v, i) => v - SPEECH_REF[i]), off = (d0[2] + d0[3] + d0[4]) / 3, dev = d0.map((v) => v - off), o = [];
+  const p10 = percentile(st.levels, 0.1), p50 = percentile(st.levels, 0.5), p95 = percentile(st.levels, 0.95), snr = p50 - st.noise;
+  if (isFinite(st.noise) && snr < 35) {
+    if (dn2) o.push({ k: "dn", p: { st: Math.round(clamp$1((35 - snr) * 4, 30, 100)) } });
+    else o.push({ k: "gate", p: { th: Math.round(clamp$1(Math.min(st.noise + 6, p10 - 6), -80, 0)), rg: snr < 20 ? 30 : 18 } });
+  }
+  const eq2 = { lc: 80 }, mud = Math.max(dev[1], dev[2]);
+  if (mud > 2) {
+    eq2.p1f = dev[1] > dev[2] ? 220 : 400;
+    eq2.p1g = -r1(Math.min(8, (mud - 1) * 0.8));
+    eq2.p1q = 1.2;
+  }
+  if (dev[5] > 2.5) {
+    eq2.p2f = 3500;
+    eq2.p2g = -r1(Math.min(8, (dev[5] - 1.5) * 0.8));
+    eq2.p2q = 1.5;
+  } else if (dev[5] < -4) {
+    eq2.p2f = 3e3;
+    eq2.p2g = r1(Math.min(5, (-dev[5] - 2) * 0.6));
+    eq2.p2q = 0.8;
+  }
+  if (dev[6] < -6) {
+    eq2.hsf = 8e3;
+    eq2.hsg = r1(Math.min(4, (-dev[6] - 4) * 0.5));
+  }
+  o.push({ k: "eq", p: eq2 });
+  const range2 = p95 - p10, ra = range2 > 18 ? 4 : range2 > 10 ? 3 : 2, th = Math.round(clamp$1(p50 - 2, -60, 0));
+  o.push({ k: "comp", p: { th, ra, kn: 6, at: 10, re: 150, mu: r1(clamp$1((p95 - th) * (1 - 1 / ra) * 0.5, 0, 12)) } });
+  if (dev[6] > -3) o.push({ k: "dess", p: { f: 6500, th: Math.round(clamp$1(st.sib - 6, -60, 0)), am: Math.round(clamp$1(6 + dev[6], 4, 12)) } });
+  return o;
+}
+function regions(sp, rate, gap = 1) {
+  const o = [];
+  for (let i = 0; i < sp.length; ) {
+    if (!sp[i]) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < sp.length && sp[j]) j++;
+    o.push([i / rate, j / rate]);
+    i = j;
+  }
+  const m = [];
+  o.forEach((r) => {
+    const l = m[m.length - 1];
+    if (l && r[0] - l[1] < gap) l[1] = r[1];
+    else m.push([r[0], r[1]]);
+  });
+  return m;
+}
+function duckKfs(regs, base, depth, att = 0.3, rel = 0.8) {
+  const lo = r1(clamp$1(base + depth, -60, 12)), b = r1(base), m = [];
+  regs.forEach((r) => {
+    const l = m[m.length - 1];
+    if (l && r[0] - att - (l[1] + rel) < 0.3) l[1] = Math.max(l[1], r[1]);
+    else m.push([r[0], r[1]]);
+  });
+  const o = [], t3 = (v) => Math.round(Math.max(0, v) * 1e3) / 1e3;
+  m.forEach((r) => {
+    if (r[0] - att > 0) o.push({ t: t3(r[0] - att), v: b });
+    else if (!o.length) o.push({ t: 0, v: lo });
+    o.push({ t: t3(r[0]), v: lo }, { t: t3(r[1]), v: lo }, { t: t3(r[1] + rel), v: b });
+  });
+  return o.filter((k, i) => i === 0 || k.t > o[i - 1].t + 1e-4);
+}
+function guessRole(s, narration) {
+  let on = 0, sp = 0;
+  for (let i = 0; i < s.n; i++) if (lufsOf(s.ms[i]) > -60) {
+    on++;
+    if (s.sp[i]) sp++;
+  }
+  if (!on) return "x";
+  if (narration || sp / on > 0.35) return "v";
+  return on >= 60 ? "m" : "s";
+}
+var AN = {}, AU = { busy: false, msg: "", guess: {} };
+function keyOf(m) {
+  return m.id + "|" + (m.path || m.url || "");
+}
+function tick() {
+  return new Promise(function(r) {
+    setTimeout(r, 0);
+  });
+}
+function wait(ms2) {
+  return new Promise(function(r) {
+    setTimeout(r, ms2);
+  });
+}
+function say(t) {
+  AU.msg = t;
+  var e = document.querySelector("[data-aumsg]");
+  if (e) e.textContent = t;
+}
+function audioClips() {
+  return P.clips.filter(function(c) {
+    var t = T(c.tr), m = M(c.m);
+    return c.type === "media" && t && t.kind === "a" && m && m.k !== "画像" && !m.noAudio;
+  });
+}
+function analyzeMedia(m) {
+  var k = keyOf(m);
+  if (AN[k]) return Promise.resolve(AN[k]);
+  var done = function(bl) {
+    var a = { bl, sp: detectSpeech(bl.ms, bl.b, bl.n) };
+    AN[k] = a;
+    return a;
+  };
+  if (HOST) {
+    if (!m.path || !HOST.audio.analyze) return Promise.resolve(null);
+    var tries = 0, go2 = function() {
+      return HOST.audio.analyze(m.path).then(function(b) {
+        return done(blocksFrom(b));
+      }, function() {
+        if (++tries > 60) return null;
+        return wait(1e3).then(go2);
+      });
+    };
+    return go2();
+  }
+  var n = 0, get2 = function() {
+    var ab = bufFor(m);
+    if (ab) return Promise.resolve(ab);
+    if (!m.file || ++n > 200) return Promise.resolve(null);
+    return wait(300).then(get2);
+  };
+  return get2().then(function(ab) {
+    if (!ab) return null;
+    var chs = [];
+    for (var c = 0; c < Math.min(2, ab.numberOfChannels); c++) chs.push(ab.getChannelData(c));
+    var an = new Analyzer(chs, ab.sampleRate);
+    var loop2 = function() {
+      if (an.step(300)) return done(an.out);
+      return tick().then(loop2);
+    };
+    return loop2();
+  });
+}
+function gather() {
+  var ms2 = [], seen = {};
+  audioClips().forEach(function(c) {
+    var m = M(c.m);
+    if (!seen[m.id]) {
+      seen[m.id] = 1;
+      ms2.push(m);
+    }
+  });
+  var i = 0, out = {};
+  var next2 = function() {
+    if (i >= ms2.length) return Promise.resolve(out);
+    var m = ms2[i++];
+    say("解析中 " + i + "/" + ms2.length);
+    return analyzeMedia(m).then(function(a) {
+      if (a) out[m.id] = a;
+      return next2();
+    });
+  };
+  return next2();
+}
+function eachBlock(c, an, fn, noVol) {
+  var L = cLen(c), x = xfMap()[c.id] || { xh: 0, xt: 0 }, ma = mediaAt(c, c.in), mb2 = mediaAt(c, c.out), r = an.bl.r, n = an.bl.n, vg = noVol ? dbGain(c.vol || 0) : 1;
+  for (var k = Math.ceil((c.start - x.xh) * 10); k <= Math.floor((cEnd(c) + x.xt) * 10); k++) {
+    var s = k / 10 - c.start;
+    if (k < 0 || s < -x.xh || s > L + x.xt) continue;
+    var med = mediaAt(c, c.in + s);
+    if (c.rev) med = ma + mb2 - med;
+    var bi = Math.floor(med * r);
+    if (bi < 0 || bi >= n) continue;
+    var g = clipLin(c, s) / vg;
+    if (g > 0) fn(k, bi, g);
+  }
+}
+function trackSeries(tid, ans) {
+  var se = newSeries(progDur() * 10 + 2);
+  P.clips.forEach(function(c) {
+    if (c.tr !== tid) return;
+    var an = ans[c.m];
+    if (!an || T(c.tr).kind !== "a") return;
+    eachBlock(c, an, function(k, bi, g) {
+      if (k >= se.n) return;
+      var g2 = g * g;
+      se.ms[k] += an.bl.ms[bi] * g2;
+      for (var q = 0; q < AB_NB; q++) se.b[k * AB_NB + q] += Math.pow(10, an.bl.b[bi * AB_NB + q] / 10) * g2;
+      if (an.sp[bi] && g > 0.01) se.sp[k] = 1;
+    });
+  });
+  return se;
+}
+function aTracks$1() {
+  return P.tracks.filter(function(t) {
+    return t.kind === "a";
+  });
+}
+function roleOf(t, se) {
+  if (t.role) return t.role;
+  var nar = P.clips.some(function(c) {
+    return c.tr === t.id && M(c.m) && M(c.m).k === "テイク";
+  });
+  var g = se ? guessRole(se, nar) : nar ? "v" : null;
+  if (g) AU.guess[t.id] = g;
+  return g || "x";
+}
+function hasSp(se) {
+  for (var i = 0; i < se.n; i++) if (se.sp[i]) return true;
+  return false;
+}
+function speechLufs(se, role) {
+  return role === "v" && hasSp(se) ? gatedLufs(se.ms, function(i) {
+    return se.sp[i];
+  }) : gatedLufs(se.ms);
+}
+var OPS = {
+  /* 音量をそろえる：選んだクリップ（なければすべて）を、役割（声・BGM）ごとにラウドネスの中央値へ。効果音はそのまま */
+  match: function(ans) {
+    var sel22 = audioClips().filter(function(c) {
+      return S.sel.indexOf(c.id) >= 0;
+    }), L = sel22.length > 1 ? sel22 : audioClips(), by = {}, n = 0, RL = {};
+    L.forEach(function(c) {
+      var t = T(c.tr), role = RL[t.id] || (RL[t.id] = roleOf(t, trackSeries(t.id, ans)));
+      if (role !== "v" && role !== "m") return;
+      var an = ans[c.m];
+      if (!an) return;
+      var ms2 = [], sp = [];
+      eachBlock(c, an, function(k, bi, g) {
+        ms2.push(an.bl.ms[bi] * g * g);
+        sp.push(an.sp[bi]);
+      }, true);
+      var nsp = sp.filter(Boolean).length, v = nsp > ms2.length * 0.3 ? gatedLufs(ms2, function(i) {
+        return sp[i];
+      }) : gatedLufs(ms2);
+      (by[role] = by[role] || []).push({ id: c.id, lufs: v });
+    });
+    Object.keys(by).forEach(function(rk) {
+      var g = matchGains(by[rk]);
+      Object.keys(g).forEach(function(id) {
+        var c = P.clips.find(function(x) {
+          return x.id === id;
+        }), v = Math.round(Math.max(-60, Math.min(15, g[id])) * 10) / 10;
+        if (Math.abs((c.vol || 0) - v) > 0.05) n++;
+        if (v) c.vol = v;
+        else delete c.vol;
+      });
+    });
+    return n ? "クリップ " + n + " 個の音量をそろえました" : "音量はそろっています";
+  },
+  /* 自動ミックス：役割ごとにフェーダーを合わせる（オートメーションの線も同じだけ動かす） */
+  mix: function(ans) {
+    var list2 = aTracks$1().map(function(t) {
+      var se = trackSeries(t.id, ans), role = roleOf(t, se);
+      return { id: t.id, role, lufs: speechLufs(se, role) };
+    });
+    if (!list2.some(function(x) {
+      return x.role === "v" && isFinite(x.lufs);
+    })) return "声のトラックが見つかりません";
+    var o = mixFaders(list2, { voice: MIX_DEF.voice, music: S.auMusic || MIX_DEF.music, sfx: MIX_DEF.sfx }), n = 0;
+    Object.keys(o).forEach(function(id) {
+      var t = T(id), d = o[id] - (t.vol || 0);
+      if (Math.abs(d) < 0.05) return;
+      n++;
+      if (o[id]) t.vol = o[id];
+      else delete t.vol;
+      if (t.au && t.au.vol) t.au.vol.forEach(function(k) {
+        k.v = Math.round(Math.max(-60, Math.min(12, k.v + d)) * 10) / 10;
+      });
+    });
+    return n ? "フェーダーを " + n + " 本合わせました" : "フェーダーは合っています";
+  },
+  /* 声の自動補正：声のトラックに EQ・コンプレッサー・ディエッサー・雑音の処理を入れる（前に自動で入れたものは入れ替える） */
+  voice: function(ans) {
+    var n = 0, dn2 = !!HOST && aiHas("dfn");
+    aTracks$1().forEach(function(t) {
+      var se = trackSeries(t.id, ans);
+      if (roleOf(t, se) !== "v") return;
+      var st = voiceStats(se);
+      if (!st) return;
+      var mine = (t.fx || []).filter(function(f) {
+        return !f.auto;
+      }), userDn = mine.some(function(f) {
+        return f.k === "dn";
+      }), add = [];
+      t.fx = mine;
+      voiceFx(st, dn2 && !userDn).forEach(function(x) {
+        var f = newFx(x.k, t.fx.concat(add));
+        Object.assign(f, x.p);
+        f.auto = 1;
+        add.push(f);
+      });
+      var d = add.filter(function(f) {
+        return f.k === "dn";
+      }), rest = add.filter(function(f) {
+        return f.k !== "dn";
+      }), top = mine.filter(function(f) {
+        return f.k === "dn";
+      });
+      t.fx = d.concat(top).concat(rest).concat(mine.filter(function(f) {
+        return f.k !== "dn";
+      }));
+      n++;
+    });
+    return n ? "声のトラック " + n + " 本にエフェクトを入れました" : "声のトラックが見つかりません";
+  },
+  /* 自動ダッキング：声の区間で BGM のフェーダーを下げる線を引く */
+  duck: function(ans) {
+    var all = null;
+    aTracks$1().forEach(function(t) {
+      var se = trackSeries(t.id, ans);
+      if (roleOf(t, se) !== "v") return;
+      if (!all) all = new Uint8Array(se.n);
+      for (var i = 0; i < se.n; i++) if (se.sp[i]) all[i] = 1;
+    });
+    if (!all) return "声のトラックが見つかりません";
+    var rg = regions(all, 10), n = 0;
+    if (!rg.length) return "声の区間が見つかりません";
+    aTracks$1().forEach(function(t) {
+      if (roleOf(t, trackSeries(t.id, ans)) !== "m") return;
+      var k = duckKfs(rg, t.vol || 0, S.auDuck || -12);
+      t.au = t.au || {};
+      if (k.length) t.au.vol = k;
+      else delete t.au.vol;
+      if (!t.au.vol && !t.au.pan) delete t.au;
+      n++;
+    });
+    return n ? "BGM のトラック " + n + " 本に線を引きました（声の区間 " + rg.length + " か所）" : "BGM のトラックが見つかりません";
+  },
+  /* マスタリング：書き出しのラウドネスの目標と、−1 dB のリミッター */
+  master: function(ans) {
+    if (S.auLufs != null) P.lufs = S.auLufs;
+    P.master = P.master || {};
+    var fx = (P.master.fx || []).filter(function(f2) {
+      return !f2.auto;
+    }), f = newFx("lim", fx);
+    f.ce = -1;
+    f.re = 80;
+    f.auto = 1;
+    fx.push(f);
+    P.master.fx = fx;
+    var sum = null;
+    aTracks$1().forEach(function(t) {
+      if (t.mute) return;
+      var se = trackSeries(t.id, ans);
+      if (!sum) sum = new Float64Array(se.n);
+      for (var i = 0; i < se.n; i++) {
+        var g = dbGain(stripVal(t, "vol", i / 10));
+        sum[i] += se.ms[i] * g * g;
+      }
+    });
+    var now = sum ? gatedLufs(sum) : -Infinity, tg = P.lufs != null ? P.lufs : -14;
+    return isFinite(now) ? "いまはおよそ " + now.toFixed(1) + " LUFS。書き出しで " + tg + " LUFS に合わせます" : "書き出しで " + tg + " LUFS に合わせます";
+  }
+};
+function run(kind) {
+  if (AU.busy) return;
+  AU.busy = true;
+  say("解析中…");
+  gather().then(function(ans) {
+    AU.busy = false;
+    if (!Object.keys(ans).length) {
+      say("解析できる音がありません");
+      draw();
+      return;
+    }
+    mark();
+    var msg;
+    if (kind === "all") msg = ["match", "mix", "voice", "duck", "master"].map(function(k) {
+      return OPS[k](ans);
+    }).join("。");
+    else msg = OPS[kind](ans);
+    AU.msg = msg;
+    changed();
+  }).catch(function(e) {
+    AU.busy = false;
+    say("解析に失敗しました：" + (e && e.message || e));
+  });
+}
+function sec(t, body) {
+  return '<div class="mxh2">' + t + '</div><div class="aub">' + body + "</div>";
+}
+function sel$1(k, cur, list2, label) {
+  return '<select class="inp" data-in="' + k + '" aria-label="' + h(label) + '" style="width:auto">' + list2.map(function(x) {
+    return '<option value="' + x[0] + '"' + (String(x[0]) === String(cur) ? " selected" : "") + ">" + h(x[1]) + "</option>";
+  }).join("") + "</select>";
+}
+var RN = { v: "声", m: "BGM", s: "効果音", x: "対象外" };
+function autoPanel() {
+  var dis = AU.busy ? " disabled" : "", b = function(l, k, cls) {
+    return '<button class="b s' + (cls ? " " + cls : "") + '"' + A("auRun", k) + dis + ">" + l + "</button>";
+  };
+  var roles = aTracks$1().map(function(t) {
+    var g = AU.guess[t.id], L = ROLES.map(function(r) {
+      return [r[0], r[0] ? r[1] : "自動" + (g ? "（" + RN[g] + "）" : "")];
+    });
+    return '<div class="mxf"><span>' + h(t.id) + (t.name ? ' <span class="mu">' + h(t.name) + "</span>" : "") + "</span>" + sel$1("auRole", t.role || "", L, t.id + " の役割").replace('data-in="auRole"', 'data-in="auRole" data-id="' + h(t.id) + '"') + "</div>";
+  }).join("");
+  var lt = S.auLufs != null ? S.auLufs : P.lufs != null ? P.lufs : -14;
+  return '<div class="scroll" style="flex:1">' + sec("役割", roles) + sec("音量をそろえる", '<div class="aur">' + b("そろえる", "match") + "</div>") + sec("自動ミックス", '<div class="aur">' + sel$1("auMusic", S.auMusic || MIX_DEF.music, [[12, "BGM は声の 12 dB 下"], [15, "BGM は声の 15 dB 下"], [18, "BGM は声の 18 dB 下"]], "BGM の大きさ") + b("合わせる", "mix") + "</div>") + sec("声の自動補正", '<div class="aur">' + b("補正する", "voice") + "</div>") + sec("自動ダッキング", '<div class="aur">' + sel$1("auDuck", S.auDuck || -12, [[-6, "−6 dB 下げる"], [-10, "−10 dB 下げる"], [-12, "−12 dB 下げる"], [-15, "−15 dB 下げる"], [-20, "−20 dB 下げる"]], "下げる量") + b("線を引く", "duck") + "</div>") + sec("マスタリング", '<div class="aur">' + sel$1("auLufs", lt, LUFS_TARGETS.map(function(x) {
+    return [x[0], "目標 " + x[1]];
+  }), "ラウドネスの目標") + b("設定する", "master") + "</div>") + '</div><div class="auft">' + b("すべて自動で調整", "all", "pri") + '<div class="mu" data-aumsg>' + h(AU.msg) + "</div></div>";
+}
+function onChange$1(e) {
+  var d = e.target.dataset, k = d && d.in;
+  if (!k || k.slice(0, 2) !== "au") return;
+  var v = e.target.value;
+  if (k === "auRole") {
+    var t = T(d.id);
+    if (!t) return;
+    mark();
+    if (v) t.role = v;
+    else delete t.role;
+    changed();
+    return;
+  }
+  if (k === "auMusic") S.auMusic = +v;
+  else if (k === "auDuck") S.auDuck = +v;
+  else if (k === "auLufs") S.auLufs = +v;
+}
+function autoActs() {
+  return { auRun: function(k) {
+    if (OPS[k] || k === "all") {
+      run(k);
+      draw();
+    }
+  } };
+}
+function initAuto() {
   document.addEventListener("change", onChange$1);
 }
 var MD = null;
@@ -15434,7 +16086,8 @@ function init$k() {
     }
   });
   initWave();
-  Object.assign(ACT, weActs(), {
+  initAuto();
+  Object.assign(ACT, weActs(), autoActs(), {
     mxSel: function(v) {
       if (S.mxSel === v && !S.fxSel && S.audRt !== "tk") return;
       S.mxSel = v;
@@ -15526,8 +16179,8 @@ function init$k() {
       draw();
     },
     audRt: function(v) {
-      S.audRt = v === "tk" ? "tk" : "tr";
-      if (S.audRt === "tk") S.fxSel = null;
+      S.audRt = v === "tk" || v === "au" ? v : "tr";
+      if (S.audRt !== "tr") S.fxSel = null;
       draw();
     },
     audLc: function(v) {
@@ -16075,14 +16728,14 @@ function selTimed() {
   return c && (c.type === "title" || c.type === "trans") ? c : null;
 }
 function tlPanel(compact) {
-  var tools = [["select", "選択", keyOf$2("tSel")], ["split", "分割", keyOf$2("tSplit")], ["trash", "削除", ""], ["hand", "ハンド", keyOf$2("tHand")], ["text", "文字", ""]], rngOn = P.pin != null || P.pout != null;
+  var tools = [["select", "選択", keyOf$3("tSel")], ["split", "分割", keyOf$3("tSplit")], ["trash", "削除", ""], ["hand", "ハンド", keyOf$3("tHand")], ["text", "文字", ""]], rngOn = P.pin != null || P.pout != null;
   return '<div style="flex:1;min-height:0;display:flex"><div style="width:' + (compact ? "36px" : "44px") + ";flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:" + (compact ? "4px" : "6px") + ';background:var(--bg1);border-right:1px solid var(--ln)">' + tools.map(function(t) {
     var on = S.tool === t[0];
     return '<button aria-label="' + t[1] + '" title="' + t[1] + (t[2] ? "（" + t[2] + " キー）" : "") + '" aria-pressed="' + on + '"' + A("tool", t[0]) + ' style="width:' + (compact ? "30px;height:28px;" : "38px;height:44px;") + "padding:0;border:0;border-radius:4px;background:" + (on ? "var(--bg4)" : "transparent") + ";color:" + (on ? "var(--ac)" : "var(--tx2)") + ';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px">' + ic(t[0], 16) + (compact ? "" : '<span style="font-size:10px;color:var(--tx2)">' + t[1] + "</span>") + "</button>";
   }).join("") + '</div><div style="flex:1;min-width:0;display:flex;flex-direction:column"><div class="row tlbar"><button class="b s' + (S.snap ? " on" : "") + '" aria-pressed="' + S.snap + '"' + A("snapT") + ' title="スナップ（N キー）">スナップ</button>' + btn("＋ トラック", "addTrk", "", "s", "トラックを追加") + (rngOn ? '<span class="t-ac" style="margin-left:6px">書き出し範囲 ' + tc(P.pin || 0) + " – " + tc(P.pout != null ? P.pout : progDur()) + "</span>" + btn("範囲を消去", "pclear", "", "s") : "") + '</div><div class="tl tl2" data-tlwrap>' + tlInner() + "</div>" + (compact ? "" : tlFoot()) + "</div></div>";
 }
 function tlFoot() {
-  return '<div class="tlfoot"><button aria-label="縮小" title="縮小（' + keyOf$2("zout") + '）"' + A("zout") + '>−</button><input type="range" min="0" max="100" value="' + zoomVal() + '" data-in="zoom" aria-label="タイムラインの拡大率"><button aria-label="拡大" title="拡大（' + keyOf$2("zin") + '）"' + A("zin") + ">＋</button></div>";
+  return '<div class="tlfoot"><button aria-label="縮小" title="縮小（' + keyOf$3("zout") + '）"' + A("zout") + '>−</button><input type="range" min="0" max="100" value="' + zoomVal() + '" data-in="zoom" aria-label="タイムラインの拡大率"><button aria-label="拡大" title="拡大（' + keyOf$3("zin") + '）"' + A("zin") + ">＋</button></div>";
 }
 function inspectorSecs(c) {
   var keep = S.sel;
@@ -16678,7 +17331,7 @@ function setSpeed(c, v) {
     mirrorSpeed(x);
     return;
   }
-  var r1 = rateAt(x, x.in), r2 = Math.max(0.1, Math.min(10, v / 100)), a = x.in;
+  var r12 = rateAt(x, x.in), r2 = Math.max(0.1, Math.min(10, v / 100)), a = x.in;
   var lim2 = Infinity;
   L.forEach(function(y) {
     var nx = P.clips.filter(function(z) {
@@ -16691,7 +17344,7 @@ function setSpeed(c, v) {
   var m = M(x.m);
   if (m && m.d) lim2 = Math.min(lim2, Math.max(0.05, (m.d - mediaAt(x, a)) / r2));
   setConstSpeed(x, v, lim2);
-  var k = r1 / r2;
+  var k = r12 / r2;
   if (x.track && x.track.pts) x.track.pts = x.track.pts.map(function(q) {
     var r = q.slice();
     r[0] = +(a + (q[0] - a) * k).toFixed(4);
@@ -17080,7 +17733,7 @@ function items(its) {
 function menuKey(a) {
   if (!a) return "";
   if (a === "go:export") a = "toExport";
-  return KEYMAP[a] ? keyOf$2(a) : "";
+  return KEYMAP[a] ? keyOf$3(a) : "";
 }
 var mbOpen;
 function buildMb() {
@@ -19172,10 +19825,10 @@ function progPlay() {
   var w0 = performance.now();
   (function ready2() {
     if (!E.playing) return;
-    var wait = activeVideos(S.t.edit).concat(activeAudio(S.t.edit)).some(function(e) {
+    var wait2 = activeVideos(S.t.edit).concat(activeAudio(S.t.edit)).some(function(e) {
       return e.readyState < 2 || e.seeking;
     }) || bufOn() && E.ctx && E.ctx.state !== "running";
-    if (wait && performance.now() - w0 < 1500) {
+    if (wait2 && performance.now() - w0 < 1500) {
       E.raf = requestAnimationFrame(ready2);
       return;
     }
@@ -20134,10 +20787,10 @@ function takePanel() {
   return '<div class="ph"><span class="t">' + h(row2 ? nn[row2.id] || "台本行" : "行なし") + '</span><span class="x">' + L.length + ' テイク</span></div><div class="scroll" style="flex:1;padding:6px 0">' + takeRows(L) + '</div><div class="row mxfoot">' + btn("削除", "takeDel", sel3 ? sel3.id : "", "s" + (sel3 ? "" : " dis")) + '<span class="grow"></span>' + btn("タイムラインに配置", "takePlace", sel3 ? sel3.id : "", "s" + (sel3 ? "" : " dis")) + '</div><div class="mxh2">入力</div><div class="mxf"><span>マイク</span>' + devSel + '</div><div class="mxf"><span>レベル</span><span style="display:flex;flex-direction:column;gap:5px;min-width:0;width:100%"><span class="lvl"><i data-lvl="0" style="width:' + (RC.on ? lvPct(RC.lv[0]) : 0) + '%"></i></span><span class="lvl"><i data-lvl="1" style="width:' + (RC.on ? lvPct(RC.lv[1]) : 0) + '%"></i></span></span></div><div style="height:10px"></div>';
 }
 function rightPanel() {
-  var rt = S.audRt === "tk" ? "tk" : "tr";
-  return '<div class="pn r" style="width:' + pwc("audR") + 'px;display:flex;flex-direction:column">' + splitter("audR", "r") + '<div class="tabs" role="tablist" aria-label="右のパネル">' + [["tr", "トラック"], ["tk", "テイク"]].map(function(t) {
+  var rt = S.audRt === "tk" || S.audRt === "au" ? S.audRt : "tr";
+  return '<div class="pn r" style="width:' + pwc("audR") + 'px;display:flex;flex-direction:column">' + splitter("audR", "r") + '<div class="tabs" role="tablist" aria-label="右のパネル">' + [["tr", "トラック"], ["tk", "テイク"], ["au", "自動"]].map(function(t) {
     return '<button role="tab" aria-selected="' + (t[0] === rt) + '"' + A("audRt", t[0]) + ">" + t[1] + "</button>";
-  }).join("") + "</div>" + (rt === "tk" ? takePanel() : inspector$1()) + "</div>";
+  }).join("") + "</div>" + (rt === "tk" ? takePanel() : rt === "au" ? autoPanel() : inspector$1()) + "</div>";
 }
 function init$8() {
   R.audio = function() {
@@ -21734,9 +22387,9 @@ function textItems(el) {
   var ro = el.readOnly || el.disabled, has = el.selectionStart !== el.selectionEnd && el.selectionStart != null || el.isContentEditable && String(getSelection());
   return [["切り取り", "cxTxt@cut", "Ctrl+X", "", ro || !has], ["コピー", "cxTxt@copy", "Ctrl+C", "", !has], ["貼り付け", "cxTxt@paste", "Ctrl+V", "", ro], "-", ["すべて選択", "cxTxt@all", "Ctrl+A"]];
 }
-function fxSecItems(sec) {
-  var key = sec.dataset.fxu, x = sec.querySelector(".fxx"), o = [];
-  if (sec.hasAttribute("data-fxdrag")) {
+function fxSecItems(sec2) {
+  var key = sec2.dataset.fxu, x = sec2.querySelector(".fxx"), o = [];
+  if (sec2.hasAttribute("data-fxdrag")) {
     var L = fxList(), i = L.indexOf(key);
     o.push(["一番上へ", "cxFxMv@" + key + "|top", "", "", i <= 0], ["1 つ上へ", "cxFxMv@" + key + "|up", "", "", i <= 0], ["1 つ下へ", "cxFxMv@" + key + "|down", "", "", i < 0 || i >= L.length - 1], ["一番下へ", "cxFxMv@" + key + "|bottom", "", "", i < 0 || i >= L.length - 1]);
   }
