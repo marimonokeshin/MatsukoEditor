@@ -841,6 +841,16 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-ch{height:16px;padding:0 6px;font-size:10px;font-weight:600;color:#111;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
 .atl-c.wave .atl-ch{background:#cfe9ff}.atl-c.bgm .atl-ch{background:#c4f5e4}.atl-c.na .atl-ch{background:#e4dafc}
 .atl-c.on .atl-ch{background:var(--ac);color:#fff}
+.atl-ch{cursor:grab}
+.atl-ed{position:absolute;top:0;bottom:0;width:6px;z-index:4;cursor:ew-resize}
+.atl-ed.l{left:0}.atl-ed.r{right:0}
+.atl-ed:hover{background:rgba(255,255,255,.35)}
+.atl-fh{position:absolute;top:18px;width:8px;height:8px;z-index:5;box-sizing:border-box;background:#fff;border:1px solid #1a1a1a;border-radius:1px;cursor:ew-resize;opacity:0}
+.atl-c:hover .atl-fh,.atl-c.on .atl-fh{opacity:1}
+.atl[data-tool="env"] .atl-ln{cursor:crosshair}
+.atl[data-tool="split"] .atl-ln{cursor:col-resize}
+.atl[data-tool="sil"] .atl-ln{cursor:text}
+.atl:not([data-tool="sel"]) .atl-fh,.atl:not([data-tool="sel"]) .atl-ed{display:none}
 .atl-xf{position:absolute;top:18px;bottom:1px;z-index:3;box-sizing:border-box;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.12);pointer-events:none}
 .atl-mxb{height:28px;flex:none;display:flex;align-items:center;gap:10px;padding:0 8px;background:var(--bg1);border-top:1px solid var(--ln);min-width:0}
 .atl-mxt{display:flex;align-items:center;gap:4px;background:none;border:0;color:var(--tx);cursor:pointer;padding:2px 4px;flex:none}
@@ -5007,6 +5017,11 @@ function runKey(a, e) {
     ACT[a]();
     return;
   }
+  if (pg === "audio" && (a === "tSel" || a === "tSplit") && S.audView !== "pv" && ACT.atlTool) {
+    e.preventDefault();
+    ACT.atlTool(a === "tSel" ? "sel" : "split");
+    return;
+  }
   if (pg !== "edit" && pg !== "fx") return;
   e.preventDefault();
   var step = { fb: -frameSec(), ff: frameSec(), sb: -1, sf: 1 };
@@ -5025,9 +5040,9 @@ function runKey(a, e) {
     heads(true);
     return;
   }
-  var tool = { tSel: "select", tSplit: "split", tHand: "hand" };
-  if (tool[a]) {
-    S.tool = tool[a];
+  var tool2 = { tSel: "select", tSplit: "split", tHand: "hand" };
+  if (tool2[a]) {
+    S.tool = tool2[a];
     draw();
     return;
   }
@@ -11064,7 +11079,7 @@ function onDown$3(e) {
   addEventListener("pointerup", up);
 }
 var HOV = 0;
-function onMove$3(e) {
+function onMove$4(e) {
   if (!onPage() || e.buttons || ED) return;
   var cv = e.target.closest && e.target.closest("canvas[data-prog]");
   if (!cv) return;
@@ -11102,7 +11117,7 @@ function init$q() {
   document.addEventListener("click", onColorBtn, true);
   beforeOpen(onColorBtn);
   document.addEventListener("pointerdown", onDown$3);
-  document.addEventListener("pointermove", onMove$3);
+  document.addEventListener("pointermove", onMove$4);
 }
 var RG = null;
 function rotGesture(phase, deg) {
@@ -12913,7 +12928,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.24.0（ブラウザ版）"], ["更新日時", "2026/12/06 13:20"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.24.0（ブラウザ版）"], ["更新日時", "2026/12/06 13:30"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -14136,7 +14151,7 @@ function xfadeLen(d, aLen, bLen, aTail, bHead) {
 var XF = { sig: "", map: {} };
 function xfSig() {
   return P.clips.length + "|" + P.clips.map(function(c) {
-    return c.xa ? c.id + ":" + c.start + ":" + c.in + ":" + c.out + ":" + c.tr + ":" + c.xa : "";
+    return c.id + ":" + c.start + ":" + c.in + ":" + c.out + ":" + c.tr + ":" + (c.xa || "");
   }).join(",");
 }
 function prevAudioClip(c) {
@@ -15241,13 +15256,13 @@ function speedable(c) {
   var m = c && c.type === "media" && M(c.m);
   return !!(m && (m.k === "映像" || m.k === "音声" || m.k === "テイク"));
 }
-function group(c) {
+function group$1(c) {
   return c.link ? P.clips.filter(function(x) {
     return x.link === c.link && speedable(x);
   }) : [c];
 }
 function setSpeed(c, v) {
-  var x = c, L = group(c), ids2 = {};
+  var x = c, L = group$1(c), ids2 = {};
   L.forEach(function(y) {
     ids2[y.id] = 1;
   });
@@ -15285,7 +15300,7 @@ function sig(c) {
 function mirrorSpeed(c, k) {
   if (!c || !c.link || !speedable(c)) return;
   var s0 = sig(c);
-  group(c).forEach(function(x) {
+  group$1(c).forEach(function(x) {
     if (x === c || sig(x) === s0) return;
     if (k && x.kf) Object.keys(x.kf).forEach(function(p) {
       if (p !== "spd" && x.kf[p]) x.kf[p] = x.kf[p].map(function(q) {
@@ -15321,7 +15336,7 @@ function clampEnd(c) {
   if (mediaAt(c, c.out) > m.d + 0.01) c.out = +Math.max(c.in + 0.05, clipAt(c, m.d)).toFixed(6);
 }
 function speedKfPrep(c, p) {
-  if (p === "spd" && c) group(c).forEach(anchorHead);
+  if (p === "spd" && c) group$1(c).forEach(anchorHead);
 }
 var IDB;
 var saveTimer;
@@ -18204,6 +18219,7 @@ function init$e() {
     zin: '<path d="M10 3a7 7 0 015.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10zm-1 2h2v2h2v2h-2v2H9v-2H7V9h2z"/>',
     zout: '<path d="M10 3a7 7 0 015.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10zM7 9h6v2H7z"/>',
     zfit: '<path d="M3 3h6v2H5v4H3zm12 0h6v6h-2V5h-4zM3 15h2v4h4v2H3zm16 0h2v6h-6v-2h4z"/>',
+    env: '<path d="M2 18.5l6.2-8.3 5 3.6L20.6 4l1.6 1.2-8.6 11.2-5-3.6-5 6.8z"/><circle cx="8.2" cy="10.2" r="2.4"/><circle cx="13.2" cy="13.8" r="2.4"/><circle cx="20.4" cy="5" r="2.4"/>',
     rdel: '<path d="M2 4h2v16H2zm18 0h2v16h-2zM5 11h4V8l3.5 4L9 16v-3H5zm14 2h-4v3l-3.5-4L15 8v3h4z"/>',
     mute2: '<path d="M2 11h3v2H2zm17 0h3v2h-3zM6 6h1.6v12H6zm10.4 0H18v12h-1.6zM9 11.2h6v1.6H9z"/>',
     keep: '<path d="M3 4h5v2H5v12h3v2H3zm18 0h-5v2h3v12h-3v2h5zM9 8h6v8H9z"/>',
@@ -18857,7 +18873,7 @@ function clipActs() {
     }
   };
 }
-function initClip() {
+function initClip$1() {
   document.addEventListener("change", onChange$3);
 }
 const TIME_FMTS = [
@@ -18917,7 +18933,7 @@ function atl() {
       if (["hms", "tc", "sec", "smp"].indexOf(o.fmt) >= 0) f = o.fmt;
     } catch (e) {
     }
-    S.atl = { t0: 0, pps: null, fmt: f, sel: null, loop: false, gainPop: false, gainDb: -6 };
+    S.atl = { t0: 0, pps: null, fmt: f, sel: null, loop: false, gainPop: false, gainDb: -6, tool: "sel", envPt: null };
   }
   return S.atl;
 }
@@ -18939,10 +18955,14 @@ function timeText(t) {
   var fps = 1 / (frameSec() || 1 / 30);
   return fmtTime(t, atl().fmt, fps, 48e3);
 }
+var ATOOLS = [["sel", "select", "選択（V）"], ["env", "env", "エンベロープ"], ["split", "split", "分割（C）"], ["sil", "mute2", "無音化"]];
 function toolbar() {
   var lv = RC.on || RC.count, sync2 = S.rmode !== "free", au = S.auto || "";
   var rec = '<button class="ib arecb' + (lv ? " on" : "") + '" aria-label="' + (lv ? "録音を止める" : "録音") + '" title="' + (lv ? "録音を止める" : "録音") + '"' + A("recGo") + ">" + ic(lv ? "stop" : "rec", 14) + "</button>";
-  return '<div class="atl-tb"><span class="atl-g">' + playBtn(E.playing) + ibtn("stop", "停止", "atlStop") + rec + ibtn("toStart", "先頭へ（Home）", "top") + ibtn("nextCut", "最後へ（End）", "end") + '<button class="ib' + (atl().loop ? " on" : "") + '" aria-pressed="' + !!atl().loop + '" aria-label="選択範囲をループ再生" title="選択範囲をループ再生"' + A("atlLoop") + ">" + ic("loop") + '</button></span><span class="atl-g">' + ibtn("zin", "拡大", "atlZin") + ibtn("zout", "縮小", "atlZout") + ibtn("zfit", "全体を表示", "atlZfit") + '</span><button class="atl-time" aria-label="時間の表示の形式" title="時間の表示の形式"' + A("atlFmt") + "><span data-atlt>" + timeText(S.t.edit) + '</span><small>▾</small></button><button class="b s' + (S.snap ? " on" : "") + '" aria-pressed="' + !!S.snap + '"' + A("snapT") + ' title="スナップ（N キー）">スナップ</button><select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + [["", "なし"], ["vol", "音量"], ["pan", "パン"]].map(function(x) {
+  return '<div class="atl-tb"><span class="atl-g">' + playBtn(E.playing) + ibtn("stop", "停止", "atlStop") + rec + ibtn("toStart", "先頭へ（Home）", "top") + ibtn("nextCut", "最後へ（End）", "end") + '<button class="ib' + (atl().loop ? " on" : "") + '" aria-pressed="' + !!atl().loop + '" aria-label="選択範囲をループ再生" title="選択範囲をループ再生"' + A("atlLoop") + ">" + ic("loop") + '</button></span><span class="atl-g">' + ATOOLS.map(function(t) {
+    var on = (atl().tool || "sel") === t[0];
+    return '<button class="ib' + (on ? " on" : "") + '" aria-pressed="' + on + '" aria-label="' + t[2] + '" title="' + t[2] + '"' + A("atlTool", t[0]) + ">" + ic(t[1]) + "</button>";
+  }).join("") + '</span><span class="atl-g">' + ibtn("zin", "拡大", "atlZin") + ibtn("zout", "縮小", "atlZout") + ibtn("zfit", "全体を表示", "atlZfit") + '</span><button class="atl-time" aria-label="時間の表示の形式" title="時間の表示の形式"' + A("atlFmt") + "><span data-atlt>" + timeText(S.t.edit) + '</span><small>▾</small></button><button class="b s' + (S.snap ? " on" : "") + '" aria-pressed="' + !!S.snap + '"' + A("snapT") + ' title="スナップ（N キー）">スナップ</button><select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + [["", "なし"], ["vol", "音量"], ["pan", "パン"]].map(function(x) {
     return '<option value="' + x[0] + '"' + (x[0] === au ? " selected" : "") + ">オートメーション：" + x[1] + "</option>";
   }).join("") + '</select><span class="grow"></span><span class="seg">' + btn("動画に合わせて", "rmode", "sync", sync2 ? "on" : "") + btn("自由に", "rmode", "free", sync2 ? "" : "on") + '</span><label class="row" style="gap:5px;white-space:nowrap"><input type="checkbox" data-in="countin"' + (S.countin ? " checked" : "") + (lv ? " disabled" : "") + ' style="margin:0">カウントイン</label></div>';
 }
@@ -18966,7 +18986,7 @@ function audioTl() {
   var rows = aTracks$2().map(function(tr) {
     return '<div class="atl-row" data-atlrow="' + h(tr.id) + '" style="height:' + (trH(tr) + 1) + 'px">' + header(tr) + '<div class="atl-ln' + (tr.lock ? " lk" : "") + (audible(tr) ? "" : " off") + '" data-atlln="' + h(tr.id) + '"></div></div>';
   }).join("");
-  return '<div class="atl" data-atl>' + toolbar() + '<div class="atl-v" data-atlv><div class="atl-row atl-rul"><div class="atl-hd atl-c0"></div><div class="atl-ln" data-atlrul></div></div><div class="atl-row atl-vid"><div class="atl-hd atl-c0"><b>V</b><span>映像</span></div><div class="atl-ln" data-atlvid></div></div><div class="atl-trs" data-atltrs>' + (rows || '<div class="mu" style="padding:16px">音声トラックがありません</div>') + '</div><div class="atl-hs" data-atlhs><i></i></div><div class="atl-ph" data-atlph></div></div>' + mixerPart() + selBar() + "</div>";
+  return '<div class="atl" data-atl data-tool="' + (atl().tool || "sel") + '">' + toolbar() + '<div class="atl-v" data-atlv><div class="atl-row atl-rul"><div class="atl-hd atl-c0"></div><div class="atl-ln" data-atlrul></div></div><div class="atl-row atl-vid"><div class="atl-hd atl-c0"><b>V</b><span>映像</span></div><div class="atl-ln" data-atlvid></div></div><div class="atl-trs" data-atltrs>' + (rows || '<div class="mu" style="padding:16px">音声トラックがありません</div>') + '</div><div class="atl-hs" data-atlhs><i></i></div><div class="atl-ph" data-atlph></div></div>' + mixerPart() + selBar() + "</div>";
 }
 var G$1 = { W: 0, raf: 0, quiet: false };
 function laneW() {
@@ -19108,7 +19128,12 @@ function paintLane(tr, el) {
   var o = '<canvas data-atlcv width="' + Math.round(W2 * dpr) + '" height="' + Math.round(H * dpr) + '" style="width:' + W2 + "px;height:" + H + 'px"></canvas>';
   cs.forEach(function(c) {
     var m = c.m ? M(c.m) : null, x = xOf(c.start), w = Math.max(2, cLen(c) * a.pps), on = S.sel.indexOf(c.id) >= 0, nm = m ? m.n : "（素材なし）";
-    o += '<div class="atl-c ' + kindOf(m) + (on ? " on" : "") + '" data-atlc="' + h(c.id) + '" style="left:' + x.toFixed(1) + "px;width:" + w.toFixed(1) + 'px" title="' + h(nm) + '"><div class="atl-ch"><span>' + h(nm) + (c.vol ? "　" + (c.vol > 0 ? "+" : "") + (+c.vol).toFixed(1) + " dB" : "") + "</span></div></div>";
+    var hd = "";
+    if (!tr.lock && w >= 14) {
+      var f = fades(c), fi = Math.min(w - 5, f[0] * a.pps), fo = Math.min(w - 5, f[1] * a.pps);
+      hd = '<i class="atl-ed l" data-atled="l" title="長さ"></i><i class="atl-ed r" data-atled="r" title="長さ"></i><i class="atl-fh" data-atlfh="in" style="left:' + Math.max(0, fi - 4).toFixed(1) + 'px" title="フェードイン ' + f[0].toFixed(2) + ' 秒"></i><i class="atl-fh" data-atlfh="out" style="right:' + Math.max(0, fo - 4).toFixed(1) + 'px" title="フェードアウト ' + f[1].toFixed(2) + ' 秒"></i>';
+    }
+    o += '<div class="atl-c ' + kindOf(m) + (on ? " on" : "") + '" data-atlc="' + h(c.id) + '" style="left:' + x.toFixed(1) + "px;width:" + w.toFixed(1) + 'px" title="' + h(nm) + '"><div class="atl-ch"><span>' + h(nm) + (c.vol ? "　" + (c.vol > 0 ? "+" : "") + (+c.vol).toFixed(1) + " dB" : "") + "</span></div>" + hd + "</div>";
   });
   var xm = xfMap();
   cs.forEach(function(c) {
@@ -19220,6 +19245,21 @@ function paintClip(g, c, W2, H) {
     g.fillStyle = hatch(g);
     g.fillRect(xa, top, xb - xa, wh);
   });
+  var fd = fades(c);
+  g.strokeStyle = "rgba(255,255,255,.7)";
+  g.lineWidth = 1;
+  if (fd[0] > 0 && s0 < fd[0]) {
+    g.beginPath();
+    g.moveTo(xOf(c.start), top + wh);
+    g.lineTo(xOf(c.start + fd[0]), top);
+    g.stroke();
+  }
+  if (fd[1] > 0 && s1 > L - fd[1]) {
+    g.beginPath();
+    g.moveTo(xOf(c.start + L - fd[1]), top);
+    g.lineTo(xOf(c.start + L), top + wh);
+    g.stroke();
+  }
   if (c.env && c.env.length) {
     var yOf = function(db) {
       return top + gainFrac(db) * wh;
@@ -19234,12 +19274,19 @@ function paintClip(g, c, W2, H) {
     }
     g.stroke();
     g.fillStyle = "#ffd60a";
-    c.env.forEach(function(p) {
+    var ep = a.envPt && a.envPt.cid === c.id ? a.envPt.i : -1, big = a.tool === "env";
+    c.env.forEach(function(p, i) {
       var s2 = p.t - c.in;
       if (s2 < s0 - 1e-6 || s2 > s1 + 1e-6) return;
       g.beginPath();
-      g.arc(xOf(c.start + s2), yOf((c.vol || 0) + p.v), 3, 0, Math.PI * 2);
+      g.arc(xOf(c.start + s2), yOf((c.vol || 0) + p.v), i === ep ? 5 : big ? 4 : 3, 0, Math.PI * 2);
+      g.fillStyle = i === ep ? "#fff" : "#ffd60a";
       g.fill();
+      if (i === ep) {
+        g.strokeStyle = "#ffd60a";
+        g.lineWidth = 1.5;
+        g.stroke();
+      }
     });
   }
 }
@@ -19279,6 +19326,15 @@ function yAt(e, id) {
   if (!el) return { y: 0, h: 1 };
   var r = el.getBoundingClientRect(), k = el.clientHeight / Math.max(1, r.height);
   return { y: (e.clientY - r.top) * k, h: el.clientHeight };
+}
+function trackAtY(y) {
+  var rows = [].slice.call(document.querySelectorAll("[data-atlrow]"));
+  if (!rows.length) return null;
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i].getBoundingClientRect();
+    if (y < r.bottom) return rows[i].dataset.atlrow;
+  }
+  return rows[rows.length - 1].dataset.atlrow;
 }
 function paintTrack(id) {
   var tr = T(id), el = document.querySelector('[data-atlln="' + id + '"]');
@@ -19822,7 +19878,7 @@ function onSelField(k, v) {
   else s.b = Math.max(s.a + 1e-3, Math.min(d, s.a + t));
   draw();
 }
-function onKey$1(e) {
+function onKey$2(e) {
   if (S.page !== "audio" || S.audView === "pv") return;
   var ae = document.activeElement;
   if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
@@ -19847,6 +19903,968 @@ function onKey$1(e) {
   if (m) run2(m);
 }
 function initOps() {
+  document.addEventListener("keydown", onKey$2, true);
+}
+var DRAG;
+function bodyPos(e) {
+  var b = document.querySelector("[data-body]"), r = b.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / SCALE + b.scrollLeft, y: (e.clientY - r.top) / SCALE + b.scrollTop, b };
+}
+function markTarget() {
+  [].forEach.call(document.querySelectorAll("[data-trh]"), function(h2) {
+    h2.classList.toggle("tgt", h2.dataset.trh === S.tgtTrack);
+  });
+}
+function rowAt(y) {
+  for (var i = 0; i < ROWS.length; i++) if (y < ROWS[i].y + ROWS[i].h + 2) return ROWS[i];
+  return ROWS[ROWS.length - 1];
+}
+function snapPts(skip) {
+  var p = [];
+  P.clips.forEach(function(c) {
+    if (skip[c.id]) return;
+    p.push(c.start, cEnd(c));
+  });
+  var hard = p.length;
+  p.push(0, S.t.edit);
+  if (P.pin != null) p.push(P.pin);
+  if (P.pout != null) p.push(P.pout);
+  p.hard = hard;
+  return p;
+}
+function snapBy$1(times, pts) {
+  if (!S.snap) return null;
+  var thr = 10 / (S.pps || 10), hard = pts.hard == null ? pts.length : pts.hard;
+  var pick2 = function(a, b) {
+    var best = null;
+    times.forEach(function(t) {
+      for (var i = a; i < b; i++) {
+        var d = pts[i] - t;
+        if (Math.abs(d) <= thr && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, p: pts[i] };
+      }
+    });
+    return best;
+  };
+  return pick2(0, hard) || pick2(hard, pts.length);
+}
+function toFrame(t) {
+  var f = frameSec() || 1 / 30;
+  return Math.round(t / f) * f;
+}
+function showSnap(p) {
+  var l = document.querySelector("[data-snapl]");
+  if (!l) return;
+  if (p == null) {
+    l.hidden = true;
+    return;
+  }
+  l.hidden = false;
+  l.style.left = p * (S.pps || 10) + "px";
+}
+function prevEnd(c) {
+  return P.clips.reduce(function(a, x) {
+    return x !== c && x.tr === c.tr && cEnd(x) <= c.start + EPS ? Math.max(a, cEnd(x)) : a;
+  }, 0);
+}
+function gainTip(e, d) {
+  var el = document.getElementById("gtip");
+  if (!e) {
+    if (el) el.remove();
+    return;
+  }
+  var c = C(d.cid);
+  if (!c) return;
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "gtip";
+    el.className = "gtip";
+    document.getElementById("app").appendChild(el);
+  }
+  var t;
+  if (d.k === "trlen") {
+    t = "長さ " + (c.xin && c.xin.d || 0).toFixed(2) + " 秒";
+  } else if (d.k === "gain") {
+    var v = c.vol || 0, dv2 = v - d.v0;
+    t = v.toFixed(1) + " dB　(" + (dv2 >= 0 ? "+" : "") + dv2.toFixed(1) + " dB)";
+  } else {
+    var f = fades(c);
+    t = (d.side === "in" ? "フェードイン " : "フェードアウト ") + f[d.side === "in" ? 0 : 1].toFixed(2) + " 秒";
+  }
+  el.textContent = t;
+  var a = document.getElementById("app").getBoundingClientRect();
+  el.style.left = (e.clientX - a.left) / SCALE + 14 + "px";
+  el.style.top = (e.clientY - a.top) / SCALE + 14 + "px";
+}
+function nextStart(c) {
+  return P.clips.reduce(function(a, x) {
+    return x !== c && x.tr === c.tr && x.start >= cEnd(c) - EPS ? Math.min(a, x.start) : a;
+  }, 1e9);
+}
+function init$9() {
+  DRAG = null;
+  document.addEventListener("pointerdown", function(e) {
+    if (e.button !== 0) return;
+    if (e.target.matches && e.target.matches("input.rg")) {
+      mark();
+      S.rgMark = Date.now();
+      return;
+    }
+    var hot = e.target.closest("[data-hot]");
+    if (hot) {
+      e.preventDefault();
+      mark();
+      DRAG = { k: "hot", el: hot, x0: e.clientX, v0: propVal(C(hot.dataset.cid) || {}, hot.dataset.k), moved: false };
+      return;
+    }
+    var sc = e.target.closest('[data-scrub="cut"]');
+    if (sc) {
+      var r = sc.getBoundingClientRect();
+      srcSeek((e.clientX - r.left) / r.width * TOTAL.cut);
+      DRAG = { k: "scut", el: sc };
+      e.preventDefault();
+      return;
+    }
+    var ru = e.target.closest("[data-rul]"), bd = e.target.closest("[data-body]");
+    if (!ru && !bd) return;
+    var ae = document.activeElement;
+    if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) ae.blur();
+    var pps = S.pps || 10;
+    if (ru) {
+      var rr = ru.getBoundingClientRect(), b0 = document.querySelector("[data-body]");
+      if (E.playing) progStop();
+      setProg(((e.clientX - rr.left) / SCALE + (b0 ? b0.scrollLeft : 0)) / pps);
+      DRAG = { k: "seek" };
+      e.preventDefault();
+      return;
+    }
+    if (e.target.closest(".tb2")) return;
+    var p = bodyPos(e), t = p.x / pps, row2 = rowAt(p.y);
+    e.preventDefault();
+    if (S.tool === "hand") {
+      DRAG = { k: "pan", x0: e.clientX, y0: e.clientY, sl: p.b.scrollLeft, st: p.b.scrollTop };
+      return;
+    }
+    if (S.tool === "text") {
+      addTitle("center", t, row2 && row2.kind === "v" ? row2.id : null);
+      return;
+    }
+    var tx = S.tool === "select" && e.target.closest("[data-trx]"), tb = tx && C(tx.dataset.trx);
+    if (tb && tb.xin) {
+      var te = e.target.closest("[data-tre]");
+      S.sel = [tb.id];
+      if (te) {
+        mark();
+        DRAG = { k: "trlen", cid: tb.id, x0: p.x, v0: trPairs().filter(function(q) {
+          return q.b === tb;
+        }).map(function(q) {
+          return q.d;
+        })[0] || tb.xin.d || 1, moved: false };
+        gainTip(e, DRAG);
+      }
+      draw();
+      return;
+    }
+    var gl = S.tool === "select" && e.target.closest("[data-gain],[data-fade]"), gc = gl && C(gl.dataset.cid);
+    if (gc && !locked(gc)) {
+      mark();
+      if (S.sel.indexOf(gc.id) < 0) S.sel = [gc.id];
+      var fd = gl.dataset.fade;
+      DRAG = { k: fd ? "fade" : "gain", side: fd, cid: gc.id, x0: p.x, y0: p.y, v0: fd ? fades(gc)[fd === "in" ? 0 : 1] : gc.vol || 0, moved: false };
+      draw();
+      gainTip(e, DRAG);
+      return;
+    }
+    var ce = e.target.closest("[data-c]"), c = ce && C(ce.dataset.c);
+    if (c && locked(c)) c = null;
+    if (!c && row2 && (row2.kind === "v" || row2.kind === "a")) {
+      if (S.tgtTrack !== row2.id) {
+        S.tgtTrack = row2.id;
+        markTarget();
+      }
+    } else if (c && S.tgtTrack) {
+      delete S.tgtTrack;
+      markTarget();
+    }
+    if (!c && e.pointerType === "touch" && S.tool === "select") return;
+    if (!c) {
+      DRAG = { k: "marq", x0: p.x, y0: p.y, add: e.shiftKey || e.ctrlKey || e.metaKey, base: S.sel.slice(), moved: false };
+      return;
+    }
+    var ids2 = selIds(c.id, e.altKey);
+    if (S.tool === "split") {
+      var tt = t;
+      if (S.snap) {
+        var sb = snapBy$1([tt], [S.t.edit]);
+        if (sb) tt += sb.d;
+      }
+      splitAt(tt, ids2);
+      return;
+    }
+    if (S.tool === "trash") {
+      delClips(ids2, false);
+      return;
+    }
+    var tr = e.target.closest(".trim"), tog = !tr && (e.shiftKey || e.ctrlKey || e.metaKey), was = S.sel.indexOf(c.id) >= 0;
+    if (tog) {
+      if (was) S.sel = S.sel.filter(function(id) {
+        return ids2.indexOf(id) < 0;
+      });
+      else S.sel = S.sel.concat(ids2.filter(function(id) {
+        return S.sel.indexOf(id) < 0;
+      }));
+      draw();
+      return;
+    }
+    if (!was) S.sel = ids2;
+    mark();
+    if (tr) {
+      var base0 = was && S.sel.length > 1 ? selClips() : [c], grp = [];
+      base0.forEach(function(x) {
+        [x].concat(e.altKey ? [] : linked(x)).forEach(function(y) {
+          if (grp.indexOf(y) < 0 && !locked(y)) grp.push(y);
+        });
+      });
+      if (grp.indexOf(c) > 0) {
+        grp.splice(grp.indexOf(c), 1);
+        grp.unshift(c);
+      }
+      DRAG = { k: "trim", side: tr.classList.contains("l") ? "l" : "r", ripple: e.ctrlKey || e.metaKey, ids: grp.map(function(x) {
+        return x.id;
+      }), x0: p.x, base: JSON.stringify(P.clips), moved: false };
+    } else DRAG = { k: "move", cid: c.id, ids: selClips().map(function(x) {
+      return x.id;
+    }), x0: p.x, y0: p.y, row0: c.tr, base: JSON.stringify(P.clips), moved: false, clickIds: ids2 };
+    draw();
+  });
+  document.addEventListener("pointermove", function(e) {
+    if (!DRAG) return;
+    var d = DRAG;
+    if (d.k === "hot") {
+      var dx = e.clientX - d.x0;
+      if (!d.moved && Math.abs(dx) < 3) return;
+      d.moved = true;
+      var pp = PROPS[d.el.dataset.k];
+      setProp(d.el.dataset.cid, d.el.dataset.k, d.v0 + Math.round(dx / 4) * pp.step * (e.shiftKey ? 10 : 1));
+      return;
+    }
+    if (d.k === "scut") {
+      var r = d.el.getBoundingClientRect();
+      srcSeek((e.clientX - r.left) / r.width * TOTAL.cut);
+      return;
+    }
+    if (d.k === "seek") {
+      var ru = document.querySelector("[data-rul]"), b = document.querySelector("[data-body]");
+      if (ru) setProg(((e.clientX - ru.getBoundingClientRect().left) / SCALE + (b ? b.scrollLeft : 0)) / (S.pps || 10));
+      return;
+    }
+    if (d.k === "pan") {
+      var b22 = document.querySelector("[data-body]");
+      if (b22) {
+        b22.scrollLeft = d.sl - (e.clientX - d.x0);
+        b22.scrollTop = d.st - (e.clientY - d.y0);
+      }
+      return;
+    }
+    if (d.k === "trlen") {
+      var tp = bodyPos(e), tb = C(d.cid);
+      if (!tb || !tb.xin) return;
+      if (!d.moved && Math.abs(tp.x - d.x0) < 2) return;
+      d.moved = true;
+      var a = P.clips.filter(function(c) {
+        return c !== tb && c.tr === tb.tr && c.type === "media" && Math.abs(cEnd(c) - tb.start) < 1e-3;
+      })[0], mx = a ? Math.min(cLen(a), cLen(tb)) : cLen(tb);
+      tb.xin.d = Math.round(Math.max(0.1, Math.min(mx, 2 * Math.abs(tp.x / (S.pps || 10) - tb.start))) * 100) / 100;
+      drawTL();
+      gainTip(e, d);
+      if (E.playing) sync$1(S.t.edit, true);
+      else {
+        sync$1(S.t.edit, false);
+        redrawProg();
+      }
+      return;
+    }
+    if (d.k === "gain" || d.k === "fade") {
+      var gp = bodyPos(e), gc = C(d.cid);
+      if (!gc) return;
+      if (!d.moved && Math.abs(gp.x - d.x0) + Math.abs(gp.y - d.y0) < 2) return;
+      d.moved = true;
+      if (d.k === "gain") {
+        var rw = ROWS.filter(function(z) {
+          return z.id === gc.tr;
+        })[0], hh = Math.max(10, (rw ? rw.h : 40) - 2), fine = e.shiftKey ? 0.1 : 1;
+        gc.vol = Math.round(gainFromFrac(gainFrac(d.v0) + (gp.y - d.y0) * fine / hh) * 10) / 10;
+        if (Math.abs(gc.vol) < 0.05) gc.vol = 0;
+      } else {
+        var dt = (gp.x - d.x0) / (S.pps || 10), ff = fades(gc), L = cLen(gc);
+        if (d.side === "in") gc.fin = Math.round(Math.max(0, Math.min(L - ff[1], d.v0 + dt)) * 100) / 100;
+        else gc.fout = Math.round(Math.max(0, Math.min(L - ff[0], d.v0 - dt)) * 100) / 100;
+      }
+      drawTL();
+      gainTip(e, d);
+      if (E.playing) sync$1(S.t.edit, true);
+      return;
+    }
+    var p = bodyPos(e), pps = S.pps || 10;
+    if (d.k === "marq") {
+      if (!d.moved && Math.abs(p.x - d.x0) + Math.abs(p.y - d.y0) < 4) return;
+      d.moved = true;
+      var x1 = Math.min(d.x0, p.x), x2 = Math.max(d.x0, p.x), y1 = Math.min(d.y0, p.y), y2 = Math.max(d.y0, p.y), q = document.querySelector("[data-marq]");
+      if (q) {
+        q.hidden = false;
+        q.style.cssText = "left:" + x1 + "px;top:" + y1 + "px;width:" + (x2 - x1) + "px;height:" + (y2 - y1) + "px";
+      }
+      var hit2 = P.clips.filter(function(c) {
+        var r2 = ROWS.filter(function(z) {
+          return z.id === c.tr;
+        })[0];
+        return r2 && !locked(c) && c.start * pps < x2 && cEnd(c) * pps > x1 && r2.y < y2 && r2.y + r2.h > y1;
+      }).map(function(c) {
+        return c.id;
+      });
+      S.sel = d.add ? d.base.concat(hit2.filter(function(id) {
+        return d.base.indexOf(id) < 0;
+      })) : hit2;
+      [].forEach.call(document.querySelectorAll("[data-c]"), function(el) {
+        el.classList.toggle("on", S.sel.indexOf(el.dataset.c) >= 0);
+      });
+      return;
+    }
+    if (!d.moved && Math.abs(p.x - d.x0) < 4 && (d.k !== "move" || Math.abs(p.y - d.y0) < 4)) return;
+    d.moved = true;
+    P.clips = JSON.parse(d.base);
+    var dt = (p.x - d.x0) / pps, skip = {};
+    d.ids.forEach(function(id) {
+      skip[id] = 1;
+    });
+    var L = d.ids.map(C).filter(Boolean), sp = null;
+    if (d.k === "move") {
+      var pk2 = T(d.row0).kind, kr = P.tracks.filter(function(t) {
+        return t.kind === pk2;
+      }), r = rowAt(p.y), i0 = kr.indexOf(T(d.row0)), i1 = r.kind === pk2 ? kr.indexOf(T(r.id)) : pk2 === "v" ? kr.length - 1 : 0, dj = i1 - i0;
+      L.forEach(function(c) {
+        if (T(c.tr).kind !== pk2) return;
+        var k = kr.indexOf(T(c.tr));
+        if (k + dj < 0) dj = -k;
+        if (k + dj > kr.length - 1) dj = kr.length - 1 - k;
+      });
+      if (L.some(function(c) {
+        return T(c.tr).kind === pk2 && kr[kr.indexOf(T(c.tr)) + dj].lock;
+      })) dj = 0;
+      var mn = Math.min.apply(null, L.map(function(c) {
+        return c.start;
+      }));
+      if (mn + dt < 0) dt = -mn;
+      var sb = snapBy$1([].concat.apply([], L.map(function(c) {
+        return [c.start + dt, cEnd(c) + dt];
+      })), snapPts(skip));
+      if (sb && mn + dt + sb.d >= 0) {
+        dt += sb.d;
+        sp = sb.p;
+      } else {
+        dt = toFrame(mn + dt) - mn;
+        if (mn + dt < 0) dt = -mn;
+      }
+      var dest = function(c, j) {
+        return T(c.tr).kind === pk2 ? kr[kr.indexOf(T(c.tr)) + j].id : c.tr;
+      };
+      var obs = P.clips.filter(function(x) {
+        return !skip[x.id];
+      }).concat(e.altKey ? JSON.parse(d.base).filter(function(x) {
+        return skip[x.id];
+      }) : []);
+      var free = function(t2, j) {
+        return L.every(function(c) {
+          var tr = dest(c, j), a2 = c.start + t2, b3 = cEnd(c) + t2;
+          if (a2 < -1e-6) return false;
+          return !obs.some(function(x) {
+            return x.tr === tr && x.start < b3 - 1e-6 && cEnd(x) > a2 + 1e-6;
+          });
+        });
+      };
+      if (!(e.ctrlKey || e.metaKey) && !free(dt, dj)) {
+        var cands = [];
+        L.forEach(function(c) {
+          var tr = dest(c, dj);
+          obs.forEach(function(x) {
+            if (x.tr !== tr) return;
+            cands.push(x.start - cEnd(c), cEnd(x) - c.start);
+          });
+        });
+        var best = null;
+        cands.forEach(function(t2) {
+          if (free(t2, dj) && (best == null || Math.abs(t2 - dt) < Math.abs(best - dt))) best = t2;
+        });
+        if (best != null) dt = best;
+        else {
+          dt = 0;
+          dj = 0;
+        }
+        sp = null;
+      }
+      L.forEach(function(c) {
+        c.start += dt;
+        if (T(c.tr).kind === pk2) c.tr = kr[kr.indexOf(T(c.tr)) + dj].id;
+      });
+      d.dt = dt;
+      d.dj = dj;
+    } else {
+      var c0 = L[0], lo = -1e9, hi = 1e9;
+      L.forEach(function(c) {
+        if (d.side === "l") {
+          if (d.ripple) {
+            lo = Math.max(lo, srcMin(c) - c.in);
+            hi = Math.min(hi, cLen(c) - 0.1);
+          } else {
+            lo = Math.max(lo, -c.start, srcMin(c) - c.in, prevEnd(c) - c.start);
+            hi = Math.min(hi, cLen(c) - 0.1);
+          }
+        } else {
+          lo = Math.max(lo, 0.1 - cLen(c));
+          hi = Math.min(hi, srcMax(c) - c.out, d.ripple ? 1e9 : nextStart(c) - cEnd(c));
+        }
+      });
+      var edge = d.side === "l" ? c0.start : cEnd(c0), snapped = false;
+      if (!(d.side === "l" && d.ripple)) {
+        var sb2 = snapBy$1([edge + dt], snapPts(skip));
+        if (sb2 && dt + sb2.d >= lo && dt + sb2.d <= hi) {
+          dt += sb2.d;
+          sp = sb2.p;
+          snapped = true;
+        }
+      }
+      if (!snapped) dt = toFrame(edge + dt) - edge;
+      dt = Math.max(lo, Math.min(hi, dt));
+      L.forEach(function(c) {
+        var oe = cEnd(c);
+        if (d.side === "l") {
+          c.in += dt;
+          if (d.ripple) P.clips.forEach(function(x) {
+            if (x.tr === c.tr && !skip[x.id] && x.start >= oe - EPS) x.start -= dt;
+          });
+          else c.start += dt;
+        } else {
+          c.out += dt;
+          if (d.ripple) P.clips.forEach(function(x) {
+            if (x.tr === c.tr && !skip[x.id] && x.start >= oe - EPS) x.start += dt;
+          });
+        }
+      });
+    }
+    drawTL();
+    showSnap(sp);
+    [].forEach.call(document.querySelectorAll("[data-c]"), function(el) {
+      if (skip[el.dataset.c]) el.classList.add("mv");
+    });
+  });
+  document.addEventListener("pointerup", function(e) {
+    var d = DRAG;
+    DRAG = null;
+    if (!d) return;
+    showSnap(null);
+    if (d.k === "hot") {
+      if (!d.moved) {
+        HIST.pop();
+        hotEdit(d.el);
+      } else drawTL();
+      return;
+    }
+    if (d.k === "trlen") {
+      gainTip(null);
+      if (!d.moved) {
+        HIST.pop();
+        return;
+      }
+      changed();
+      return;
+    }
+    if (d.k === "gain" || d.k === "fade") {
+      gainTip(null);
+      if (!d.moved) {
+        HIST.pop();
+        return;
+      }
+      var gc = C(d.cid);
+      if (gc) {
+        if (!gc.vol) delete gc.vol;
+        if (!gc.fin) delete gc.fin;
+        if (!gc.fout) delete gc.fout;
+      }
+      changed();
+      sync$1(S.t.edit, E.playing);
+      return;
+    }
+    if (d.k === "marq") {
+      var q = document.querySelector("[data-marq]");
+      if (q) q.hidden = true;
+      if (!d.moved) S.sel = d.add ? S.sel : [];
+      draw();
+      return;
+    }
+    if (d.k !== "move" && d.k !== "trim") return;
+    if (!d.moved) {
+      HIST.pop();
+      if (d.k === "move" && !(e.shiftKey || e.ctrlKey || e.metaKey)) S.sel = d.clickIds;
+      draw();
+      return;
+    }
+    if (d.k === "move") {
+      var skip = {}, L = d.ids.map(C).filter(Boolean);
+      L.forEach(function(c) {
+        skip[c.id] = 1;
+      });
+      if (e.altKey) {
+        var moved = JSON.parse(JSON.stringify(L)), base = JSON.parse(d.base), re = {};
+        P.clips = base;
+        moved.forEach(function(o) {
+          o.id = uid("c");
+          if (o.link) {
+            re[o.link] = re[o.link] || uid("L");
+            o.link = re[o.link];
+          }
+          carve(o.tr, o.start, cEnd(o));
+          P.clips.push(o);
+        });
+        S.sel = moved.map(function(c) {
+          return c.id;
+        });
+        changed();
+        return toast("複製しました");
+      }
+      if (e.ctrlKey || e.metaKey) {
+        var mn = Math.min.apply(null, L.map(function(c) {
+          return c.start;
+        })), mx = Math.max.apply(null, L.map(cEnd));
+        L.forEach(function(c) {
+          P.clips.splice(P.clips.indexOf(c), 1);
+        });
+        openRange(mn, mx - mn);
+        L.forEach(function(c) {
+          P.clips.push(c);
+        });
+        changed();
+        return toast("挿入しました（後ろをずらしました）");
+      }
+      L.forEach(function(c) {
+        carve(c.tr, c.start, cEnd(c), skip);
+      });
+      changed();
+      return;
+    }
+    changed();
+  });
+}
+document.addEventListener("pointerdown", function(e) {
+  if (e.button !== 0) return;
+  var h2 = e.target.closest && e.target.closest("[data-trh]");
+  if (!h2 || e.target.closest("button,input,select")) return;
+  S.tgtTrack = S.tgtTrack === h2.dataset.trh ? null : h2.dataset.trh;
+  if (!S.tgtTrack) delete S.tgtTrack;
+  markTarget();
+});
+const XF_MIN = 0.01;
+function xfadeOverlap(a, b) {
+  const ae = cEnd$1(a), ov = ae - b.start;
+  if (ov < XF_MIN || b.start <= a.start + EPS$1 || ae >= cEnd$1(b) - EPS$1) return false;
+  const m = (b.start + ae) / 2;
+  if (m - a.start < MIN_SPLIT || cEnd$1(b) - m < MIN_SPLIT) return false;
+  a.out = a.in + (m - a.start);
+  b.in += m - b.start;
+  b.start = m;
+  b.xa = Math.round(ov * 1e3) / 1e3;
+  return true;
+}
+function settleMoved(x, ids2) {
+  const p = x.p, skip = {};
+  ids2.forEach((id) => skip[id] = 1);
+  const moved = p.clips.filter((c) => skip[c.id]);
+  let n = 0;
+  for (const c of moved) {
+    const tr = trackOf(p, c.tr);
+    if (!tr || tr.kind !== "a" || c.type !== "media") continue;
+    const others = p.clips.filter((o) => !skip[o.id] && o.tr === c.tr && o.type === "media");
+    const pv2 = others.filter((o) => o.start < c.start - EPS$1 && cEnd$1(o) > c.start + EPS$1 && cEnd$1(o) < cEnd$1(c) - EPS$1)[0];
+    if (pv2 && xfadeOverlap(pv2, c)) n++;
+    const nx = others.filter((o) => o.start > c.start + EPS$1 && o.start < cEnd$1(c) - EPS$1 && cEnd$1(o) > cEnd$1(c) + EPS$1)[0];
+    if (nx && xfadeOverlap(c, nx)) n++;
+  }
+  for (const c of p.clips) {
+    if (!c.xa) continue;
+    const joined = p.clips.some((o) => o !== c && o.tr === c.tr && Math.abs(cEnd$1(o) - c.start) < 1e-3);
+    if (!joined) delete c.xa;
+  }
+  moved.forEach((c) => carve$1(x, c.tr, c.start, cEnd$1(c), skip));
+  return n;
+}
+var CD = null, RAF = 0;
+var TOOLS = ["sel", "env", "split", "sil"];
+function tool() {
+  var t = atl().tool;
+  return TOOLS.indexOf(t) >= 0 ? t : "sel";
+}
+function snapBy(times, skip) {
+  if (!S.snap) return 0;
+  var a = atl(), lim2 = 8 / a.pps, best = null, pts = [0, S.t.edit];
+  P.clips.forEach(function(c) {
+    if (!skip[c.id]) pts.push(c.start, cEnd(c));
+  });
+  times.forEach(function(t) {
+    pts.forEach(function(p) {
+      var d = p - t;
+      if (Math.abs(d) <= lim2 && (best == null || Math.abs(d) < Math.abs(best))) best = d;
+    });
+  });
+  return best || 0;
+}
+function snapOne(t) {
+  return t + snapBy([t], {});
+}
+function repaint() {
+  if (RAF) return;
+  RAF = requestAnimationFrame(function() {
+    RAF = 0;
+    paintAtl();
+  });
+}
+function resync() {
+  sync$1(S.t.edit, E.playing);
+}
+function envGeo(c) {
+  var tr = T(c.tr), H = trH(tr), wh = H - HB - 1;
+  return { wh, y: function(db) {
+    return HB + gainFrac(db) * wh;
+  } };
+}
+function envHit(c, e) {
+  var g = envGeo(c), y = yAt(e, c.tr).y, L = c.env || [];
+  for (var i = 0; i < L.length; i++) {
+    var dx = xOf(c.start + L[i].t - c.in) - xOf(tAt(e)), dy = y - g.y((c.vol || 0) + L[i].v);
+    if (dx * dx + dy * dy < 64) return i;
+  }
+  return -1;
+}
+function envVal(c, e) {
+  var g = envGeo(c), y = yAt(e, c.tr).y;
+  return Math.round(Math.max(ENV_MIN, Math.min(ENV_MAX, gainFromFrac((y - HB) / g.wh) - (c.vol || 0))) * 10) / 10;
+}
+function envSet(c, i, e) {
+  var L = c.env, k = L[i], lo = i > 0 ? L[i - 1].t + 1e-3 : c.in, hi = i < L.length - 1 ? L[i + 1].t - 1e-3 : c.out;
+  k.t = Math.round(Math.max(lo, Math.min(hi, c.in + tAt(e) - c.start)) * 1e3) / 1e3;
+  k.v = envVal(c, e);
+}
+function envPt() {
+  var q = atl().envPt, c = q && C(q.cid);
+  return c && c.env && c.env[q.i] ? q : null;
+}
+function delEnv(c, i) {
+  mark();
+  c.env.splice(i, 1);
+  if (!c.env.length) delete c.env;
+  atl().envPt = null;
+  changed();
+  resync();
+}
+function group(c, alone) {
+  var base = S.sel.indexOf(c.id) >= 0 && S.sel.length > 1 ? S.sel.map(C).filter(Boolean) : [c], out = [];
+  base.forEach(function(x) {
+    [x].concat(alone ? [] : linked(x)).forEach(function(y) {
+      if (out.indexOf(y) < 0 && !locked(y)) out.push(y);
+    });
+  });
+  if (out.indexOf(c) > 0) {
+    out.splice(out.indexOf(c), 1);
+    out.unshift(c);
+  }
+  return out;
+}
+function clipDown(e, ln) {
+  var tg = e.target, tid = ln.dataset.atlln, tr = T(tid), tl = tool();
+  if (!tr || tr.lock) return false;
+  var ce = tg.closest("[data-atlc]"), c = ce && C(ce.dataset.atlc);
+  if (c && locked(c)) c = null;
+  if (tl === "sil") {
+    e.preventDefault();
+    CD = { k: "sil", tid, x0: e.clientX, anchor: snapOne(Math.max(0, tAt(e))), moved: false };
+    return true;
+  }
+  if (!c) return false;
+  var ed = tg.closest("[data-atled]"), fh = tg.closest("[data-atlfh]"), band = tg.closest(".atl-ch");
+  if (tl === "split") {
+    e.preventDefault();
+    var t = snapOne(tAt(e)), tids = [c].concat(e.altKey ? [] : linked(c)).map(function(x) {
+      return x.tr;
+    });
+    mark();
+    var made = splitRange(ctx(), tids, t, t);
+    if (!made.length) {
+      HIST.pop();
+      toast("ここでは分けられません");
+      return true;
+    }
+    S.sel = [c.id];
+    changed();
+    resync();
+    return true;
+  }
+  if (fh) {
+    e.preventDefault();
+    mark();
+    var f = fades(c);
+    CD = { k: "fade", side: fh.dataset.atlfh, cid: c.id, t0: tAt(e), v0: fh.dataset.atlfh === "in" ? f[0] : f[1], moved: false };
+    S.sel = [c.id];
+    return true;
+  }
+  if (ed) {
+    e.preventDefault();
+    mark();
+    var g = group(c, e.altKey);
+    CD = { k: "trim", side: ed.dataset.atled, ids: g.map(function(x) {
+      return x.id;
+    }), t0: tAt(e), base: JSON.stringify(P.clips), moved: false };
+    S.sel = [c.id];
+    return true;
+  }
+  if (band) {
+    e.preventDefault();
+    mark();
+    var g2 = group(c, e.altKey);
+    CD = { k: "move", cid: c.id, tid, ids: g2.map(function(x) {
+      return x.id;
+    }), t0: tAt(e), x0: e.clientX, y0: e.clientY, at: Math.max(0, tAt(e)), base: JSON.stringify(P.clips), moved: false };
+    return true;
+  }
+  if (tl === "env") {
+    e.preventDefault();
+    var i = envHit(c, e), added = false;
+    if (i >= 0 && e.detail === 2) {
+      delEnv(c, i);
+      return true;
+    }
+    mark();
+    if (i < 0) {
+      var t2 = Math.round((c.in + tAt(e) - c.start) * 1e3) / 1e3;
+      c.env = (c.env || []).concat([{ t: t2, v: envVal(c, e) }]).sort(function(a, b) {
+        return a.t - b.t;
+      });
+      i = c.env.findIndex(function(k) {
+        return k.t === t2;
+      });
+      added = true;
+    }
+    atl().envPt = { cid: c.id, i };
+    S.sel = [c.id];
+    CD = { k: "env", cid: c.id, i, x0: e.clientX, y0: e.clientY, moved: false, added };
+    paintTrack(c.tr);
+    return true;
+  }
+  return false;
+}
+function onMove$3(e) {
+  var d = CD;
+  if (!d) return;
+  if (d.k === "sil") {
+    if (!d.moved && Math.abs(e.clientX - d.x0) / SCALE < 3) return;
+    d.moved = true;
+    var t = snapOne(Math.max(0, tAt(e)));
+    atl().sel = { a: Math.min(d.anchor, t), b: Math.max(d.anchor, t), tr: [d.tid], v: false };
+    paintAtl();
+    return;
+  }
+  if (d.k === "env") {
+    var c = C(d.cid);
+    if (!c || !c.env) return;
+    if (!d.moved && Math.abs(e.clientX - d.x0) + Math.abs(e.clientY - d.y0) < 2 * SCALE) return;
+    d.moved = true;
+    envSet(c, d.i, e);
+    paintTrack(c.tr);
+    return;
+  }
+  if (d.k === "fade") {
+    var fc = C(d.cid);
+    if (!fc) return;
+    var dt = tAt(e) - d.t0;
+    if (!d.moved && Math.abs(dt) * atl().pps < 2) return;
+    d.moved = true;
+    var f = fades(fc), L = cLen(fc);
+    if (d.side === "in") fc.fin = Math.round(Math.max(0, Math.min(L - f[1], d.v0 + dt)) * 100) / 100;
+    else fc.fout = Math.round(Math.max(0, Math.min(L - f[0], d.v0 - dt)) * 100) / 100;
+    paintTrack(fc.tr);
+    return;
+  }
+  var dt2 = tAt(e) - d.t0;
+  if (!d.moved && Math.abs(dt2) * atl().pps < 3 && (d.k !== "move" || Math.abs(e.clientY - d.y0) / SCALE < 4)) return;
+  d.moved = true;
+  P.clips = JSON.parse(d.base);
+  var G2 = d.ids.map(C).filter(Boolean), skip = {};
+  G2.forEach(function(x) {
+    skip[x.id] = 1;
+  });
+  if (d.k === "move") {
+    var mn = Math.min.apply(null, G2.map(function(x) {
+      return x.start;
+    }));
+    if (mn + dt2 < 0) dt2 = -mn;
+    var sd = snapBy([].concat.apply([], G2.map(function(x) {
+      return [x.start + dt2, cEnd(x) + dt2];
+    })), skip);
+    if (mn + dt2 + sd >= 0) dt2 += sd;
+    var L2 = aTracks$2(), i0 = L2.indexOf(T(d.tid)), i1 = L2.indexOf(T(trackAtY(e.clientY) || d.tid)), dj = i0 >= 0 && i1 >= 0 ? i1 - i0 : 0;
+    G2.forEach(function(x) {
+      var k = L2.indexOf(T(x.tr));
+      if (k < 0) return;
+      if (k + dj < 0) dj = -k;
+      if (k + dj > L2.length - 1) dj = L2.length - 1 - k;
+    });
+    if (G2.some(function(x) {
+      var k = L2.indexOf(T(x.tr));
+      return k >= 0 && L2[k + dj].lock;
+    })) dj = 0;
+    G2.forEach(function(x) {
+      x.start += dt2;
+      var k = L2.indexOf(T(x.tr));
+      if (k >= 0) x.tr = L2[k + dj].id;
+    });
+  } else {
+    var c0 = G2[0], lo = -1e9, hi = 1e9;
+    G2.forEach(function(x) {
+      if (d.side === "l") {
+        lo = Math.max(lo, -x.start, srcMin(x) - x.in, prevEnd(x) - x.start);
+        hi = Math.min(hi, cLen(x) - 0.05);
+      } else {
+        lo = Math.max(lo, 0.05 - cLen(x));
+        hi = Math.min(hi, srcMax(x) - x.out, nextStart(x) - cEnd(x));
+      }
+    });
+    var edge = d.side === "l" ? c0.start : cEnd(c0), sd2 = snapBy([edge + dt2], skip);
+    if (dt2 + sd2 >= lo && dt2 + sd2 <= hi) dt2 += sd2;
+    dt2 = Math.max(lo, Math.min(hi, dt2));
+    G2.forEach(function(x) {
+      if (d.side === "l") {
+        x.in += dt2;
+        x.start += dt2;
+      } else x.out += dt2;
+    });
+  }
+  repaint();
+}
+function onUp$3(e) {
+  var d = CD;
+  CD = null;
+  if (!d) return;
+  if (d.k === "sil") {
+    var s = atl().sel;
+    atl().sel = null;
+    if (!d.moved || !s || s.b - s.a < 1e-3) {
+      paintAtl();
+      setProg(d.anchor);
+      return;
+    }
+    mark();
+    if (!silenceRange(P, [d.tid], s.a, s.b)) {
+      HIST.pop();
+      paintAtl();
+      return toast("範囲に音声クリップがありません");
+    }
+    changed();
+    resync();
+    return;
+  }
+  if (d.k === "env") {
+    if (!d.moved && !d.added) {
+      HIST.pop();
+      draw();
+      return;
+    }
+    changed();
+    resync();
+    return;
+  }
+  if (!d.moved) {
+    HIST.pop();
+    if (d.k === "move") {
+      atl().sel = null;
+      atl().gainPop = false;
+      S.sel = [d.cid];
+      S.mxSel = d.tid;
+      S.fxSel = null;
+      S.audRt = "tr";
+      setProg(d.at);
+    }
+    draw();
+    return;
+  }
+  if (d.k === "fade") {
+    var fc = C(d.cid);
+    if (fc) {
+      if (!fc.fin) delete fc.fin;
+      if (!fc.fout) delete fc.fout;
+    }
+    changed();
+    resync();
+    return;
+  }
+  if (d.k === "move") {
+    var n = settleMoved(ctx(), d.ids);
+    S.sel = d.ids.filter(function(id) {
+      return C(id);
+    });
+    changed();
+    resync();
+    if (n) toast("クロスフェードにしました");
+    return;
+  }
+  changed();
+  resync();
+}
+function onKey$1(e) {
+  if (S.page !== "audio" || S.audView === "pv") return;
+  var ae = document.activeElement;
+  if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
+  if (e.key === "Escape" && CD) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var d = CD;
+    CD = null;
+    if (d.k === "sil") {
+      atl().sel = null;
+      paintAtl();
+      return;
+    }
+    if (d.base) P.clips = JSON.parse(d.base);
+    HIST.pop();
+    draw();
+    return;
+  }
+  var q = envPt();
+  if (!q) return;
+  if (e.key === "Delete" || e.key === "Backspace") {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    delEnv(C(q.cid), q.i);
+    return;
+  }
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    atl().envPt = null;
+    paintTrack(C(q.cid).tr);
+  }
+}
+function toolActs() {
+  return {
+    atlTool: function(v) {
+      if (TOOLS.indexOf(v) < 0) return;
+      atl().tool = v;
+      if (v !== "env") atl().envPt = null;
+      draw();
+    }
+  };
+}
+function initClip() {
+  document.addEventListener("pointermove", function(e) {
+    if (CD) onMove$3(e);
+  });
+  document.addEventListener("pointerup", onUp$3);
+  document.addEventListener("pointercancel", onUp$3);
   document.addEventListener("keydown", onKey$1, true);
 }
 var MD$1 = null;
@@ -19899,6 +20917,7 @@ function onDown$2(e) {
   }
   if (ln) {
     if (t.closest("[data-alane]")) return;
+    if (clipDown(e, ln)) return;
     e.preventDefault();
     var cb = t.closest("[data-atlc]"), tid = ln.dataset.atlln;
     MD$1 = { k: "lane", x0: e.clientX, id: cb ? cb.dataset.atlc : null, tid, tid0: tid, anchor: tt, at: Math.max(0, tAt(e)), moved: false };
@@ -19935,15 +20954,6 @@ function snapT$1(t) {
     try1(cEnd$1(c));
   });
   return best;
-}
-function trackAtY(y) {
-  var rows = [].slice.call(document.querySelectorAll("[data-atlrow]"));
-  if (!rows.length) return null;
-  for (var i = 0; i < rows.length; i++) {
-    var r = rows[i].getBoundingClientRect();
-    if (y < r.bottom) return rows[i].dataset.atlrow;
-  }
-  return rows[rows.length - 1].dataset.atlrow;
 }
 function setSel(d, t, tid) {
   var L = aTracks$2().map(function(x) {
@@ -20113,6 +21123,7 @@ function initAtl() {
   document.addEventListener("input", onInput);
   document.addEventListener("change", onChange$2);
   document.addEventListener("keydown", onKeyIn);
+  initClip();
   initOps();
   window.addEventListener("resize", function() {
     if (S.page === "audio") paintAtl();
@@ -20134,7 +21145,7 @@ function initAtl() {
   };
 }
 function atlActs() {
-  return {
+  var o = {
     atlZin: function() {
       zoomAtl(atl().pps * 1.5);
     },
@@ -20168,6 +21179,7 @@ function atlActs() {
       draw();
     }
   };
+  return Object.assign(o, toolActs());
 }
 function fft(re, im) {
   const n = re.length;
@@ -21394,7 +22406,7 @@ function newBusId() {
   })) n++;
   return "B" + n;
 }
-function init$9() {
+function init$8() {
   document.addEventListener("pointerdown", onDown$1, true);
   document.addEventListener("pointermove", function(e) {
     if (MD) onMove$1(e);
@@ -21426,7 +22438,7 @@ function init$9() {
       }, 300);
     }
   });
-  initClip();
+  initClip$1();
   initAuto();
   initAtl();
   Object.assign(ACT, clipActs(), autoActs(), atlActs(), opsActs(), {
@@ -21714,7 +22726,7 @@ function rightPanel() {
     return '<button role="tab" aria-selected="' + (t[0] === rt) + '"' + A("audRt", t[0]) + ">" + t[1] + "</button>";
   }).join("") + "</div>" + (rt === "tk" ? takePanel() : rt === "au" ? autoPanel() : inspector()) + "</div>";
 }
-function init$8() {
+function init$7() {
   R.audio = function() {
     loadDevices();
     setTimeout(function() {
@@ -21725,562 +22737,6 @@ function init$8() {
     return leftPanel(pv2) + '<div class="pc" style="display:flex;flex-direction:column;min-width:0">' + topBar() + (pv2 ? transport() + bigPreview() + '<div class="mxwrap">' + strips() + "</div>" : audioTl()) + "</div>" + rightPanel();
   };
 }
-var DRAG;
-function bodyPos(e) {
-  var b = document.querySelector("[data-body]"), r = b.getBoundingClientRect();
-  return { x: (e.clientX - r.left) / SCALE + b.scrollLeft, y: (e.clientY - r.top) / SCALE + b.scrollTop, b };
-}
-function markTarget() {
-  [].forEach.call(document.querySelectorAll("[data-trh]"), function(h2) {
-    h2.classList.toggle("tgt", h2.dataset.trh === S.tgtTrack);
-  });
-}
-function rowAt(y) {
-  for (var i = 0; i < ROWS.length; i++) if (y < ROWS[i].y + ROWS[i].h + 2) return ROWS[i];
-  return ROWS[ROWS.length - 1];
-}
-function snapPts(skip) {
-  var p = [];
-  P.clips.forEach(function(c) {
-    if (skip[c.id]) return;
-    p.push(c.start, cEnd(c));
-  });
-  var hard = p.length;
-  p.push(0, S.t.edit);
-  if (P.pin != null) p.push(P.pin);
-  if (P.pout != null) p.push(P.pout);
-  p.hard = hard;
-  return p;
-}
-function snapBy(times, pts) {
-  if (!S.snap) return null;
-  var thr = 10 / (S.pps || 10), hard = pts.hard == null ? pts.length : pts.hard;
-  var pick2 = function(a, b) {
-    var best = null;
-    times.forEach(function(t) {
-      for (var i = a; i < b; i++) {
-        var d = pts[i] - t;
-        if (Math.abs(d) <= thr && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, p: pts[i] };
-      }
-    });
-    return best;
-  };
-  return pick2(0, hard) || pick2(hard, pts.length);
-}
-function toFrame(t) {
-  var f = frameSec() || 1 / 30;
-  return Math.round(t / f) * f;
-}
-function showSnap(p) {
-  var l = document.querySelector("[data-snapl]");
-  if (!l) return;
-  if (p == null) {
-    l.hidden = true;
-    return;
-  }
-  l.hidden = false;
-  l.style.left = p * (S.pps || 10) + "px";
-}
-function prevEnd(c) {
-  return P.clips.reduce(function(a, x) {
-    return x !== c && x.tr === c.tr && cEnd(x) <= c.start + EPS ? Math.max(a, cEnd(x)) : a;
-  }, 0);
-}
-function gainTip(e, d) {
-  var el = document.getElementById("gtip");
-  if (!e) {
-    if (el) el.remove();
-    return;
-  }
-  var c = C(d.cid);
-  if (!c) return;
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "gtip";
-    el.className = "gtip";
-    document.getElementById("app").appendChild(el);
-  }
-  var t;
-  if (d.k === "trlen") {
-    t = "長さ " + (c.xin && c.xin.d || 0).toFixed(2) + " 秒";
-  } else if (d.k === "gain") {
-    var v = c.vol || 0, dv2 = v - d.v0;
-    t = v.toFixed(1) + " dB　(" + (dv2 >= 0 ? "+" : "") + dv2.toFixed(1) + " dB)";
-  } else {
-    var f = fades(c);
-    t = (d.side === "in" ? "フェードイン " : "フェードアウト ") + f[d.side === "in" ? 0 : 1].toFixed(2) + " 秒";
-  }
-  el.textContent = t;
-  var a = document.getElementById("app").getBoundingClientRect();
-  el.style.left = (e.clientX - a.left) / SCALE + 14 + "px";
-  el.style.top = (e.clientY - a.top) / SCALE + 14 + "px";
-}
-function nextStart(c) {
-  return P.clips.reduce(function(a, x) {
-    return x !== c && x.tr === c.tr && x.start >= cEnd(c) - EPS ? Math.min(a, x.start) : a;
-  }, 1e9);
-}
-function init$7() {
-  DRAG = null;
-  document.addEventListener("pointerdown", function(e) {
-    if (e.button !== 0) return;
-    if (e.target.matches && e.target.matches("input.rg")) {
-      mark();
-      S.rgMark = Date.now();
-      return;
-    }
-    var hot = e.target.closest("[data-hot]");
-    if (hot) {
-      e.preventDefault();
-      mark();
-      DRAG = { k: "hot", el: hot, x0: e.clientX, v0: propVal(C(hot.dataset.cid) || {}, hot.dataset.k), moved: false };
-      return;
-    }
-    var sc = e.target.closest('[data-scrub="cut"]');
-    if (sc) {
-      var r = sc.getBoundingClientRect();
-      srcSeek((e.clientX - r.left) / r.width * TOTAL.cut);
-      DRAG = { k: "scut", el: sc };
-      e.preventDefault();
-      return;
-    }
-    var ru = e.target.closest("[data-rul]"), bd = e.target.closest("[data-body]");
-    if (!ru && !bd) return;
-    var ae = document.activeElement;
-    if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) ae.blur();
-    var pps = S.pps || 10;
-    if (ru) {
-      var rr = ru.getBoundingClientRect(), b0 = document.querySelector("[data-body]");
-      if (E.playing) progStop();
-      setProg(((e.clientX - rr.left) / SCALE + (b0 ? b0.scrollLeft : 0)) / pps);
-      DRAG = { k: "seek" };
-      e.preventDefault();
-      return;
-    }
-    if (e.target.closest(".tb2")) return;
-    var p = bodyPos(e), t = p.x / pps, row2 = rowAt(p.y);
-    e.preventDefault();
-    if (S.tool === "hand") {
-      DRAG = { k: "pan", x0: e.clientX, y0: e.clientY, sl: p.b.scrollLeft, st: p.b.scrollTop };
-      return;
-    }
-    if (S.tool === "text") {
-      addTitle("center", t, row2 && row2.kind === "v" ? row2.id : null);
-      return;
-    }
-    var tx = S.tool === "select" && e.target.closest("[data-trx]"), tb = tx && C(tx.dataset.trx);
-    if (tb && tb.xin) {
-      var te = e.target.closest("[data-tre]");
-      S.sel = [tb.id];
-      if (te) {
-        mark();
-        DRAG = { k: "trlen", cid: tb.id, x0: p.x, v0: trPairs().filter(function(q) {
-          return q.b === tb;
-        }).map(function(q) {
-          return q.d;
-        })[0] || tb.xin.d || 1, moved: false };
-        gainTip(e, DRAG);
-      }
-      draw();
-      return;
-    }
-    var gl = S.tool === "select" && e.target.closest("[data-gain],[data-fade]"), gc = gl && C(gl.dataset.cid);
-    if (gc && !locked(gc)) {
-      mark();
-      if (S.sel.indexOf(gc.id) < 0) S.sel = [gc.id];
-      var fd = gl.dataset.fade;
-      DRAG = { k: fd ? "fade" : "gain", side: fd, cid: gc.id, x0: p.x, y0: p.y, v0: fd ? fades(gc)[fd === "in" ? 0 : 1] : gc.vol || 0, moved: false };
-      draw();
-      gainTip(e, DRAG);
-      return;
-    }
-    var ce = e.target.closest("[data-c]"), c = ce && C(ce.dataset.c);
-    if (c && locked(c)) c = null;
-    if (!c && row2 && (row2.kind === "v" || row2.kind === "a")) {
-      if (S.tgtTrack !== row2.id) {
-        S.tgtTrack = row2.id;
-        markTarget();
-      }
-    } else if (c && S.tgtTrack) {
-      delete S.tgtTrack;
-      markTarget();
-    }
-    if (!c && e.pointerType === "touch" && S.tool === "select") return;
-    if (!c) {
-      DRAG = { k: "marq", x0: p.x, y0: p.y, add: e.shiftKey || e.ctrlKey || e.metaKey, base: S.sel.slice(), moved: false };
-      return;
-    }
-    var ids2 = selIds(c.id, e.altKey);
-    if (S.tool === "split") {
-      var tt = t;
-      if (S.snap) {
-        var sb = snapBy([tt], [S.t.edit]);
-        if (sb) tt += sb.d;
-      }
-      splitAt(tt, ids2);
-      return;
-    }
-    if (S.tool === "trash") {
-      delClips(ids2, false);
-      return;
-    }
-    var tr = e.target.closest(".trim"), tog = !tr && (e.shiftKey || e.ctrlKey || e.metaKey), was = S.sel.indexOf(c.id) >= 0;
-    if (tog) {
-      if (was) S.sel = S.sel.filter(function(id) {
-        return ids2.indexOf(id) < 0;
-      });
-      else S.sel = S.sel.concat(ids2.filter(function(id) {
-        return S.sel.indexOf(id) < 0;
-      }));
-      draw();
-      return;
-    }
-    if (!was) S.sel = ids2;
-    mark();
-    if (tr) {
-      var base0 = was && S.sel.length > 1 ? selClips() : [c], grp = [];
-      base0.forEach(function(x) {
-        [x].concat(e.altKey ? [] : linked(x)).forEach(function(y) {
-          if (grp.indexOf(y) < 0 && !locked(y)) grp.push(y);
-        });
-      });
-      if (grp.indexOf(c) > 0) {
-        grp.splice(grp.indexOf(c), 1);
-        grp.unshift(c);
-      }
-      DRAG = { k: "trim", side: tr.classList.contains("l") ? "l" : "r", ripple: e.ctrlKey || e.metaKey, ids: grp.map(function(x) {
-        return x.id;
-      }), x0: p.x, base: JSON.stringify(P.clips), moved: false };
-    } else DRAG = { k: "move", cid: c.id, ids: selClips().map(function(x) {
-      return x.id;
-    }), x0: p.x, y0: p.y, row0: c.tr, base: JSON.stringify(P.clips), moved: false, clickIds: ids2 };
-    draw();
-  });
-  document.addEventListener("pointermove", function(e) {
-    if (!DRAG) return;
-    var d = DRAG;
-    if (d.k === "hot") {
-      var dx = e.clientX - d.x0;
-      if (!d.moved && Math.abs(dx) < 3) return;
-      d.moved = true;
-      var pp = PROPS[d.el.dataset.k];
-      setProp(d.el.dataset.cid, d.el.dataset.k, d.v0 + Math.round(dx / 4) * pp.step * (e.shiftKey ? 10 : 1));
-      return;
-    }
-    if (d.k === "scut") {
-      var r = d.el.getBoundingClientRect();
-      srcSeek((e.clientX - r.left) / r.width * TOTAL.cut);
-      return;
-    }
-    if (d.k === "seek") {
-      var ru = document.querySelector("[data-rul]"), b = document.querySelector("[data-body]");
-      if (ru) setProg(((e.clientX - ru.getBoundingClientRect().left) / SCALE + (b ? b.scrollLeft : 0)) / (S.pps || 10));
-      return;
-    }
-    if (d.k === "pan") {
-      var b22 = document.querySelector("[data-body]");
-      if (b22) {
-        b22.scrollLeft = d.sl - (e.clientX - d.x0);
-        b22.scrollTop = d.st - (e.clientY - d.y0);
-      }
-      return;
-    }
-    if (d.k === "trlen") {
-      var tp = bodyPos(e), tb = C(d.cid);
-      if (!tb || !tb.xin) return;
-      if (!d.moved && Math.abs(tp.x - d.x0) < 2) return;
-      d.moved = true;
-      var a = P.clips.filter(function(c) {
-        return c !== tb && c.tr === tb.tr && c.type === "media" && Math.abs(cEnd(c) - tb.start) < 1e-3;
-      })[0], mx = a ? Math.min(cLen(a), cLen(tb)) : cLen(tb);
-      tb.xin.d = Math.round(Math.max(0.1, Math.min(mx, 2 * Math.abs(tp.x / (S.pps || 10) - tb.start))) * 100) / 100;
-      drawTL();
-      gainTip(e, d);
-      if (E.playing) sync$1(S.t.edit, true);
-      else {
-        sync$1(S.t.edit, false);
-        redrawProg();
-      }
-      return;
-    }
-    if (d.k === "gain" || d.k === "fade") {
-      var gp = bodyPos(e), gc = C(d.cid);
-      if (!gc) return;
-      if (!d.moved && Math.abs(gp.x - d.x0) + Math.abs(gp.y - d.y0) < 2) return;
-      d.moved = true;
-      if (d.k === "gain") {
-        var rw = ROWS.filter(function(z) {
-          return z.id === gc.tr;
-        })[0], hh = Math.max(10, (rw ? rw.h : 40) - 2), fine = e.shiftKey ? 0.1 : 1;
-        gc.vol = Math.round(gainFromFrac(gainFrac(d.v0) + (gp.y - d.y0) * fine / hh) * 10) / 10;
-        if (Math.abs(gc.vol) < 0.05) gc.vol = 0;
-      } else {
-        var dt = (gp.x - d.x0) / (S.pps || 10), ff = fades(gc), L = cLen(gc);
-        if (d.side === "in") gc.fin = Math.round(Math.max(0, Math.min(L - ff[1], d.v0 + dt)) * 100) / 100;
-        else gc.fout = Math.round(Math.max(0, Math.min(L - ff[0], d.v0 - dt)) * 100) / 100;
-      }
-      drawTL();
-      gainTip(e, d);
-      if (E.playing) sync$1(S.t.edit, true);
-      return;
-    }
-    var p = bodyPos(e), pps = S.pps || 10;
-    if (d.k === "marq") {
-      if (!d.moved && Math.abs(p.x - d.x0) + Math.abs(p.y - d.y0) < 4) return;
-      d.moved = true;
-      var x1 = Math.min(d.x0, p.x), x2 = Math.max(d.x0, p.x), y1 = Math.min(d.y0, p.y), y2 = Math.max(d.y0, p.y), q = document.querySelector("[data-marq]");
-      if (q) {
-        q.hidden = false;
-        q.style.cssText = "left:" + x1 + "px;top:" + y1 + "px;width:" + (x2 - x1) + "px;height:" + (y2 - y1) + "px";
-      }
-      var hit2 = P.clips.filter(function(c) {
-        var r2 = ROWS.filter(function(z) {
-          return z.id === c.tr;
-        })[0];
-        return r2 && !locked(c) && c.start * pps < x2 && cEnd(c) * pps > x1 && r2.y < y2 && r2.y + r2.h > y1;
-      }).map(function(c) {
-        return c.id;
-      });
-      S.sel = d.add ? d.base.concat(hit2.filter(function(id) {
-        return d.base.indexOf(id) < 0;
-      })) : hit2;
-      [].forEach.call(document.querySelectorAll("[data-c]"), function(el) {
-        el.classList.toggle("on", S.sel.indexOf(el.dataset.c) >= 0);
-      });
-      return;
-    }
-    if (!d.moved && Math.abs(p.x - d.x0) < 4 && (d.k !== "move" || Math.abs(p.y - d.y0) < 4)) return;
-    d.moved = true;
-    P.clips = JSON.parse(d.base);
-    var dt = (p.x - d.x0) / pps, skip = {};
-    d.ids.forEach(function(id) {
-      skip[id] = 1;
-    });
-    var L = d.ids.map(C).filter(Boolean), sp = null;
-    if (d.k === "move") {
-      var pk2 = T(d.row0).kind, kr = P.tracks.filter(function(t) {
-        return t.kind === pk2;
-      }), r = rowAt(p.y), i0 = kr.indexOf(T(d.row0)), i1 = r.kind === pk2 ? kr.indexOf(T(r.id)) : pk2 === "v" ? kr.length - 1 : 0, dj = i1 - i0;
-      L.forEach(function(c) {
-        if (T(c.tr).kind !== pk2) return;
-        var k = kr.indexOf(T(c.tr));
-        if (k + dj < 0) dj = -k;
-        if (k + dj > kr.length - 1) dj = kr.length - 1 - k;
-      });
-      if (L.some(function(c) {
-        return T(c.tr).kind === pk2 && kr[kr.indexOf(T(c.tr)) + dj].lock;
-      })) dj = 0;
-      var mn = Math.min.apply(null, L.map(function(c) {
-        return c.start;
-      }));
-      if (mn + dt < 0) dt = -mn;
-      var sb = snapBy([].concat.apply([], L.map(function(c) {
-        return [c.start + dt, cEnd(c) + dt];
-      })), snapPts(skip));
-      if (sb && mn + dt + sb.d >= 0) {
-        dt += sb.d;
-        sp = sb.p;
-      } else {
-        dt = toFrame(mn + dt) - mn;
-        if (mn + dt < 0) dt = -mn;
-      }
-      var dest = function(c, j) {
-        return T(c.tr).kind === pk2 ? kr[kr.indexOf(T(c.tr)) + j].id : c.tr;
-      };
-      var obs = P.clips.filter(function(x) {
-        return !skip[x.id];
-      }).concat(e.altKey ? JSON.parse(d.base).filter(function(x) {
-        return skip[x.id];
-      }) : []);
-      var free = function(t2, j) {
-        return L.every(function(c) {
-          var tr = dest(c, j), a2 = c.start + t2, b3 = cEnd(c) + t2;
-          if (a2 < -1e-6) return false;
-          return !obs.some(function(x) {
-            return x.tr === tr && x.start < b3 - 1e-6 && cEnd(x) > a2 + 1e-6;
-          });
-        });
-      };
-      if (!(e.ctrlKey || e.metaKey) && !free(dt, dj)) {
-        var cands = [];
-        L.forEach(function(c) {
-          var tr = dest(c, dj);
-          obs.forEach(function(x) {
-            if (x.tr !== tr) return;
-            cands.push(x.start - cEnd(c), cEnd(x) - c.start);
-          });
-        });
-        var best = null;
-        cands.forEach(function(t2) {
-          if (free(t2, dj) && (best == null || Math.abs(t2 - dt) < Math.abs(best - dt))) best = t2;
-        });
-        if (best != null) dt = best;
-        else {
-          dt = 0;
-          dj = 0;
-        }
-        sp = null;
-      }
-      L.forEach(function(c) {
-        c.start += dt;
-        if (T(c.tr).kind === pk2) c.tr = kr[kr.indexOf(T(c.tr)) + dj].id;
-      });
-      d.dt = dt;
-      d.dj = dj;
-    } else {
-      var c0 = L[0], lo = -1e9, hi = 1e9;
-      L.forEach(function(c) {
-        if (d.side === "l") {
-          if (d.ripple) {
-            lo = Math.max(lo, srcMin(c) - c.in);
-            hi = Math.min(hi, cLen(c) - 0.1);
-          } else {
-            lo = Math.max(lo, -c.start, srcMin(c) - c.in, prevEnd(c) - c.start);
-            hi = Math.min(hi, cLen(c) - 0.1);
-          }
-        } else {
-          lo = Math.max(lo, 0.1 - cLen(c));
-          hi = Math.min(hi, srcMax(c) - c.out, d.ripple ? 1e9 : nextStart(c) - cEnd(c));
-        }
-      });
-      var edge = d.side === "l" ? c0.start : cEnd(c0), snapped = false;
-      if (!(d.side === "l" && d.ripple)) {
-        var sb2 = snapBy([edge + dt], snapPts(skip));
-        if (sb2 && dt + sb2.d >= lo && dt + sb2.d <= hi) {
-          dt += sb2.d;
-          sp = sb2.p;
-          snapped = true;
-        }
-      }
-      if (!snapped) dt = toFrame(edge + dt) - edge;
-      dt = Math.max(lo, Math.min(hi, dt));
-      L.forEach(function(c) {
-        var oe = cEnd(c);
-        if (d.side === "l") {
-          c.in += dt;
-          if (d.ripple) P.clips.forEach(function(x) {
-            if (x.tr === c.tr && !skip[x.id] && x.start >= oe - EPS) x.start -= dt;
-          });
-          else c.start += dt;
-        } else {
-          c.out += dt;
-          if (d.ripple) P.clips.forEach(function(x) {
-            if (x.tr === c.tr && !skip[x.id] && x.start >= oe - EPS) x.start += dt;
-          });
-        }
-      });
-    }
-    drawTL();
-    showSnap(sp);
-    [].forEach.call(document.querySelectorAll("[data-c]"), function(el) {
-      if (skip[el.dataset.c]) el.classList.add("mv");
-    });
-  });
-  document.addEventListener("pointerup", function(e) {
-    var d = DRAG;
-    DRAG = null;
-    if (!d) return;
-    showSnap(null);
-    if (d.k === "hot") {
-      if (!d.moved) {
-        HIST.pop();
-        hotEdit(d.el);
-      } else drawTL();
-      return;
-    }
-    if (d.k === "trlen") {
-      gainTip(null);
-      if (!d.moved) {
-        HIST.pop();
-        return;
-      }
-      changed();
-      return;
-    }
-    if (d.k === "gain" || d.k === "fade") {
-      gainTip(null);
-      if (!d.moved) {
-        HIST.pop();
-        return;
-      }
-      var gc = C(d.cid);
-      if (gc) {
-        if (!gc.vol) delete gc.vol;
-        if (!gc.fin) delete gc.fin;
-        if (!gc.fout) delete gc.fout;
-      }
-      changed();
-      sync$1(S.t.edit, E.playing);
-      return;
-    }
-    if (d.k === "marq") {
-      var q = document.querySelector("[data-marq]");
-      if (q) q.hidden = true;
-      if (!d.moved) S.sel = d.add ? S.sel : [];
-      draw();
-      return;
-    }
-    if (d.k !== "move" && d.k !== "trim") return;
-    if (!d.moved) {
-      HIST.pop();
-      if (d.k === "move" && !(e.shiftKey || e.ctrlKey || e.metaKey)) S.sel = d.clickIds;
-      draw();
-      return;
-    }
-    if (d.k === "move") {
-      var skip = {}, L = d.ids.map(C).filter(Boolean);
-      L.forEach(function(c) {
-        skip[c.id] = 1;
-      });
-      if (e.altKey) {
-        var moved = JSON.parse(JSON.stringify(L)), base = JSON.parse(d.base), re = {};
-        P.clips = base;
-        moved.forEach(function(o) {
-          o.id = uid("c");
-          if (o.link) {
-            re[o.link] = re[o.link] || uid("L");
-            o.link = re[o.link];
-          }
-          carve(o.tr, o.start, cEnd(o));
-          P.clips.push(o);
-        });
-        S.sel = moved.map(function(c) {
-          return c.id;
-        });
-        changed();
-        return toast("複製しました");
-      }
-      if (e.ctrlKey || e.metaKey) {
-        var mn = Math.min.apply(null, L.map(function(c) {
-          return c.start;
-        })), mx = Math.max.apply(null, L.map(cEnd));
-        L.forEach(function(c) {
-          P.clips.splice(P.clips.indexOf(c), 1);
-        });
-        openRange(mn, mx - mn);
-        L.forEach(function(c) {
-          P.clips.push(c);
-        });
-        changed();
-        return toast("挿入しました（後ろをずらしました）");
-      }
-      L.forEach(function(c) {
-        carve(c.tr, c.start, cEnd(c), skip);
-      });
-      changed();
-      return;
-    }
-    changed();
-  });
-}
-document.addEventListener("pointerdown", function(e) {
-  if (e.button !== 0) return;
-  var h2 = e.target.closest && e.target.closest("[data-trh]");
-  if (!h2 || e.target.closest("button,input,select")) return;
-  S.tgtTrack = S.tgtTrack === h2.dataset.trh ? null : h2.dataset.trh;
-  if (!S.tgtTrack) delete S.tgtTrack;
-  markTarget();
-});
 function fitTa(t) {
   t.style.height = "auto";
   t.style.height = t.scrollHeight + "px";
@@ -22302,7 +22758,7 @@ function ghostAt(e) {
     return;
   }
   var m = i.m, len = m ? m.k === "画像" ? 5 : (m.outP != null ? m.outP : m.d) - (m.inP || 0) : 4, t = i.t, sk = {};
-  var sb = snapBy([t, t + len], snapPts(sk));
+  var sb = snapBy$1([t, t + len], snapPts(sk));
   if (sb) t += sb.d;
   S.dropT = t;
   g.hidden = false;
@@ -22330,7 +22786,7 @@ function ghostTitle(e) {
     S.dropT = null;
     return;
   }
-  var t = i.t, sb = snapBy([t, t + 4], snapPts({}));
+  var t = i.t, sb = snapBy$1([t, t + 4], snapPts({}));
   if (sb) t = Math.max(0, t + sb.d);
   S.dropT = t;
   S.dropRow = i.row.id;
@@ -24108,14 +24564,14 @@ init$b();
 init$a();
 init$k();
 init$s();
-init$8();
+init$7();
 init$u();
 init$d();
 init$h();
 init$C();
 init$B();
 init$n();
-init$7();
+init$9();
 init$6();
 init$p();
 init$D();
@@ -24139,6 +24595,6 @@ init$q();
 init$2();
 init$1();
 init();
-init$9();
+init$8();
 init$5();
 </script>

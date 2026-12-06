@@ -38,6 +38,8 @@ export function runKey(a,e){var pg=S.page;
   /* エフェクトページ：キーフレームのコピー・切り取り・貼り付け（キーフレームを選んでいなければ、クリップ） */
   if(pg==='fx'&&(a==='copy'||a==='cut2'||a==='paste')){e.preventDefault();ACT[a]();return;}
   /* エフェクトページのタイムラインでも、編集ページと同じ操作 */
+  /* オーディオページのタイムライン：選択と分割の道具 */
+  if(pg==='audio'&&(a==='tSel'||a==='tSplit')&&S.audView!=='pv'&&ACT.atlTool){e.preventDefault();ACT.atlTool(a==='tSel'?'sel':'split');return;}
   if(pg!=='edit'&&pg!=='fx')return;e.preventDefault();
   var step={fb:-frameSec(),ff:frameSec(),sb:-1,sf:1};if(a in step){if(E.playing)progStop();setProg(S.t.edit+step[a]);heads(true);return;}
   if(a==='prev'||a==='next'){jump(a==='prev'?-1:1);return;}if(a==='top'||a==='end'){ACT[a]();heads(true);return;}

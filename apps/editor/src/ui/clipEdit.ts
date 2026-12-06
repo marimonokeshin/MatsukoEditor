@@ -9,7 +9,7 @@ import { mediaAt } from '../core/speed';
 
 /* 組を作り直すのは、クリップが変わったときだけ */
 var XF = { sig: '', map: {} };
-function xfSig() { return P.clips.length + '|' + P.clips.map(function (c) { return c.xa ? c.id + ':' + c.start + ':' + c.in + ':' + c.out + ':' + c.tr + ':' + c.xa : ''; }).join(','); }
+function xfSig() { return P.clips.length + '|' + P.clips.map(function (c) { return c.id + ':' + c.start + ':' + c.in + ':' + c.out + ':' + c.tr + ':' + (c.xa || ''); }).join(','); }
 /** 前のクリップ（同じ音声トラックで、終わりが c の頭） */
 export function prevAudioClip(c) {
   var tr = T(c.tr); if (!tr || tr.kind !== 'a') return null;

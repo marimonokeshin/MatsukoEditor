@@ -829,6 +829,16 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-ch{height:16px;padding:0 6px;font-size:10px;font-weight:600;color:#111;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
 .atl-c.wave .atl-ch{background:#cfe9ff}.atl-c.bgm .atl-ch{background:#c4f5e4}.atl-c.na .atl-ch{background:#e4dafc}
 .atl-c.on .atl-ch{background:var(--ac);color:#fff}
+.atl-ch{cursor:grab}
+.atl-ed{position:absolute;top:0;bottom:0;width:6px;z-index:4;cursor:ew-resize}
+.atl-ed.l{left:0}.atl-ed.r{right:0}
+.atl-ed:hover{background:rgba(255,255,255,.35)}
+.atl-fh{position:absolute;top:18px;width:8px;height:8px;z-index:5;box-sizing:border-box;background:#fff;border:1px solid #1a1a1a;border-radius:1px;cursor:ew-resize;opacity:0}
+.atl-c:hover .atl-fh,.atl-c.on .atl-fh{opacity:1}
+.atl[data-tool="env"] .atl-ln{cursor:crosshair}
+.atl[data-tool="split"] .atl-ln{cursor:col-resize}
+.atl[data-tool="sil"] .atl-ln{cursor:text}
+.atl:not([data-tool="sel"]) .atl-fh,.atl:not([data-tool="sel"]) .atl-ed{display:none}
 .atl-xf{position:absolute;top:18px;bottom:1px;z-index:3;box-sizing:border-box;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.12);pointer-events:none}
 .atl-mxb{height:28px;flex:none;display:flex;align-items:center;gap:10px;padding:0 8px;background:var(--bg1);border-top:1px solid var(--ln);min-width:0}
 .atl-mxt{display:flex;align-items:center;gap:4px;background:none;border:0;color:var(--tx);cursor:pointer;padding:2px 4px;flex:none}

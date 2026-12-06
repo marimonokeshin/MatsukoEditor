@@ -5,7 +5,7 @@
    - 画面の状態は S.atl（t0：左端の秒、pps：1 秒あたりの px、fmt：時間の表示）。保存しない
    - ズーム・横の移動・トラックの高さは、ページ全体を描き直さず paintAtl() で描き直す
    マウスとキーは audioTlInput.ts */
-import { M, P, T, cEnd, cLen, gainFrac, progDur } from './project';
+import { M, P, T, cEnd, cLen, fades, gainFrac, progDur } from './project';
 import { S } from './state';
 import { A, btn, filmStyle, h, ibtn, ic, playBtn, waveCols, chCols, revCols } from './util';
 import { E, audible } from './engine';
@@ -27,7 +27,7 @@ export var HDW = 176, DEF_AH = 72, HB = 18, MIN_AH = 40, MAX_AH = 400, MAX_PPS =
 export function atl() {
   if (!S.atl) {
     var f = 'hms'; try { var o = JSON.parse(localStorage.getItem('matsuko.atl') || '{}'); if (['hms', 'tc', 'sec', 'smp'].indexOf(o.fmt) >= 0) f = o.fmt; } catch (e) {}
-    S.atl = { t0: 0, pps: null, fmt: f, sel: null, loop: false, gainPop: false, gainDb: -6 };
+    S.atl = { t0: 0, pps: null, fmt: f, sel: null, loop: false, gainPop: false, gainDb: -6, tool: 'sel', envPt: null };
   }
   return S.atl;
 }
@@ -37,12 +37,14 @@ export function trH(tr) { return Math.max(MIN_AH, Math.min(MAX_AH, Math.round(tr
 export function timeText(t) { var fps = 1 / (frameSec() || 1 / 30); return fmtTime(t, atl().fmt, fps, 48000); }
 
 /* ---------------- 組み立て（draw のとき） ---------------- */
+var ATOOLS = [['sel', 'select', '選択（V）'], ['env', 'env', 'エンベロープ'], ['split', 'split', '分割（C）'], ['sil', 'mute2', '無音化']];
 function toolbar() {
   var lv = RC.on || RC.count, sync = S.rmode !== 'free', au = S.auto || '';
   var rec = '<button class="ib arecb' + (lv ? ' on' : '') + '" aria-label="' + (lv ? '録音を止める' : '録音') + '" title="' + (lv ? '録音を止める' : '録音') + '"' + A('recGo') + '>' + ic(lv ? 'stop' : 'rec', 14) + '</button>';
   return '<div class="atl-tb">' +
     '<span class="atl-g">' + playBtn(E.playing) + ibtn('stop', '停止', 'atlStop') + rec + ibtn('toStart', '先頭へ（Home）', 'top') + ibtn('nextCut', '最後へ（End）', 'end') +
       '<button class="ib' + (atl().loop ? ' on' : '') + '" aria-pressed="' + !!atl().loop + '" aria-label="選択範囲をループ再生" title="選択範囲をループ再生"' + A('atlLoop') + '>' + ic('loop') + '</button></span>' +
+    '<span class="atl-g">' + ATOOLS.map(function (t) { var on = (atl().tool || 'sel') === t[0]; return '<button class="ib' + (on ? ' on' : '') + '" aria-pressed="' + on + '" aria-label="' + t[2] + '" title="' + t[2] + '"' + A('atlTool', t[0]) + '>' + ic(t[1]) + '</button>'; }).join('') + '</span>' +
     '<span class="atl-g">' + ibtn('zin', '拡大', 'atlZin') + ibtn('zout', '縮小', 'atlZout') + ibtn('zfit', '全体を表示', 'atlZfit') + '</span>' +
     '<button class="atl-time" aria-label="時間の表示の形式" title="時間の表示の形式"' + A('atlFmt') + '><span data-atlt>' + timeText(S.t.edit) + '</span><small>▾</small></button>' +
     '<button class="b s' + (S.snap ? ' on' : '') + '" aria-pressed="' + !!S.snap + '"' + A('snapT') + ' title="スナップ（N キー）">スナップ</button>' +
@@ -77,7 +79,7 @@ export function audioTl() {
   var rows = aTracks().map(function (tr) {
     return '<div class="atl-row" data-atlrow="' + h(tr.id) + '" style="height:' + (trH(tr) + 1) + 'px">' + header(tr) + '<div class="atl-ln' + (tr.lock ? ' lk' : '') + (audible(tr) ? '' : ' off') + '" data-atlln="' + h(tr.id) + '"></div></div>';
   }).join('');
-  return '<div class="atl" data-atl>' + toolbar() +
+  return '<div class="atl" data-atl data-tool="' + (atl().tool || 'sel') + '">' + toolbar() +
     '<div class="atl-v" data-atlv>' +
     '<div class="atl-row atl-rul"><div class="atl-hd atl-c0"></div><div class="atl-ln" data-atlrul></div></div>' +
     '<div class="atl-row atl-vid"><div class="atl-hd atl-c0"><b>V</b><span>映像</span></div><div class="atl-ln" data-atlvid></div></div>' +
@@ -166,7 +168,14 @@ export function paintLane(tr, el) {
   var o = '<canvas data-atlcv width="' + Math.round(W * dpr) + '" height="' + Math.round(H * dpr) + '" style="width:' + W + 'px;height:' + H + 'px"></canvas>';
   cs.forEach(function (c) {
     var m = c.m ? M(c.m) : null, x = xOf(c.start), w = Math.max(2, cLen(c) * a.pps), on = S.sel.indexOf(c.id) >= 0, nm = m ? m.n : '（素材なし）';
-    o += '<div class="atl-c ' + kindOf(m) + (on ? ' on' : '') + '" data-atlc="' + h(c.id) + '" style="left:' + x.toFixed(1) + 'px;width:' + w.toFixed(1) + 'px" title="' + h(nm) + '"><div class="atl-ch"><span>' + h(nm) + (c.vol ? '　' + (c.vol > 0 ? '+' : '') + (+c.vol).toFixed(1) + ' dB' : '') + '</span></div></div>';
+    var hd = '';
+    if (!tr.lock && w >= 14) {
+      var f = fades(c), fi = Math.min(w - 5, f[0] * a.pps), fo = Math.min(w - 5, f[1] * a.pps);
+      hd = '<i class="atl-ed l" data-atled="l" title="長さ"></i><i class="atl-ed r" data-atled="r" title="長さ"></i>' +
+        '<i class="atl-fh" data-atlfh="in" style="left:' + Math.max(0, fi - 4).toFixed(1) + 'px" title="フェードイン ' + f[0].toFixed(2) + ' 秒"></i>' +
+        '<i class="atl-fh" data-atlfh="out" style="right:' + Math.max(0, fo - 4).toFixed(1) + 'px" title="フェードアウト ' + f[1].toFixed(2) + ' 秒"></i>';
+    }
+    o += '<div class="atl-c ' + kindOf(m) + (on ? ' on' : '') + '" data-atlc="' + h(c.id) + '" style="left:' + x.toFixed(1) + 'px;width:' + w.toFixed(1) + 'px" title="' + h(nm) + '"><div class="atl-ch"><span>' + h(nm) + (c.vol ? '　' + (c.vol > 0 ? '+' : '') + (+c.vol).toFixed(1) + ' dB' : '') + '</span></div>' + hd + '</div>';
   });
   var xm = xfMap();
   cs.forEach(function (c) {
@@ -224,13 +233,23 @@ function paintClip(g, c, W, H) {
     var sa = Math.max(s0, Math.min(r[0], r[1]) - c.in), sb = Math.min(s1, Math.max(r[0], r[1]) - c.in); if (sb <= sa) return;
     var xa = xOf(c.start + sa), xb = xOf(c.start + sb); g.fillStyle = hatch(g); g.fillRect(xa, top, xb - xa, wh);
   });
+  /* フェード（白い線） */
+  var fd = fades(c);
+  g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1;
+  if (fd[0] > 0 && s0 < fd[0]) { g.beginPath(); g.moveTo(xOf(c.start), top + wh); g.lineTo(xOf(c.start + fd[0]), top); g.stroke(); }
+  if (fd[1] > 0 && s1 > L - fd[1]) { g.beginPath(); g.moveTo(xOf(c.start + L - fd[1]), top); g.lineTo(xOf(c.start + L), top + wh); g.stroke(); }
   /* エンベロープ（黄色の線と点） */
   if (c.env && c.env.length) {
     var yOf = function (db) { return top + gainFrac(db) * wh; };
     g.strokeStyle = '#ffd60a'; g.lineWidth = 1.4; g.beginPath();
     for (var x3 = 0; x3 <= n; x3 += 3) { var s = s0 + Math.min(x3, n) / n * (s1 - s0), y = yOf((c.vol || 0) + envDb(c.env, c.in + s)); if (x3) g.lineTo(x0 + x3, y); else g.moveTo(x0, y); }
     g.stroke(); g.fillStyle = '#ffd60a';
-    c.env.forEach(function (p) { var s2 = p.t - c.in; if (s2 < s0 - 1e-6 || s2 > s1 + 1e-6) return; g.beginPath(); g.arc(xOf(c.start + s2), yOf((c.vol || 0) + p.v), 3, 0, Math.PI * 2); g.fill(); });
+    var ep = a.envPt && a.envPt.cid === c.id ? a.envPt.i : -1, big = a.tool === 'env';
+    c.env.forEach(function (p, i) {
+      var s2 = p.t - c.in; if (s2 < s0 - 1e-6 || s2 > s1 + 1e-6) return;
+      g.beginPath(); g.arc(xOf(c.start + s2), yOf((c.vol || 0) + p.v), i === ep ? 5 : big ? 4 : 3, 0, Math.PI * 2);
+      g.fillStyle = i === ep ? '#fff' : '#ffd60a'; g.fill(); if (i === ep) { g.strokeStyle = '#ffd60a'; g.lineWidth = 1.5; g.stroke(); }
+    });
   }
 }
 
@@ -257,6 +276,12 @@ export function yAt(e, id) {
   var el = document.querySelector('[data-atlln="' + id + '"]'); if (!el) return { y: 0, h: 1 };
   var r = el.getBoundingClientRect(), k = el.clientHeight / Math.max(1, r.height);
   return { y: (e.clientY - r.top) * k, h: el.clientHeight };
+}
+/** 画面の y → その高さにある音声トラック（上下にはみ出したら端のトラック） */
+export function trackAtY(y) {
+  var rows = [].slice.call(document.querySelectorAll('[data-atlrow]')); if (!rows.length) return null;
+  for (var i = 0; i < rows.length; i++) { var r = rows[i].getBoundingClientRect(); if (y < r.bottom) return rows[i].dataset.atlrow; }
+  return rows[rows.length - 1].dataset.atlrow;
 }
 /** 1 つの音声トラックのレーンだけ描き直す */
 export function paintTrack(id) { var tr = T(id), el = document.querySelector('[data-atlln="' + id + '"]'); if (tr && el && G.W) { paintLane(tr, el); paintSel(); } }

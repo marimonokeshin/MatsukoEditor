@@ -1,6 +1,6 @@
 // @ts-nocheck
-/* オーディオページの音声タイムライン（docs/audio-timeline-plan.md の段階 A）：マウス・ホイール・ボタン。
-   描画は audioTl.ts。オートメーションの点の編集は mixer.ts */
+/* オーディオページの音声タイムライン（docs/audio-timeline-plan.md の段階 A・B）：マウス・ホイール・ボタン。
+   描画は audioTl.ts。クリップの操作と道具は audioTlClip.ts。オートメーションの点の編集は mixer.ts */
 import { P, T } from './project';
 import { cEnd } from '../core/timeline';
 import { initOps, onPlayHead, onPlayStart, onSelField } from './audioTlOps';
@@ -15,7 +15,8 @@ import { pw, setPw } from './panels';
 import { naOn, naSync } from './nativeAudio';
 import { mixAt } from './webMix';
 import { moveFader, moveKnob, shiftProp } from './mixer';
-import { MAX_AH, MAX_PPS, MIN_AH, MIX_H, aTracks, atl, paintSel, atlOnHead, fitPps, laneW, minPps, onHScroll, paintAtl, paintTrack, saveFmt, tAt, trH } from './audioTl';
+import { MAX_AH, MAX_PPS, MIN_AH, MIX_H, aTracks, atl, paintSel, atlOnHead, fitPps, laneW, minPps, onHScroll, paintAtl, paintTrack, saveFmt, tAt, trH, trackAtY } from './audioTl';
+import { clipDown, initClip, toolActs } from './audioTlClip';
 import { faderDb, stripVal } from '../core/mix';
 import { TIME_FMTS } from '../core/timefmt';
 import { wheelPx, wheelZoom } from './wheel';
@@ -49,6 +50,7 @@ function onDown(e) {
   if (rul) { e.preventDefault(); MD = { k: 'vsel', x0: e.clientX, anchor: tt, moved: false }; return; }
   if (ln) {
     if (t.closest('[data-alane]')) return;
+    if (clipDown(e, ln)) return;
     e.preventDefault();
     var cb = t.closest('[data-atlc]'), tid = ln.dataset.atlln;
     MD = { k: 'lane', x0: e.clientX, id: cb ? cb.dataset.atlc : null, tid: tid, tid0: tid, anchor: tt, at: Math.max(0, tAt(e)), moved: false };
@@ -68,12 +70,6 @@ function snapT(t) {
   try1(0); try1(S.t.edit);
   P.clips.forEach(function (c) { try1(c.start); try1(cEnd(c)); });
   return best;
-}
-/** 画面の y → その高さにある音声トラック（上下にはみ出したら端のトラック） */
-function trackAtY(y) {
-  var rows = [].slice.call(document.querySelectorAll('[data-atlrow]')); if (!rows.length) return null;
-  for (var i = 0; i < rows.length; i++) { var r = rows[i].getBoundingClientRect(); if (y < r.bottom) return rows[i].dataset.atlrow; }
-  return rows[rows.length - 1].dataset.atlrow;
 }
 function setSel(d, t, tid) {
   var L = aTracks().map(function (x) { return x.id; }), i0 = L.indexOf(d.tid0), i1 = L.indexOf(tid);
@@ -158,6 +154,7 @@ export function initAtl() {
   document.addEventListener('input', onInput);
   document.addEventListener('change', onChange);
   document.addEventListener('keydown', onKeyIn);
+  initClip();
   initOps();
   window.addEventListener('resize', function () { if (S.page === 'audio') paintAtl(); });
   E.onAtl = function (t, follow) {
@@ -169,7 +166,7 @@ export function initAtl() {
   };
 }
 export function atlActs() {
-  return {
+  var o = {
     atlZin: function () { zoomAtl(atl().pps * 1.5); },
     atlZout: function () { zoomAtl(atl().pps / 1.5); },
     atlZfit: function () { var a = atl(); a.pps = fitPps(); a.t0 = 0; paintAtl(); },
@@ -181,4 +178,5 @@ export function atlActs() {
     atlFmtSet: function (v) { atl().fmt = v; saveFmt(); draw(); },
     atlMix: function () { setPw('audMix', pw('audMix') ? 0 : 1); draw(); },
   };
+  return Object.assign(o, toolActs());
 }
