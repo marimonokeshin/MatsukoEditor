@@ -757,7 +757,7 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .arail .vt{writing-mode:vertical-rl;letter-spacing:2px;font-weight:600}
 .b.s.ic{width:24px;min-width:24px;padding:0;justify-content:center}
 .ph .b.s.ic{margin-left:auto;height:22px}
-.amini{flex:none;margin:8px 10px 4px;aspect-ratio:16/9;border-radius:3px;background:#000}
+.amini{flex:none;margin:8px 10px 4px;border-radius:3px;background:#000;overflow:hidden}
 .amini .tcx{position:absolute;left:6px;bottom:3px;color:#9a9a9a;font-size:10px}
 .arec{color:var(--er);font-weight:600;white-space:nowrap}
 .ib.arecb{color:var(--er)}.ib.arecb.on{background:var(--er);color:#fff}
@@ -786,6 +786,9 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .abar{height:36px;flex:none;display:flex;align-items:center;background:var(--bg1);border-bottom:1px solid var(--dv);overflow:hidden;white-space:nowrap}
 .abar .seg>.b{height:24px}
 .mxf .lvl{flex:none;width:100%}
+.pcol{width:24px;height:24px;flex:none;padding:0;border:0;border-radius:5px;background:var(--bg4);color:var(--tx2);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.pcol:hover{background:var(--bd);color:var(--wt)}
+.ph .pcol{margin-left:auto}
 
 </style>
 <div id="app">
@@ -12816,7 +12819,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.23.0（ブラウザ版）"], ["更新日時", "2026/12/06 09:49"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.23.0（ブラウザ版）"], ["更新日時", "2026/12/06 10:03"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -18893,6 +18896,9 @@ var DRAG$1 = null, LAST$1 = null;
 function pw(k) {
   return PW[k] || PW_DEF[k];
 }
+function pwc(k) {
+  return clamp(k, pw(k));
+}
 function splitter(k, side) {
   return '<div class="split ' + side + '" data-split="' + k + '" role="separator" aria-orientation="vertical" aria-label="パネルの幅" title="ドラッグで幅を変える（ダブルクリックで元に戻す）"></div>';
 }
@@ -19205,10 +19211,10 @@ function live() {
   return RC.on || RC.count;
 }
 function leftPanel(pv2) {
-  if (pw("audC")) return '<div class="pn l arail"><button class="b s ic"' + A("audLc", "0") + ' aria-label="台本を開く" title="台本を開く">»</button><span class="vt">台本</span></div>';
+  if (pw("audC")) return '<div class="pn l arail"><button class="pcol"' + A("audLc", "0") + ' aria-label="台本を開く" title="台本を開く">' + ic("chevR", 16) + '</button><span class="vt">台本</span></div>';
   var sync2 = S.rmode !== "free";
-  var mini = pv2 ? "" : '<div class="amini mon">' + (sync2 ? "<canvas data-prog " + canvasAttrs() + ' style="max-width:100%;max-height:100%;width:auto;height:100%;aspect-ratio:var(--ar,16/9);display:block"></canvas><span class="tcx" data-time="edit">' + tc(S.t.edit) + "</span>" : '<span class="mu">映像なし</span>') + "</div>";
-  return '<div class="pn l" style="width:' + pw("audL") + 'px;display:flex;flex-direction:column">' + splitter("audL", "l") + ph("台本", '<button class="b s ic"' + A("audLc", "1") + ' aria-label="台本をたたむ" title="台本をたたむ">«</button>') + mini + '<div class="scroll" style="flex:1">' + scriptList() + "</div>" + (P.script ? '<div style="padding:10px 12px;border-top:1px solid var(--dv)">' + btn("行を選ばずに録音", "recRow", "", "s" + (S.recRow ? "" : " on")) + "</div>" : "") + "</div>";
+  var mini = pv2 ? "" : '<div class="amini mon"' + (sync2 ? "" : ' style="height:80px"') + ">" + (sync2 ? "<canvas data-prog " + canvasAttrs() + ' style="width:100%;height:auto;aspect-ratio:var(--ar,16/9);max-height:260px;object-fit:contain;display:block"></canvas><span class="tcx" data-time="edit">' + tc(S.t.edit) + "</span>" : '<span class="mu">映像なし</span>') + "</div>";
+  return '<div class="pn l" style="width:' + pwc("audL") + 'px;display:flex;flex-direction:column">' + splitter("audL", "l") + ph("台本", '<button class="pcol"' + A("audLc", "1") + ' aria-label="台本をたたむ" title="台本をたたむ">' + ic("chevL", 16) + "</button>") + mini + '<div class="scroll" style="flex:1">' + scriptList() + "</div>" + (P.script ? '<div style="padding:10px 12px;border-top:1px solid var(--dv)">' + btn("行を選ばずに録音", "recRow", "", "s" + (S.recRow ? "" : " on")) + "</div>" : "") + "</div>";
 }
 function topBar(pv2) {
   var row2 = recRow(), nn = nums(), tr = armTrack();
@@ -19226,7 +19232,7 @@ function transport() {
 }
 function bigPreview() {
   var row2 = recRow(), L = rowsInOrder(), i = row2 ? L.indexOf(row2) : -1, nx = i >= 0 ? L[i + 1] : null, sync2 = S.rmode !== "free";
-  var o = '<div class="apv"><div class="mon apvm">' + (sync2 ? "<canvas data-prog " + canvasAttrs() + ' style="max-width:100%;max-height:100%;width:auto;height:100%;aspect-ratio:var(--ar,16/9);display:block"></canvas>' : "") + '<div class="apvo">' + (RC.count ? '<span class="apvc">' + RC.count + "</span>" : "") + (RC.on ? '<span class="apvr">● REC</span>' : "") + '<span class="apvt" data-time="edit">' + tc(S.t.edit) + "</span>" + (row2 ? '<div class="apvs"><b>' + h(excerpt(row2.body, 80)) + "</b>" + (nx ? "<span>" + h(excerpt(nx.body, 60)) + "</span>" : "") + "</div>" : "") + "</div></div>";
+  var o = '<div class="apv"><div class="mon apvm">' + (sync2 ? "<canvas data-prog " + canvasAttrs() + ' style="display:block;width:0;height:0"></canvas>' : "") + '<div class="apvo">' + (RC.count ? '<span class="apvc">' + RC.count + "</span>" : "") + (RC.on ? '<span class="apvr">● REC</span>' : "") + '<span class="apvt" data-time="edit">' + tc(S.t.edit) + "</span>" + (row2 ? '<div class="apvs"><b>' + h(excerpt(row2.body, 80)) + "</b>" + (nx ? "<span>" + h(excerpt(nx.body, 60)) + "</span>" : "") + "</div>" : "") + "</div></div>";
   var tr = armTrack(), d = Math.max(progDur(), RC.on && RC.at != null ? RC.at + RC.t : 0, 1);
   var cs = P.clips.filter(function(c) {
     return c.tr === tr;
@@ -19235,6 +19241,26 @@ function bigPreview() {
   }).join("");
   var lv = RC.on && RC.at != null ? '<i class="r" data-reclive="0" data-dur="' + d + '" style="left:' + (RC.at / d * 100).toFixed(3) + "%;width:" + (RC.t / d * 100).toFixed(3) + '%"></i>' : "";
   return o + '<div class="apvb" title="' + h(tr || "") + '">' + cs + lv + '<span class="apvh" data-bar="edit" style="width:' + Math.min(100, S.t.edit / d * 100).toFixed(3) + '%"></span></div></div>';
+}
+var RO = null;
+function fitBig() {
+  [].forEach.call(document.querySelectorAll(".apvm canvas[data-prog]"), function(c) {
+    var box = c.parentElement, cs = getComputedStyle(box), bw = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), bh = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (!(bw > 0 && bh > 0)) return;
+    var ar = c.width / Math.max(1, c.height), w = Math.min(bw, bh * ar);
+    c.style.width = Math.floor(w) + "px";
+    c.style.height = Math.floor(w / ar) + "px";
+  });
+}
+function watchBig() {
+  var m = document.querySelector(".apvm");
+  if (!m) return;
+  if (!RO && typeof ResizeObserver !== "undefined") RO = new ResizeObserver(fitBig);
+  if (RO) {
+    RO.disconnect();
+    RO.observe(m);
+  }
+  fitBig();
 }
 function takeRows(L) {
   if (!L.length) return '<div class="mu" style="padding:12px 16px">テイクはまだありません</div>';
@@ -19260,14 +19286,17 @@ function takePanel() {
 }
 function rightPanel() {
   var rt = S.audRt === "tk" ? "tk" : "tr";
-  return '<div class="pn r" style="width:' + pw("audR") + 'px;display:flex;flex-direction:column">' + splitter("audR", "r") + '<div class="tabs" role="tablist" aria-label="右のパネル">' + [["tr", "トラック"], ["tk", "テイク"]].map(function(t) {
+  return '<div class="pn r" style="width:' + pwc("audR") + 'px;display:flex;flex-direction:column">' + splitter("audR", "r") + '<div class="tabs" role="tablist" aria-label="右のパネル">' + [["tr", "トラック"], ["tk", "テイク"]].map(function(t) {
     return '<button role="tab" aria-selected="' + (t[0] === rt) + '"' + A("audRt", t[0]) + ">" + t[1] + "</button>";
   }).join("") + "</div>" + (rt === "tk" ? takePanel() : inspector$1()) + "</div>";
 }
 function init$8() {
   R.audio = function() {
     loadDevices();
-    setTimeout(startMeters, 0);
+    setTimeout(function() {
+      startMeters();
+      watchBig();
+    }, 0);
     var pv2 = S.audView === "pv";
     return leftPanel(pv2) + '<div class="pc" style="display:flex;flex-direction:column;min-width:0">' + topBar(pv2) + transport() + (pv2 ? bigPreview() : '<div class="mxtl"><div class="tl tl2" data-tlwrap>' + tlInner() + "</div></div>") + '<div class="mxwrap">' + strips() + "</div></div>" + rightPanel();
   };

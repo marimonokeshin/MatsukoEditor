@@ -11,6 +11,8 @@ var DRAG = null, LAST = null;
 
 /* パネルの幅：変えていなければ元の幅 */
 export function pw(k) { return PW[k] || PW_DEF[k]; }
+/** パネルの幅（今の画面の広さに収まるように。小さくした画面で、広げたパネルが真ん中を押しつぶさないように） */
+export function pwc(k) { return clamp(k, pw(k)); }
 
 /* つかむところ。side は l（左のパネル。右の端をつかむ）か r（右のパネル。左の端をつかむ） */
 export function splitter(k, side) {
