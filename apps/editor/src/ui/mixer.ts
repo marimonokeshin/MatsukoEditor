@@ -26,6 +26,7 @@ import { setPw } from './panels';
 import { clipActs, clipSection, initClip } from './clipPanel';
 import { paintTrack, tAt, yAt } from './audioTl';
 import { atlActs, initAtl } from './audioTlInput';
+import { opsActs } from './audioTlOps';
 import { autoActs, initAuto } from './autoMix';
 import { AUTO_RANGE, FADER_MAX, FADER_MIN, FADER_TICKS, LUFS_TARGETS, autoList, delAuto, faderDb, faderPos, setAuto, stripVal } from '../core/mix';
 
@@ -347,7 +348,7 @@ export function init() {
   /* ノイズ除去のモデルをインストールしたら、エンジンに渡し直して処理を始める */
   if (HOST && HOST.ai && HOST.ai.onJob) HOST.ai.onJob(function (e) { if (e && e.id === 'dfn' && e.state === 'done') { NA.sig = ''; setTimeout(function () { aiRefresh().then(function () { naSync(); if (S.page === 'audio') draw(); }); }, 300); } });
   initClip(); initAuto(); initAtl();
-  Object.assign(ACT, clipActs(), autoActs(), atlActs(), {
+  Object.assign(ACT, clipActs(), autoActs(), atlActs(), opsActs(), {
     mxSel: function (v) { if (S.mxSel === v && !S.fxSel && S.audRt !== 'tk') return; S.mxSel = v; S.fxSel = null; S.audRt = 'tr'; draw(); },
     fxSel: function (v) { var q = v.split('|'); S.mxSel = q[0]; S.fxSel = { s: q[0], f: q[1] }; S.audRt = 'tr'; draw(); },
     fxAddMenu: function (id) {

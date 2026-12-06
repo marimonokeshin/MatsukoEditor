@@ -852,6 +852,19 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .clph{display:flex;align-items:center;gap:8px}
 .clph .mu{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .clpb{flex-wrap:wrap;gap:6px;padding:8px 16px 12px}
+/* 選択範囲（audioTl.ts・audioTlOps.ts） */
+.atl-sel{position:absolute;top:0;bottom:0;z-index:4;background:rgba(55,142,240,.22);border-left:1px solid #5aa2ff;border-right:1px solid #5aa2ff;box-sizing:border-box;pointer-events:none}
+.atl-rsel{position:absolute;bottom:0;height:8px;background:rgba(55,142,240,.55);pointer-events:none}
+.atl-rsel.lp{top:2px;bottom:auto;height:8px;border-radius:2px;background:#e0b23a}
+.atl-sb{height:42px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--bg1);border-top:1px solid var(--ln);white-space:nowrap;overflow:visible;position:relative;min-width:0}
+.atl-sb>b{margin-right:4px}
+.atl-fd{display:flex;align-items:center;gap:5px;color:var(--mu)}
+.atl-fd .inp{width:118px;height:26px;font:600 12px ui-monospace,"SF Mono","DejaVu Sans Mono",Menlo,monospace;text-align:right}
+.atl-sb .ib:disabled{opacity:.35;cursor:default}
+.atl-popw{position:relative;display:inline-flex}
+.atl-pop{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--bg2,#2c2c2c);border:1px solid var(--bd);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.atl-pop .inp{width:72px}
+.atl-sbn{margin-left:6px;font-size:11px}
 
 </style>
 <div id="app">
@@ -1085,8 +1098,8 @@ function parseCube(text) {
   if (vals.length !== size * size * size * 3) throw new Error("LUT の数値の数が合いません");
   const data = new Float32Array(vals.length);
   for (let i = 0; i < vals.length; i++) {
-    const ch = i % 3, span = max[ch] - min[ch] || 1;
-    data[i] = (vals[i] - min[ch]) / span;
+    const ch = i % 3, span2 = max[ch] - min[ch] || 1;
+    data[i] = (vals[i] - min[ch]) / span2;
   }
   return { size, data, title };
 }
@@ -1122,8 +1135,8 @@ function rateAt(c, s) {
   if (s >= last2.t) return clampR(last2.v);
   let i = 0;
   while (i < l.length - 2 && s >= l[i + 1].t) i++;
-  const a = l[i], b = l[i + 1], span = b.t - a.t;
-  return clampR(a.v + (b.v - a.v) * easeOf(a.e, span > 0 ? (s - a.t) / span : 1));
+  const a = l[i], b = l[i + 1], span2 = b.t - a.t;
+  return clampR(a.v + (b.v - a.v) * easeOf(a.e, span2 > 0 ? (s - a.t) / span2 : 1));
 }
 const CACHE$2 = /* @__PURE__ */ new WeakMap();
 function table(l) {
@@ -1892,7 +1905,7 @@ function titleFont(font, weight, px) {
   return (f.weight || weight || 700) + " " + px + "px " + f.family + (isSystemFont(f.id) ? "," + TITLE_FONTS[0].family : "") + ",sans-serif";
 }
 const requested = {};
-function loadFont(font, weight, done) {
+function loadFont(font, weight, done2) {
   const key = (font || "gothic") + "/" + (weight || "");
   if (!requested[key]) {
     let p = Promise.resolve();
@@ -1900,7 +1913,7 @@ function loadFont(font, weight, done) {
       if (document.fonts) p = document.fonts.load(titleFont(font, weight, 40), "あア");
     } catch (e) {
     }
-    requested[key] = p.then(() => done && done()).catch(() => void 0);
+    requested[key] = p.then(() => done2 && done2()).catch(() => void 0);
   }
   return requested[key];
 }
@@ -2456,8 +2469,8 @@ function interp(list2, s) {
   if (s >= last2.t) return last2.v;
   let i = 0;
   while (i < list2.length - 2 && s >= list2[i + 1].t) i++;
-  const a = list2[i], b = list2[i + 1], span = b.t - a.t;
-  const u = span > 0 ? (s - a.t) / span : 1;
+  const a = list2[i], b = list2[i + 1], span2 = b.t - a.t;
+  const u = span2 > 0 ? (s - a.t) / span2 : 1;
   return a.v + (b.v - a.v) * ease(a.e, u);
 }
 function kfList(c, p) {
@@ -2836,8 +2849,8 @@ function fxFactory(SR) {
         },
         run: function(L, R3, n) {
           for (var i = 0; i < n; i++) {
-            var l = L[i] * gn, r = R3[i] * gn, pk2 = Math.max(Math.abs(l), Math.abs(r)), need = pk2 > ce ? ce / pk2 : 1;
-            g = need < g ? need : re * g + (1 - re) * need;
+            var l = L[i] * gn, r = R3[i] * gn, pk2 = Math.max(Math.abs(l), Math.abs(r)), need2 = pk2 > ce ? ce / pk2 : 1;
+            g = need2 < g ? need2 : re * g + (1 - re) * need2;
             L[i] = l * g;
             R3[i] = r * g;
           }
@@ -4220,9 +4233,9 @@ function frames(req) {
         at: function(t) {
           if (t > v.duration + 0.01) return Promise.resolve(false);
           return new Promise(function(ok2) {
-            var done = false, fin = function(r) {
-              if (done) return;
-              done = true;
+            var done2 = false, fin = function(r) {
+              if (done2) return;
+              done2 = true;
               v.removeEventListener("seeked", on);
               clearTimeout(to);
               ok2(r);
@@ -4557,7 +4570,7 @@ function aiPrefs() {
     return '<p class="mu">読み込み中…</p>';
   }
   var row2 = function(x) {
-    var j = AI.job[x.id], need = x.needs.filter(function(n) {
+    var j = AI.job[x.id], need2 = x.needs.filter(function(n) {
       return !aiHas(n);
     }), name = function(id) {
       var y = AI.list.filter(function(z) {
@@ -4565,7 +4578,7 @@ function aiPrefs() {
       })[0];
       return y ? y.name : id;
     };
-    var act = !x.available ? '<span class="mu">この PC では使えません</span>' : j != null ? '<span class="row" style="gap:8px;min-width:200px"><span class="prog" style="flex:1"><i style="width:' + Math.round(j * 100) + '%"></i></span>' + btn("中止", "aiCancel", x.id, "s") + "</span>" : x.installed ? '<span class="row" style="gap:8px"><span class="t-ok">インストール済み</span>' + btn("削除", "aiRemove", x.id, "s") + "</span>" : need.length ? '<span class="mu">先に「' + h(name(need[0])) + "」をインストールしてください</span>" : btn("インストール（" + mb$1(x.size) + "）", "aiInstall", x.id, "s");
+    var act = !x.available ? '<span class="mu">この PC では使えません</span>' : j != null ? '<span class="row" style="gap:8px;min-width:200px"><span class="prog" style="flex:1"><i style="width:' + Math.round(j * 100) + '%"></i></span>' + btn("中止", "aiCancel", x.id, "s") + "</span>" : x.installed ? '<span class="row" style="gap:8px"><span class="t-ok">インストール済み</span>' + btn("削除", "aiRemove", x.id, "s") + "</span>" : need2.length ? '<span class="mu">先に「' + h(name(need2[0])) + "」をインストールしてください</span>" : btn("インストール（" + mb$1(x.size) + "）", "aiInstall", x.id, "s");
     return '<div class="airow"><span><b style="font-weight:500">' + h(x.name) + '</b><br><span class="mu">' + h(x.desc) + "</span></span><span>" + act + "</span></div>";
   };
   var used = {}, out = CATS.map(function(g) {
@@ -6346,18 +6359,18 @@ function cubeState(c) {
   return HOST && c.ccLut.path ? "loading" : "missing";
 }
 function cubesReady(clips) {
-  var need = {};
+  var need2 = {};
   clips.forEach(function(c) {
     var p = colorOf(c);
-    if (p && p.ccLut && HOST && p.ccLut.path) need[cubeId(p.ccLut)] = p;
+    if (p && p.ccLut && HOST && p.ccLut.path) need2[cubeId(p.ccLut)] = p;
   });
-  return Promise.all(Object.keys(need).map(function(id) {
+  return Promise.all(Object.keys(need2).map(function(id) {
     var v = CUBES[id];
     if (v && v.size) return null;
-    return HOST.color.readLut(need[id].ccLut.path).then(function(t) {
+    return HOST.color.readLut(need2[id].ccLut.path).then(function(t) {
       CUBES[id] = parseCube(t);
     }).catch(function(e) {
-      throw new Error("LUT「" + need[id].ccLut.name + "」を読めませんでした：" + (e && e.message || e));
+      throw new Error("LUT「" + need2[id].ccLut.name + "」を読めませんでした：" + (e && e.message || e));
     });
   }));
 }
@@ -8454,14 +8467,14 @@ function buildFile() {
     L = L.filter(Boolean);
     var total = L.reduce(function(a, x) {
       return a + x.b.size;
-    }, 0), done = 0;
+    }, 0), done2 = 0;
     var entries = [], seq = Promise.resolve();
     L.forEach(function(x, i) {
       seq = seq.then(function() {
-        progressSet(total ? done / total : 0, "素材 " + (i + 1) + "／" + L.length + "：" + (x.m.f || x.m.n) + "（" + bytes(x.b.size) + "）");
+        progressSet(total ? done2 / total : 0, "素材 " + (i + 1) + "／" + L.length + "：" + (x.m.f || x.m.n) + "（" + bytes(x.b.size) + "）");
         return crcBlob(x.b, function(n) {
-          done += n;
-          progressSet(total ? done / total : 1);
+          done2 += n;
+          progressSet(total ? done2 / total : 1);
         });
       }).then(function(crc) {
         entries.push({ name: "media/" + x.m.id + "_" + safe(x.m.f || x.m.n), blob: x.b, crc, id: x.m.id });
@@ -8651,15 +8664,15 @@ function apply(o, z) {
   S.sel = [];
   var total = put2.reduce(function(a, p) {
     return a + p[1].size;
-  }, 0), done = 0, seq = Promise.resolve();
+  }, 0), done2 = 0, seq = Promise.resolve();
   if (put2.length) progressShow("プロジェクトを開いています");
   put2.forEach(function(p, i) {
     seq = seq.then(function() {
-      progressSet(total ? done / total : 0, "素材 " + (i + 1) + "／" + put2.length + "：" + p[1].name + "（" + bytes(p[1].size) + "）");
+      progressSet(total ? done2 / total : 0, "素材 " + (i + 1) + "／" + put2.length + "：" + p[1].name + "（" + bytes(p[1].size) + "）");
       return IDB.put("files", p[0], p[1]);
     }).then(function() {
-      done += p[1].size;
-      progressSet(total ? done / total : 1);
+      done2 += p[1].size;
+      progressSet(total ? done2 / total : 1);
     });
   });
   seq.then(function() {
@@ -8874,9 +8887,9 @@ function init$u() {
       return '<div class="row" data-qrow="' + q.id + '" style="height:43px;gap:12px;padding:0 16px;border-bottom:1px solid var(--dv)"><span style="width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + h(q.n) + '">' + h(q.n) + '</span><span class="grow">' + st + '</span><span class="row" style="gap:6px">' + btns + "</span></div>";
     }).join("") : "") + '</div></div><div class="pn r" style="width:350px">' + ph("書き出し設定", '<span class="x">' + h(D$1.presets[S.preset].n) + "</span>") + '<div class="scroll" style="padding:4px 14px">' + [
       ["ファイル名", '<span class="row" style="gap:6px"><input class="inp grow" aria-label="ファイル名" data-in="xfile" value="' + h(x.file) + '"><span class="mu">.' + ext + "</span></span>"],
-      ["範囲", sel$1("範囲", D$1.opts.range, x.range || "シーケンス全体", "width:100%", "xrange")],
-      ["形式", fmts.length ? sel$1("形式", fmts, x.fmt, "width:100%", "xfmt") : '<span class="t-er">対応形式なし</span>']
-    ].concat(x.audio ? [["音声", sel$1("音声", D$1.opts.au, x.au, "width:100%", "xau")]] : [["解像度", sel$1("解像度", D$1.opts.res, x.res, "width:100%", "xres")], ["フレームレート", sel$1("フレームレート", D$1.opts.fps, x.fps, "width:100%", "xfps")], ["ビットレート", sel$1("ビットレート", D$1.opts.br, x.br, "width:100%", "xbr")], ["音声", sel$1("音声", D$1.opts.au, x.au, "width:100%", "xau")]]).concat(HOST ? [["ラウドネス", sel$1("ラウドネス", ["そのまま"].concat(LUFS_TARGETS.map(function(t) {
+      ["範囲", sel$2("範囲", D$1.opts.range, x.range || "シーケンス全体", "width:100%", "xrange")],
+      ["形式", fmts.length ? sel$2("形式", fmts, x.fmt, "width:100%", "xfmt") : '<span class="t-er">対応形式なし</span>']
+    ].concat(x.audio ? [["音声", sel$2("音声", D$1.opts.au, x.au, "width:100%", "xau")]] : [["解像度", sel$2("解像度", D$1.opts.res, x.res, "width:100%", "xres")], ["フレームレート", sel$2("フレームレート", D$1.opts.fps, x.fps, "width:100%", "xfps")], ["ビットレート", sel$2("ビットレート", D$1.opts.br, x.br, "width:100%", "xbr")], ["音声", sel$2("音声", D$1.opts.au, x.au, "width:100%", "xau")]]).concat(HOST ? [["ラウドネス", sel$2("ラウドネス", ["そのまま"].concat(LUFS_TARGETS.map(function(t) {
       return t[1];
     })), x.lufs || "そのまま", "width:100%", "xlufs")]] : []).map(function(r) {
       return '<div style="display:grid;grid-template-columns:100px 1fr;align-items:center;height:40px"><span class="t2">' + r[0] + "</span>" + r[1] + "</div>";
@@ -10353,7 +10366,7 @@ function stopPreviewPick() {
   document.body.classList.remove("cpkpicking");
   redrawProg();
 }
-function previewPick(done) {
+function previewPick(done2) {
   stopPreviewPick();
   document.body.classList.add("cpkpicking");
   redrawProg();
@@ -10374,7 +10387,7 @@ function previewPick(done) {
     var b = at(base) || [0, 0, 0, 255], t = top && at(top), a = t ? t[3] / 255 : 0;
     var px = [b[0] * (1 - a) + (t ? t[0] : 0) * a, b[1] * (1 - a) + (t ? t[1] : 0) * a, b[2] * (1 - a) + (t ? t[2] : 0) * a];
     stopPreviewPick();
-    done(rgbToHex(px[0], px[1], px[2]));
+    done2(rgbToHex(px[0], px[1], px[2]));
   };
   addEventListener("pointerdown", PICK, true);
 }
@@ -12900,7 +12913,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.24.0（ブラウザ版）"], ["更新日時", "2026/12/06 13:02"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.24.0（ブラウザ版）"], ["更新日時", "2026/12/06 13:20"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -13663,7 +13676,7 @@ var RC = { on: false, count: 0, t: 0, lv: [0, 0], devs: null, dev: "", at: null,
 function loadDevices() {
   if (RC.devs) return;
   RC.devs = [];
-  var done = function(L) {
+  var done2 = function(L) {
     RC.devs = L;
     if (!RC.dev) {
       var d = L.filter(function(x) {
@@ -13675,23 +13688,23 @@ function loadDevices() {
   };
   if (HOST) {
     HOST.rec.devices().then(function(L) {
-      done((L || []).map(function(d) {
+      done2((L || []).map(function(d) {
         return { id: d.name, name: d.name, default: d.default };
       }));
     }).catch(function() {
-      done([]);
+      done2([]);
     });
     return;
   }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return done([]);
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return done2([]);
   navigator.mediaDevices.enumerateDevices().then(function(L) {
-    done(L.filter(function(d) {
+    done2(L.filter(function(d) {
       return d.kind === "audioinput";
     }).map(function(d, i) {
       return { id: d.deviceId, name: d.label || "マイク " + (i + 1), default: d.deviceId === "default" || i === 0 };
     }));
   }).catch(function() {
-    done([]);
+    done2([]);
   });
 }
 function webStart(devId) {
@@ -14526,10 +14539,10 @@ function hotEdit(el) {
   el.replaceWith(inp);
   inp.focus();
   inp.select();
-  var done = false;
+  var done2 = false;
   function fin(ok2) {
-    if (done) return;
-    done = true;
+    if (done2) return;
+    done2 = true;
     if (ok2 && inp.value !== "" && +inp.value !== propVal(c, key)) {
       mark();
       setProp(cid, key, parseFloat(inp.value));
@@ -14722,7 +14735,7 @@ function keepSegs(m, a, b) {
 function silPanel(m) {
   if (m.k === "画像") return "";
   var L = m.marks || [];
-  return '<div class="blk"><div class="cap">不要部分（無音）</div><div class="row" style="gap:6px;margin-bottom:8px"><span class="mu">音量</span>' + sel$1("無音とみなす音量", ["-45 dB", "-40 dB", "-35 dB", "-30 dB", "-25 dB"], S.sil.thr, "height:26px;width:84px", "silthr") + '<span class="mu">長さ</span>' + sel$1("最短の長さ", ["0.3 秒", "0.5 秒", "1 秒", "2 秒"], S.sil.min, "height:26px;width:76px", "silmin") + btn("検出", "detect", "", "s") + "</div>" + (L.length ? '<div style="max-height:220px;overflow:auto">' + L.map(function(k, i) {
+  return '<div class="blk"><div class="cap">不要部分（無音）</div><div class="row" style="gap:6px;margin-bottom:8px"><span class="mu">音量</span>' + sel$2("無音とみなす音量", ["-45 dB", "-40 dB", "-35 dB", "-30 dB", "-25 dB"], S.sil.thr, "height:26px;width:84px", "silthr") + '<span class="mu">長さ</span>' + sel$2("最短の長さ", ["0.3 秒", "0.5 秒", "1 秒", "2 秒"], S.sil.min, "height:26px;width:76px", "silmin") + btn("検出", "detect", "", "s") + "</div>" + (L.length ? '<div style="max-height:220px;overflow:auto">' + L.map(function(k, i) {
     return '<div style="display:grid;grid-template-columns:1fr 44px 56px;gap:8px;align-items:center;height:36px;border-bottom:1px solid var(--dv)"><span>' + ms1(k.a) + "–" + ms1(k.b) + "</span>" + (k.done ? '<span class="t-ok">削除</span>' : '<span class="t-wn">残す</span>') + btn(k.done ? "戻す" : "削除", "smk", i, "s") + "</div>";
   }).join("") + '</div><div class="mu" style="margin-top:8px;line-height:1.6">削除 ' + L.filter(function(k) {
     return k.done;
@@ -18165,7 +18178,7 @@ function tabs(items2, cur, act, label) {
 function kv(k, v, cls) {
   return '<div class="kv"><span>' + k + "</span><span" + (cls ? ' class="' + cls + '"' : "") + ">" + v + "</span></div>";
 }
-function sel$1(label, opts, cur, style, key) {
+function sel$2(label, opts, cur, style, key) {
   if (opts.indexOf(cur) < 0) opts = [cur].concat(opts);
   return '<select class="inp" aria-label="' + h(label) + '"' + (key ? ' data-in="' + key + '"' : "") + (style ? ' style="' + style + '"' : "") + ">" + opts.map(function(o) {
     return "<option" + (o === cur ? " selected" : "") + ">" + h(o) + "</option>";
@@ -18191,6 +18204,14 @@ function init$e() {
     zin: '<path d="M10 3a7 7 0 015.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10zm-1 2h2v2h2v2h-2v2H9v-2H7V9h2z"/>',
     zout: '<path d="M10 3a7 7 0 015.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10zM7 9h6v2H7z"/>',
     zfit: '<path d="M3 3h6v2H5v4H3zm12 0h6v6h-2V5h-4zM3 15h2v4h4v2H3zm16 0h2v6h-6v-2h4z"/>',
+    rdel: '<path d="M2 4h2v16H2zm18 0h2v16h-2zM5 11h4V8l3.5 4L9 16v-3H5zm14 2h-4v3l-3.5-4L15 8v3h4z"/>',
+    mute2: '<path d="M2 11h3v2H2zm17 0h3v2h-3zM6 6h1.6v12H6zm10.4 0H18v12h-1.6zM9 11.2h6v1.6H9z"/>',
+    keep: '<path d="M3 4h5v2H5v12h3v2H3zm18 0h-5v2h3v12h-3v2h5zM9 8h6v8H9z"/>',
+    fadeIn: '<path d="M3 19 21 5v14z"/>',
+    fadeOut: '<path d="M3 5l18 14H3z"/>',
+    norm: '<path d="M4 2h16v2H4zm0 18h16v2H4zM12 5l4 4h-3v6h3l-4 4-4-4h3V9H8z"/>',
+    gain: '<path d="M3 9h4l5-4v14l-5-4H3zm12.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4zM15 3.3v2.1a7 7 0 010 13.2v2.1a9 9 0 000-17.4z"/>',
+    rev: '<path d="M8 6h8a5 5 0 010 10H9v-2h7a3 3 0 000-6H8v3L4 7l4-4z"/>',
     chevD: '<path d="M7.4 8.6 6 10l6 6 6-6-1.4-1.4-4.6 4.6z"/>',
     chevL: '<path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/>',
     chevR: '<path d="M8.6 7.4 10 6l6 6-6 6-1.4-1.4 4.6-4.6z"/>',
@@ -18413,7 +18434,7 @@ function pw(k) {
   return PW[k] || PW_DEF[k];
 }
 function pwc(k) {
-  return clamp$1(k, pw(k));
+  return clamp$2(k, pw(k));
 }
 function splitter(k, side) {
   return '<div class="split ' + side + '" data-split="' + k + '" role="separator" aria-orientation="vertical" aria-label="パネルの幅" title="ドラッグで幅を変える（ダブルクリックで元に戻す）"></div>';
@@ -18450,7 +18471,7 @@ function setPv(k, d) {
     redrawProg();
   });
 }
-function clamp$1(k, w) {
+function clamp$2(k, w) {
   var app = document.getElementById("app"), aw = app ? app.clientWidth : 1180, min = /L$/.test(k) ? 240 : 280;
   return Math.round(Math.max(min, Math.min(w, Math.max(min, Math.min(560, aw * 0.36)))));
 }
@@ -18501,7 +18522,7 @@ function init$c() {
       setPv(DRAG$1.k, Math.round(Math.max(DRAG$1.lo, Math.min(DRAG$1.hi, DRAG$1.d0 + dy))));
       return;
     }
-    var dx = (e.clientX - DRAG$1.x) / SCALE, w = clamp$1(DRAG$1.k, DRAG$1.w + (DRAG$1.left ? dx : -dx));
+    var dx = (e.clientX - DRAG$1.x) / SCALE, w = clamp$2(DRAG$1.k, DRAG$1.w + (DRAG$1.left ? dx : -dx));
     if (Math.abs(dx) > 2) DRAG$1.moved = true;
     DRAG$1.pn.style.width = w + "px";
     PW[DRAG$1.k] = w;
@@ -18671,11 +18692,11 @@ function init$a() {
 function boardFromScript() {
   var s = P.script, sm = sceneMedia();
   return '<div class="row" style="height:56px;flex:none;gap:8px;padding:0 16px;border-bottom:1px solid var(--dv)"><div class="grow" style="line-height:1.5;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(s.title || "台本") + '</div><div class="mu">書き出し #' + s.exportSeq + "　取り込み " + h(new Date(s.importedAt).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })) + "</div></div>" + (S.scrNotice ? '<span class="chip c-wn">更新あり</span>' : "") + btn("取り込む", "scrImport", "", "s" + (S.scrNotice ? " pri" : "")) + '</div><div class="scroll">' + scenesSorted().map(function(sc, i) {
-    var m = sm[sc.id] && M(sm[sc.id]), rs = rowsOfScene(sc.id), done = rs.filter(function(r) {
+    var m = sm[sc.id] && M(sm[sc.id]), rs = rowsOfScene(sc.id), done2 = rs.filter(function(r) {
       return linksOfRow(r.id).length;
     }).length, cd = sceneCard(sc.id);
     return '<div class="li' + (S.scene === sc.id ? " selr" : "") + '" role="button" tabindex="0"' + A("scene", sc.id) + ' style="display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center;min-height:82px;padding:8px 16px;border-bottom:1px solid var(--dv)">' + /* 台本アプリの絵コンテの画像（.swdx から取り込んだとき）、なければ割り当てた素材 */
-    (cd ? '<img src="' + cd.img + '" alt="' + h(cd.caption || "") + '" title="' + h(cd.caption || "") + '" style="width:96px;height:54px;object-fit:contain;border:1px solid var(--dv);border-radius:4px;background:#fff">' : m ? mthumb(m, 96, 54) : '<div style="width:96px;height:54px;border:1px solid var(--dv);border-radius:4px;background:var(--bg0)"></div>') + '<div style="display:flex;flex-direction:column;gap:5px;min-width:0"><span style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b style="font-weight:500;color:var(--lb)">S' + (i + 1) + "</b>　" + h(sc.title || "") + '</span><span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(sc.time || "") + (sc.note ? "　" + h(sc.note) : "") + '</span><span class="row" style="gap:6px;flex-wrap:wrap">' + (m ? chip("素材 " + (m.c || m.n), "c-ok") : chip("素材 未割り当て", "c-wn")) + (rs.length ? chip("カット " + done + " / " + rs.length + " 行", done === rs.length ? "c-ok" : "c-mu") : "") + "</span></div></div>";
+    (cd ? '<img src="' + cd.img + '" alt="' + h(cd.caption || "") + '" title="' + h(cd.caption || "") + '" style="width:96px;height:54px;object-fit:contain;border:1px solid var(--dv);border-radius:4px;background:#fff">' : m ? mthumb(m, 96, 54) : '<div style="width:96px;height:54px;border:1px solid var(--dv);border-radius:4px;background:var(--bg0)"></div>') + '<div style="display:flex;flex-direction:column;gap:5px;min-width:0"><span style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b style="font-weight:500;color:var(--lb)">S' + (i + 1) + "</b>　" + h(sc.title || "") + '</span><span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(sc.time || "") + (sc.note ? "　" + h(sc.note) : "") + '</span><span class="row" style="gap:6px;flex-wrap:wrap">' + (m ? chip("素材 " + (m.c || m.n), "c-ok") : chip("素材 未割り当て", "c-wn")) + (rs.length ? chip("カット " + done2 + " / " + rs.length + " 行", done2 === rs.length ? "c-ok" : "c-mu") : "") + "</span></div></div>";
   }).join("") + "</div>";
 }
 function assignBtn(m) {
@@ -18862,6 +18883,18 @@ function fmtTime(t, f, fps = 30, sr = 48e3) {
   const cs = Math.floor(t * 100 + 1e-4), s = Math.floor(cs / 100);
   return p2(Math.floor(s / 3600)) + "h" + p2(Math.floor(s / 60) % 60) + "m" + p2(s % 60) + "." + p2(cs % 100) + "s";
 }
+function parseTime(s, f, fps = 30, sr = 48e3) {
+  const x = String(s || "").trim().replace(/秒|\s/g, "");
+  if (!x) return null;
+  if (f === "smp" && /^\d+$/.test(x)) return +x / sr;
+  let m = /^(?:(\d+)h)?(?:(\d+)m)?(\d+(?:\.\d+)?)s?$/.exec(x);
+  if (m && (m[1] || m[2] || /s$/.test(x) || f !== "tc")) return +(m[1] || 0) * 3600 + +(m[2] || 0) * 60 + +m[3];
+  m = /^(\d+):(\d+):(\d+):(\d+)$/.exec(x);
+  if (m) return +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / Math.max(1, Math.round(fps));
+  m = /^(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$/.exec(x);
+  if (m) return +(m[1] || 0) * 3600 + +m[2] * 60 + +m[3];
+  return null;
+}
 const RULER_STEPS = [1e-3, 2e-3, 5e-3, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
 function rulerStep(pps, minPx = 90) {
   for (const s of RULER_STEPS) if (s * pps >= minPx) return s;
@@ -18884,7 +18917,7 @@ function atl() {
       if (["hms", "tc", "sec", "smp"].indexOf(o.fmt) >= 0) f = o.fmt;
     } catch (e) {
     }
-    S.atl = { t0: 0, pps: null, fmt: f };
+    S.atl = { t0: 0, pps: null, fmt: f, sel: null, loop: false, gainPop: false, gainDb: -6 };
   }
   return S.atl;
 }
@@ -18909,7 +18942,7 @@ function timeText(t) {
 function toolbar() {
   var lv = RC.on || RC.count, sync2 = S.rmode !== "free", au = S.auto || "";
   var rec = '<button class="ib arecb' + (lv ? " on" : "") + '" aria-label="' + (lv ? "録音を止める" : "録音") + '" title="' + (lv ? "録音を止める" : "録音") + '"' + A("recGo") + ">" + ic(lv ? "stop" : "rec", 14) + "</button>";
-  return '<div class="atl-tb"><span class="atl-g">' + playBtn(E.playing) + ibtn("stop", "停止", "atlStop") + rec + ibtn("toStart", "先頭へ（Home）", "top") + ibtn("nextCut", "最後へ（End）", "end") + '</span><span class="atl-g">' + ibtn("zin", "拡大", "atlZin") + ibtn("zout", "縮小", "atlZout") + ibtn("zfit", "全体を表示", "atlZfit") + '</span><button class="atl-time" aria-label="時間の表示の形式" title="時間の表示の形式"' + A("atlFmt") + "><span data-atlt>" + timeText(S.t.edit) + '</span><small>▾</small></button><button class="b s' + (S.snap ? " on" : "") + '" aria-pressed="' + !!S.snap + '"' + A("snapT") + ' title="スナップ（N キー）">スナップ</button><select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + [["", "なし"], ["vol", "音量"], ["pan", "パン"]].map(function(x) {
+  return '<div class="atl-tb"><span class="atl-g">' + playBtn(E.playing) + ibtn("stop", "停止", "atlStop") + rec + ibtn("toStart", "先頭へ（Home）", "top") + ibtn("nextCut", "最後へ（End）", "end") + '<button class="ib' + (atl().loop ? " on" : "") + '" aria-pressed="' + !!atl().loop + '" aria-label="選択範囲をループ再生" title="選択範囲をループ再生"' + A("atlLoop") + ">" + ic("loop") + '</button></span><span class="atl-g">' + ibtn("zin", "拡大", "atlZin") + ibtn("zout", "縮小", "atlZout") + ibtn("zfit", "全体を表示", "atlZfit") + '</span><button class="atl-time" aria-label="時間の表示の形式" title="時間の表示の形式"' + A("atlFmt") + "><span data-atlt>" + timeText(S.t.edit) + '</span><small>▾</small></button><button class="b s' + (S.snap ? " on" : "") + '" aria-pressed="' + !!S.snap + '"' + A("snapT") + ' title="スナップ（N キー）">スナップ</button><select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + [["", "なし"], ["vol", "音量"], ["pan", "パン"]].map(function(x) {
     return '<option value="' + x[0] + '"' + (x[0] === au ? " selected" : "") + ">オートメーション：" + x[1] + "</option>";
   }).join("") + '</select><span class="grow"></span><span class="seg">' + btn("動画に合わせて", "rmode", "sync", sync2 ? "on" : "") + btn("自由に", "rmode", "free", sync2 ? "" : "on") + '</span><label class="row" style="gap:5px;white-space:nowrap"><input type="checkbox" data-in="countin"' + (S.countin ? " checked" : "") + (lv ? " disabled" : "") + ' style="margin:0">カウントイン</label></div>';
 }
@@ -18933,7 +18966,7 @@ function audioTl() {
   var rows = aTracks$2().map(function(tr) {
     return '<div class="atl-row" data-atlrow="' + h(tr.id) + '" style="height:' + (trH(tr) + 1) + 'px">' + header(tr) + '<div class="atl-ln' + (tr.lock ? " lk" : "") + (audible(tr) ? "" : " off") + '" data-atlln="' + h(tr.id) + '"></div></div>';
   }).join("");
-  return '<div class="atl" data-atl>' + toolbar() + '<div class="atl-v" data-atlv><div class="atl-row atl-rul"><div class="atl-hd atl-c0"></div><div class="atl-ln" data-atlrul></div></div><div class="atl-row atl-vid"><div class="atl-hd atl-c0"><b>V</b><span>映像</span></div><div class="atl-ln" data-atlvid></div></div><div class="atl-trs" data-atltrs>' + (rows || '<div class="mu" style="padding:16px">音声トラックがありません</div>') + '</div><div class="atl-hs" data-atlhs><i></i></div><div class="atl-ph" data-atlph></div></div>' + mixerPart() + "</div>";
+  return '<div class="atl" data-atl>' + toolbar() + '<div class="atl-v" data-atlv><div class="atl-row atl-rul"><div class="atl-hd atl-c0"></div><div class="atl-ln" data-atlrul></div></div><div class="atl-row atl-vid"><div class="atl-hd atl-c0"><b>V</b><span>映像</span></div><div class="atl-ln" data-atlvid></div></div><div class="atl-trs" data-atltrs>' + (rows || '<div class="mu" style="padding:16px">音声トラックがありません</div>') + '</div><div class="atl-hs" data-atlhs><i></i></div><div class="atl-ph" data-atlph></div></div>' + mixerPart() + selBar() + "</div>";
 }
 var G$1 = { W: 0, raf: 0, quiet: false };
 function laneW() {
@@ -18977,6 +19010,7 @@ function paintAtl() {
     if (el) paintLane(tr, el);
   });
   paintHead();
+  paintSel();
   var a = atl(), hs = v.querySelector("[data-atlhs]");
   if (hs) {
     hs.firstChild.style.width = Math.ceil(totalDur() * a.pps) + "px";
@@ -19012,6 +19046,7 @@ function paintAtlNoBar() {
     if (el) paintLane(tr, el);
   });
   paintHead();
+  paintSel();
 }
 function paintRuler() {
   var el = document.querySelector("[data-atlrul]");
@@ -19024,7 +19059,7 @@ function paintRuler() {
   }
   var xe = xOf(d);
   if (xe < W2) o += '<em style="left:' + Math.max(0, xe).toFixed(1) + 'px"></em>';
-  el.innerHTML = o;
+  el.innerHTML = o + '<b class="atl-rsel" data-atlrsel hidden></b>';
 }
 function paintVideo() {
   var el = document.querySelector("[data-atlvid]");
@@ -19036,7 +19071,7 @@ function paintVideo() {
     var m = M(c.m), x = xOf(c.start), w = Math.max(2, cLen(c) * a.pps);
     o += '<div class="atl-vc" style="left:' + x.toFixed(1) + "px;width:" + w.toFixed(1) + "px;" + filmStyle(m) + '" title="' + h(m ? m.n : "") + '"><span>' + h(m ? m.n : "") + "</span></div>";
   });
-  el.innerHTML = o;
+  el.innerHTML = o + '<div class="atl-sel" data-atlsel hidden></div>';
 }
 function paintHead() {
   atl();
@@ -19081,7 +19116,7 @@ function paintLane(tr, el) {
     if (!q || !(q.xh > 0)) return;
     o += '<div class="atl-xf" style="left:' + xOf(c.start - q.xh).toFixed(1) + "px;width:" + (2 * q.xh * a.pps).toFixed(1) + 'px" title="クロスフェード　' + (2 * q.xh).toFixed(2) + ' 秒"><svg width="100%" height="100%" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L10 10M0 10L10 0" stroke="#fff" stroke-opacity=".75" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"/></svg></div>';
   });
-  o += autoLane(tr, W2, H);
+  o += '<div class="atl-sel" data-atlsel hidden></div>' + autoLane(tr, W2, H);
   if (RC.on && RC.at != null && armTrack() === tr.id) o += '<div class="reclive" data-reclive="' + a.pps + '" style="left:' + xOf(RC.at).toFixed(1) + "px;top:1px;height:" + (H - 2) + "px;width:" + Math.max(2, RC.t * a.pps).toFixed(1) + 'px"><span>● ' + h(RC.name ? RC.name.name : "録音中") + "</span></div>";
   el.innerHTML = o;
   var cv = el.firstChild, g = cv.getContext && cv.getContext("2d");
@@ -19247,7 +19282,572 @@ function yAt(e, id) {
 }
 function paintTrack(id) {
   var tr = T(id), el = document.querySelector('[data-atlln="' + id + '"]');
-  if (tr && el && G$1.W) paintLane(tr, el);
+  if (tr && el && G$1.W) {
+    paintLane(tr, el);
+    paintSel();
+  }
+}
+function paintSel() {
+  var a = atl(), s = a.sel, W2 = G$1.W || laneW();
+  var put2 = function(el, on) {
+    if (!el) return;
+    if (!on || !s) {
+      el.hidden = true;
+      return;
+    }
+    var x0 = Math.max(-2, xOf(s.a)), x1 = Math.min(W2 + 2, xOf(s.b));
+    if (x1 <= x0) {
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    el.style.left = x0.toFixed(1) + "px";
+    el.style.width = Math.max(1, x1 - x0).toFixed(1) + "px";
+  };
+  [].forEach.call(document.querySelectorAll("[data-atlln]"), function(ln) {
+    put2(ln.querySelector("[data-atlsel]"), s && s.tr.indexOf(ln.dataset.atlln) >= 0);
+  });
+  put2(document.querySelector("[data-atlvid] [data-atlsel]"), s && s.v);
+  var rs = document.querySelector("[data-atlrsel]");
+  put2(rs, !!s);
+  if (rs) rs.classList.toggle("lp", !!a.loop);
+  if (s) {
+    var f = { atlSelA: s.a, atlSelB: s.b, atlSelL: s.b - s.a };
+    Object.keys(f).forEach(function(k) {
+      var el = document.querySelector('[data-in="' + k + '"]');
+      if (el && document.activeElement !== el) el.value = timeText(f[k]);
+    });
+  }
+}
+function sbtn(icon, label, act, on) {
+  return '<button class="ib" aria-label="' + label + '" title="' + label + '"' + A(act) + (on ? "" : " disabled") + ">" + ic(icon) + "</button>";
+}
+function selBar() {
+  var a = atl(), s = a.sel, on = !!s, fld = function(k, label, v) {
+    return '<label class="atl-fd"><span>' + label + '</span><input class="inp" data-in="' + k + '" value="' + (on ? timeText(v) : "") + '"' + (on ? "" : " disabled") + ' aria-label="選択範囲の' + label + '"></label>';
+  };
+  var pop = on && a.gainPop ? '<div class="atl-pop" role="dialog" aria-label="音量"><input class="inp" type="number" data-in="atlGainDb" value="' + a.gainDb + '" step="0.5" min="-60" max="15" aria-label="変える量（dB）"><span>dB</span>' + btn("変更", "atlGainGo", "", "s pri") + "</div>" : "";
+  return '<div class="atl-sb"><b>選択範囲</b>' + fld("atlSelA", "開始", on && s.a) + fld("atlSelB", "終了", on && s.b) + fld("atlSelL", "長さ", on && s.b - s.a) + '<span class="vsep"></span>' + sbtn("rdel", "削除して詰める（Shift+Delete）", "atlRdel", on) + sbtn("mute2", "無音化（Ctrl+L）", "atlSil", on) + sbtn("split", "分割（Ctrl+I）", "atlSplit", on) + sbtn("keep", "範囲だけ残す（Ctrl+T）", "atlKeep", on) + '<span class="vsep"></span>' + sbtn("fadeIn", "フェードイン", "atlFin", on) + sbtn("fadeOut", "フェードアウト", "atlFout", on) + sbtn("norm", "ノーマライズ", "atlNorm", on) + '<span class="atl-popw">' + sbtn("gain", "音量", "atlGain", on) + pop + "</span>" + sbtn("rev", "逆再生", "atlRev", on) + (on ? '<span class="mu atl-sbn">' + (s.tr.length + (s.v ? 1 : 0)) + " トラック</span>" : "") + "</div>";
+}
+const ENV_MIN = -60, ENV_MAX = 15;
+const RAMP = 0.01;
+const clamp$1 = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const r3 = (v) => Math.round(v * 1e3) / 1e3;
+const r1$1 = (v) => Math.round(v * 10) / 10;
+const unlocked = (p, tid) => {
+  const t = trackOf(p, tid);
+  return !!t && !t.lock;
+};
+function clipsIn(p, tids, a, b) {
+  return p.clips.filter((c) => tids.indexOf(c.tr) >= 0 && c.start < b - EPS$1 && cEnd$1(c) > a + EPS$1);
+}
+const isAudio = (c) => c.type === "media";
+function mergeSil(L) {
+  const s = L.map((r) => [Math.min(r[0], r[1]), Math.max(r[0], r[1])]).sort((x, y) => x[0] - y[0]);
+  const o = [];
+  for (const r of s) {
+    const l = o[o.length - 1];
+    if (l && r[0] <= l[1] + 1e-4) l[1] = Math.max(l[1], r[1]);
+    else o.push([r[0], r[1]]);
+  }
+  return o;
+}
+function cutFix(p, tid, a, b, run2) {
+  const tails = p.clips.filter((c) => c.tr === tid && c.start < a - EPS$1 && cEnd$1(c) > a + EPS$1);
+  const heads2 = p.clips.some((c) => c.tr === tid && c.start < b - EPS$1 && cEnd$1(c) > b + EPS$1);
+  run2();
+  for (const c of tails) if (p.clips.indexOf(c) >= 0) delete c.fout;
+  if (heads2) {
+    for (const c of p.clips) if (c.tr === tid && Math.abs(c.start - b) < EPS$1) {
+      delete c.fin;
+      delete c.xa;
+    }
+  }
+}
+function carveRange(x, tids, a, b) {
+  if (b - a <= EPS$1) return;
+  for (const tid of tids) if (unlocked(x.p, tid)) cutFix(x.p, tid, a, b, () => carve$1(x, tid, a, b));
+}
+function rippleDelete(x, a, b) {
+  const p = x.p, d = b - a;
+  if (d <= EPS$1) return "empty";
+  if (p.clips.some((c) => !unlocked(p, c.tr) && cEnd$1(c) > a + EPS$1)) return "locked";
+  const tids = p.tracks.filter((t) => !t.lock).map((t) => t.id);
+  carveRange(x, tids, a, b);
+  for (const c of p.clips) if (unlocked(p, c.tr) && c.start >= b - EPS$1) c.start = r3(c.start - d);
+  for (const t of p.tracks) {
+    if (t.lock || !t.au) continue;
+    for (const k of ["vol", "pan"]) {
+      const L = t.au[k];
+      if (!L || !L.length) continue;
+      const va = autoAt(L, a), vb = autoAt(L, b);
+      const out = L.filter((q) => q.t < a - EPS$1).concat(L.filter((q) => q.t > b + EPS$1).map((q) => ({ ...q, t: r3(q.t - d) })));
+      const at = L.some((q) => q.t < a - EPS$1), bt = L.some((q) => q.t > b + EPS$1);
+      if (at || bt) {
+        out.push({ t: r3(a), v: va });
+        if (Math.abs(vb - va) > 1e-6) out.push({ t: r3(a + RAMP), v: vb });
+      }
+      t.au[k] = out.sort((q, w) => q.t - w.t).filter((q, i, A2) => i === 0 || q.t - A2[i - 1].t > 1e-4);
+    }
+  }
+  const P2 = p;
+  for (const k of ["pin", "pout"]) {
+    const v = P2[k];
+    if (v != null) {
+      if (v >= b) P2[k] = r3(v - d);
+      else if (v > a) P2[k] = r3(a);
+    }
+  }
+  return "ok";
+}
+function autoAt(L, t) {
+  if (t <= L[0].t) return L[0].v;
+  for (let i = 1; i < L.length; i++) if (t <= L[i].t) {
+    const A2 = L[i - 1], B = L[i], u = (t - A2.t) / Math.max(1e-9, B.t - A2.t);
+    return A2.v + (B.v - A2.v) * u;
+  }
+  return L[L.length - 1].v;
+}
+function splitRange(x, tids, a, b) {
+  const made = [];
+  for (const t of b - a > EPS$1 ? [a, b] : [a]) {
+    const L = x.p.clips.filter((c) => tids.indexOf(c.tr) >= 0 && unlocked(x.p, c.tr) && t > c.start + MIN_SPLIT && t < cEnd$1(c) - MIN_SPLIT);
+    for (const c2 of splitList$1(x, L, t)) {
+      const c = L.find((q) => q.tr === c2.tr && Math.abs(cEnd$1(q) - t) < EPS$1);
+      if (c) delete c.fout;
+      delete c2.fin;
+      delete c2.xa;
+      made.push(c2);
+    }
+  }
+  return made;
+}
+function trimToRange(x, tids, a, b) {
+  carveRange(x, tids, -1e9, a);
+  carveRange(x, tids, b, 1e9);
+}
+function silenceRange(p, tids, a, b) {
+  let n = 0;
+  for (const c of clipsIn(p, tids, a, b)) {
+    if (!isAudio(c) || !unlocked(p, c.tr)) continue;
+    const ta = Math.max(a, c.start), tb = Math.min(b, cEnd$1(c));
+    c.sil = mergeSil((c.sil || []).concat([[r3(c.in + ta - c.start), r3(c.in + tb - c.start)]]));
+    n++;
+  }
+  return n;
+}
+function envReplace(c, ua, ub, pts) {
+  const keep = (c.env || []).filter((q) => q.t < ua - 1e-4 || q.t > ub + 1e-4);
+  const all = keep.concat(pts.map((q) => ({ t: r3(q.t), v: r1$1(clamp$1(q.v, ENV_MIN, ENV_MAX)) }))).sort((q, w) => q.t - w.t);
+  const out = all.filter((q, i) => i === 0 || q.t - all[i - 1].t > 1e-4);
+  if (out.length && out.every((q) => Math.abs(q.v) < 0.05)) delete c.env;
+  else c.env = out;
+}
+const span = (c, a, b) => {
+  const ta = Math.max(a, c.start), tb = Math.min(b, cEnd$1(c));
+  return { ta, tb, ua: c.in + ta - c.start, ub: c.in + tb - c.start, head: ta <= c.start + EPS$1, tail: tb >= cEnd$1(c) - EPS$1 };
+};
+function gainRange(p, tids, a, b, db) {
+  let n = 0;
+  for (const c of clipsIn(p, tids, a, b)) {
+    if (!isAudio(c) || !unlocked(p, c.tr)) continue;
+    const s = span(c, a, b);
+    if (s.head && s.tail) {
+      const v = r1$1(clamp$1((c.vol || 0) + db, ENV_MIN, ENV_MAX));
+      if (v) c.vol = v;
+      else delete c.vol;
+    } else {
+      const e = (u) => envDb(c.env, u), R2 = Math.min(RAMP, (s.ub - s.ua) / 4), pts = [];
+      if (s.head) pts.push({ t: s.ua, v: e(s.ua) + db });
+      else pts.push({ t: s.ua, v: e(s.ua) }, { t: s.ua + R2, v: e(s.ua + R2) + db });
+      for (const q of c.env || []) if (q.t > s.ua + R2 + 1e-4 && q.t < s.ub - R2 - 1e-4) pts.push({ t: q.t, v: q.v + db });
+      if (s.tail) pts.push({ t: s.ub, v: e(s.ub) + db });
+      else pts.push({ t: s.ub - R2, v: e(s.ub - R2) + db }, { t: s.ub, v: e(s.ub) });
+      envReplace(c, s.ua, s.ub, pts);
+    }
+    n++;
+  }
+  return n;
+}
+function fadeRange(p, tids, a, b, dir) {
+  let n = 0;
+  const N = 8;
+  for (const c of clipsIn(p, tids, a, b)) {
+    if (!isAudio(c) || !unlocked(p, c.tr)) continue;
+    const s = span(c, a, b), L = s.tb - s.ta;
+    if (dir === "in" && s.head) {
+      c.fin = r3(L);
+      n++;
+      continue;
+    }
+    if (dir === "out" && s.tail) {
+      c.fout = r3(L);
+      n++;
+      continue;
+    }
+    const e = (u) => envDb(c.env, u), R2 = Math.min(RAMP, L / 4), pts = [];
+    const g = (u) => u <= 1e-3 ? ENV_MIN : 20 * Math.log10(u);
+    if (dir === "in") {
+      if (!s.head) pts.push({ t: s.ua, v: e(s.ua) });
+      const u0 = s.head ? s.ua : s.ua + R2;
+      for (let k = 0; k <= N; k++) {
+        const t = u0 + (s.ub - u0) * k / N;
+        pts.push({ t, v: e(t) + g(k / N) });
+      }
+    } else {
+      const u1 = s.tail ? s.ub : s.ub - R2;
+      for (let k = 0; k <= N; k++) {
+        const t = s.ua + (u1 - s.ua) * k / N;
+        pts.push({ t, v: e(t) + g(1 - k / N) });
+      }
+      if (!s.tail) pts.push({ t: s.ub, v: e(s.ub) });
+    }
+    envReplace(c, s.ua, s.ub, pts);
+    n++;
+  }
+  return n;
+}
+function normDb(peak, target2 = -1) {
+  return peak > 1e-6 ? r1$1(target2 - 20 * Math.log10(peak)) : 0;
+}
+function reverseRange(x, tids, a, b) {
+  splitRange(x, tids, a, b);
+  let done2 = 0, skipped = 0;
+  for (const c of clipsIn(x.p, tids, a, b)) {
+    if (!isAudio(c) || !unlocked(x.p, c.tr)) continue;
+    if (!c.rev && (hasSpeed(c) || c.sa)) {
+      skipped++;
+      continue;
+    }
+    if (c.rev) delete c.rev;
+    else c.rev = 1;
+    done2++;
+  }
+  return { done: done2, skipped };
+}
+function copyRange(p, tids, a, b) {
+  const clips = [];
+  for (const c of clipsIn(p, tids, a, b)) {
+    const s = span(c, a, b), o = JSON.parse(JSON.stringify(c));
+    o.start = r3(s.ta);
+    o.in = r3(s.ua);
+    o.out = r3(s.ub);
+    if (!s.head) {
+      delete o.fin;
+      delete o.xa;
+    }
+    if (!s.tail) delete o.fout;
+    if (cLen$1(o) > EPS$1) clips.push(o);
+  }
+  return { base: a, clips };
+}
+function sel$1() {
+  var s = atl().sel;
+  return s && s.b - s.a > 1e-4 ? s : null;
+}
+function withV(s) {
+  return s.v ? s.tr.concat(P.tracks.filter(function(t) {
+    return t.kind === "v";
+  }).map(function(t) {
+    return t.id;
+  })) : s.tr.slice();
+}
+function selectAll() {
+  var d = progDur();
+  if (!(d > 0)) return;
+  atl().sel = { a: 0, b: d, tr: aTracks$2().map(function(t) {
+    return t.id;
+  }), v: true };
+  draw();
+}
+function clearSel() {
+  var a = atl();
+  if (!a.sel) return false;
+  a.sel = null;
+  a.gainPop = false;
+  draw();
+  return true;
+}
+function done(keepSel) {
+  if (!keepSel) {
+    atl().sel = null;
+    atl().gainPop = false;
+  }
+  changed();
+  sync$1(S.t.edit, E.playing);
+}
+function need() {
+  var s = sel$1();
+  if (!s) toast("範囲を選んでください");
+  return s;
+}
+function peakIn(s) {
+  var pk2 = 0, any = false, miss = false;
+  clipsIn(P, s.tr, s.a, s.b).forEach(function(c) {
+    var m = M(c.m);
+    if (c.type !== "media" || !m || m.k === "画像") return;
+    var ta = Math.max(s.a, c.start), tb = Math.min(s.b, cEnd$1(c)), sa = ta - c.start, sb = tb - c.start, n = Math.max(8, Math.min(4e3, Math.round((tb - ta) * 200)));
+    var a0 = c.rev ? mediaAt(c, c.out - sb) : mediaAt(c, c.in + sa), b0 = c.rev ? mediaAt(c, c.out - sa) : mediaAt(c, c.in + sb);
+    var cols = waveCols(m, a0, b0, n, 1);
+    if (!cols) {
+      miss = true;
+      return;
+    }
+    any = true;
+    for (var x = 0; x < n; x++) {
+      var u = c.rev ? 1 - (x + 0.5) / n : (x + 0.5) / n, k = clipLin(c, sa + u * (sb - sa));
+      for (var q = 0; q < cols.ch; q++) {
+        var j = x * cols.ch + q;
+        pk2 = Math.max(pk2, cols.max[j] * k, -cols.min[j] * k);
+      }
+    }
+  });
+  return miss && !any ? null : pk2;
+}
+function onPlayHead(t) {
+  var a = atl(), s = sel$1();
+  if (a.playEnd == null || a.ending) return;
+  if (t < a.playEnd - 1e-3) return;
+  a.ending = true;
+  setTimeout(function() {
+    var end2 = a.playEnd;
+    a.ending = false;
+    if (a.loop && s) {
+      progStop();
+      setProg(s.a);
+      progPlay();
+    } else {
+      progStop();
+      a.playEnd = null;
+      if (end2 != null) setProg(end2);
+    }
+  }, 0);
+}
+function onPlayStart(t) {
+  var a = atl(), s = sel$1();
+  if (a.playEnd == null && a.loop && s && t >= s.a - 1e-3 && t < s.b) a.playEnd = s.b;
+}
+function playSel() {
+  var s = sel$1();
+  if (!s) {
+    ACT.play();
+    return;
+  }
+  var a = atl();
+  if (E.playing) progStop();
+  setProg(s.a);
+  a.playEnd = s.b;
+  progPlay();
+}
+function opsActs() {
+  return {
+    atlLoop: function() {
+      var a = atl();
+      a.loop = !a.loop;
+      if (!a.loop && E.playing && a.playEnd != null) a.playEnd = null;
+      draw();
+    },
+    atlPlaySel: playSel,
+    atlSelAll: selectAll,
+    atlRdel: function() {
+      var s = need();
+      if (!s) return;
+      mark();
+      var r = rippleDelete(ctx(), s.a, s.b);
+      if (r === "locked") {
+        HISTpop();
+        return toast("ロックしたトラックがあるため、詰められません");
+      }
+      S.t.edit = s.a;
+      done(false);
+    },
+    atlDel: function() {
+      var s = need();
+      if (!s) return;
+      mark();
+      carveRange(ctx(), withV(s), s.a, s.b);
+      done(true);
+    },
+    atlSil: function() {
+      var s = need();
+      if (!s) return;
+      mark();
+      if (!silenceRange(P, s.tr, s.a, s.b)) {
+        HISTpop();
+        return toast("範囲に音声クリップがありません");
+      }
+      done(true);
+    },
+    atlSplit: function() {
+      var s = need();
+      if (!s) return;
+      mark();
+      if (!splitRange(ctx(), withV(s), s.a, s.b).length) {
+        HISTpop();
+        return toast("分けられるクリップがありません");
+      }
+      done(true);
+    },
+    atlKeep: function() {
+      var s = need();
+      if (!s) return;
+      mark();
+      trimToRange(ctx(), withV(s), s.a, s.b);
+      done(true);
+    },
+    atlFin: function() {
+      var s = need();
+      if (!s) return;
+      mark();
+      if (!fadeRange(P, s.tr, s.a, s.b, "in")) {
+        HISTpop();
+        return toast("範囲に音声クリップがありません");
+      }
+      done(true);
+    },
+    atlFout: function() {
+      var s = need();
+      if (!s) return;
+      mark();
+      if (!fadeRange(P, s.tr, s.a, s.b, "out")) {
+        HISTpop();
+        return toast("範囲に音声クリップがありません");
+      }
+      done(true);
+    },
+    atlNorm: function() {
+      var s = need();
+      if (!s) return;
+      var pk2 = peakIn(s);
+      if (pk2 == null) return toast("音を読み込んでいます");
+      if (!(pk2 > 1e-5)) return toast("範囲に音がありません");
+      var db = normDb(pk2);
+      if (Math.abs(db) < 0.05) return toast("すでにそろっています");
+      mark();
+      gainRange(P, s.tr, s.a, s.b, db);
+      done(true);
+      toast("ノーマライズしました（" + (db > 0 ? "+" : "") + db.toFixed(1) + " dB）");
+    },
+    atlGain: function() {
+      if (!need()) return;
+      var a = atl();
+      a.gainPop = !a.gainPop;
+      draw();
+      var el = document.querySelector('[data-in="atlGainDb"]');
+      if (el) {
+        el.focus();
+        el.select();
+      }
+    },
+    atlGainGo: function() {
+      var s = need();
+      if (!s) return;
+      var a = atl(), el = document.querySelector('[data-in="atlGainDb"]'), db = el ? parseFloat(el.value) : a.gainDb;
+      if (!isFinite(db) || !db) {
+        a.gainPop = false;
+        draw();
+        return;
+      }
+      a.gainDb = Math.max(-60, Math.min(15, db));
+      a.gainPop = false;
+      mark();
+      if (!gainRange(P, s.tr, s.a, s.b, a.gainDb)) {
+        HISTpop();
+        draw();
+        return toast("範囲に音声クリップがありません");
+      }
+      done(true);
+    },
+    atlRev: function() {
+      var s = need();
+      if (!s) return;
+      mark();
+      var r = reverseRange(ctx(), s.tr, s.a, s.b);
+      if (!r.done) {
+        HISTpop();
+        return toast(r.skipped ? "速度を変えたクリップは逆再生できません" : "範囲に音声クリップがありません");
+      }
+      done(true);
+      if (r.skipped) toast("速度を変えたクリップは逆再生しませんでした");
+    },
+    atlCopy: function() {
+      var s = need();
+      if (!s) return;
+      var cb = copyRange(P, withV(s), s.a, s.b);
+      if (!cb.clips.length) return toast("範囲にクリップがありません");
+      S.clipboard = cb;
+      toast("コピーしました");
+    },
+    atlCut: function() {
+      var s = need();
+      if (!s) return;
+      var cb = copyRange(P, withV(s), s.a, s.b);
+      if (!cb.clips.length) return toast("範囲にクリップがありません");
+      S.clipboard = cb;
+      mark();
+      carveRange(ctx(), withV(s), s.a, s.b);
+      done(false);
+      toast("切り取りました");
+    },
+    atlPaste: function() {
+      if (!S.clipboard) return toast("貼り付けるものがありません");
+      var s = sel$1(), t = s ? s.a : S.t.edit, dest = s ? s.tr[0] : S.mxSel && T(S.mxSel) ? S.mxSel : null;
+      mark();
+      var made = pasteClips(ctx(), t, S.clipboard, dest);
+      if (!made.length) {
+        HISTpop();
+        return toast("貼り付けられるトラックがありません");
+      }
+      S.sel = made.map(function(c) {
+        return c.id;
+      });
+      done(!!s);
+    }
+  };
+}
+function HISTpop() {
+  HIST.pop();
+}
+function onSelField(k, v) {
+  var s = sel$1();
+  if (!s) return;
+  var t = parseTime(v, atl().fmt, 1 / (frameSec() || 1 / 30), 48e3);
+  if (t == null) {
+    paintSel();
+    return toast("時間を読めませんでした");
+  }
+  var d = progDur() + 600;
+  if (k === "atlSelA") s.a = Math.max(0, Math.min(t, s.b - 1e-3));
+  else if (k === "atlSelB") s.b = Math.max(s.a + 1e-3, Math.min(d, t));
+  else s.b = Math.max(s.a + 1e-3, Math.min(d, s.a + t));
+  draw();
+}
+function onKey$1(e) {
+  if (S.page !== "audio" || S.audView === "pv") return;
+  var ae = document.activeElement;
+  if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
+  var k = e.key, c = e.ctrlKey || e.metaKey, s = sel$1(), run2 = function(a) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    ACT[a]();
+  };
+  if (k === "Escape" && (s || atl().gainPop)) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    clearSel();
+    return;
+  }
+  if (c && !e.shiftKey && (k === "a" || k === "A")) return run2("atlSelAll");
+  if (k === " " && e.shiftKey && !c) return run2("atlPlaySel");
+  if (c && !e.shiftKey && (k === "v" || k === "V") && S.clipboard) return run2("atlPaste");
+  if (!s) return;
+  if ((k === "Delete" || k === "Backspace") && !c) return run2(e.shiftKey ? "atlRdel" : "atlDel");
+  if (!c || e.shiftKey || e.altKey) return;
+  var m = { l: "atlSil", i: "atlSplit", t: "atlKeep", x: "atlCut", c: "atlCopy" }[k.toLowerCase()];
+  if (m) run2(m);
+}
+function initOps() {
+  document.addEventListener("keydown", onKey$1, true);
 }
 var MD$1 = null;
 function zoomAtl(p, at) {
@@ -19285,31 +19885,87 @@ function onDown$2(e) {
     document.body.classList.add("resizing");
     return;
   }
-  if (rul) {
+  if (rul && rul.dataset.atlrul != null) {
     e.preventDefault();
     MD$1 = { k: "scrub" };
     setProg(Math.max(0, tAt(e)));
     return;
   }
+  var a = atl(), tt = snapT$1(Math.max(0, tAt(e)));
+  if (rul) {
+    e.preventDefault();
+    MD$1 = { k: "vsel", x0: e.clientX, anchor: tt, moved: false };
+    return;
+  }
   if (ln) {
     if (t.closest("[data-alane]")) return;
     e.preventDefault();
-    var cb = t.closest("[data-atlc]"), id = cb ? cb.dataset.atlc : null, at = Math.max(0, tAt(e)), tid = ln.dataset.atlln;
-    var same = id ? S.sel.length === 1 && S.sel[0] === id : !S.sel.length;
-    if (id) {
-      S.sel = [id];
-      S.mxSel = tid;
-      S.fxSel = null;
-      S.audRt = "tr";
-    } else S.sel = [];
-    setProg(at);
-    if (!same || S.mxSel !== tid) draw();
+    var cb = t.closest("[data-atlc]"), tid = ln.dataset.atlln;
+    MD$1 = { k: "lane", x0: e.clientX, id: cb ? cb.dataset.atlc : null, tid, tid0: tid, anchor: tt, at: Math.max(0, tAt(e)), moved: false };
+    if (e.shiftKey && a.sel) {
+      var s = a.sel;
+      MD$1.anchor = Math.abs(tt - s.a) < Math.abs(tt - s.b) ? s.b : s.a;
+      MD$1.k = "sel";
+      MD$1.moved = true;
+      MD$1.v = s.v;
+      var L = aTracks$2().map(function(x) {
+        return x.id;
+      }), ix = s.tr.map(function(x) {
+        return L.indexOf(x);
+      }).concat([L.indexOf(tid)]);
+      MD$1.tid0 = L[Math.min.apply(null, ix)];
+      MD$1.tid = L[Math.max.apply(null, ix)];
+      setSel(MD$1, tt, MD$1.tid);
+    }
   }
+}
+function snapT$1(t) {
+  if (!S.snap) return t;
+  var a = atl(), lim2 = 8 / a.pps, best = t, bd = lim2, try1 = function(v) {
+    var d = Math.abs(v - t);
+    if (d < bd) {
+      bd = d;
+      best = v;
+    }
+  };
+  try1(0);
+  try1(S.t.edit);
+  P.clips.forEach(function(c) {
+    try1(c.start);
+    try1(cEnd$1(c));
+  });
+  return best;
+}
+function trackAtY(y) {
+  var rows = [].slice.call(document.querySelectorAll("[data-atlrow]"));
+  if (!rows.length) return null;
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i].getBoundingClientRect();
+    if (y < r.bottom) return rows[i].dataset.atlrow;
+  }
+  return rows[rows.length - 1].dataset.atlrow;
+}
+function setSel(d, t, tid) {
+  var L = aTracks$2().map(function(x) {
+    return x.id;
+  }), i0 = L.indexOf(d.tid0), i1 = L.indexOf(tid);
+  if (i0 < 0) i0 = 0;
+  if (i1 < 0) i1 = i0;
+  var tr = d.k === "vsel" ? L.slice() : L.slice(Math.min(i0, i1), Math.max(i0, i1) + 1);
+  atl().sel = { a: Math.min(d.anchor, t), b: Math.max(d.anchor, t), tr, v: d.k === "vsel" || !!d.v };
+  paintSel();
 }
 function onMove$2(e) {
   if (!MD$1) return;
   if (MD$1.k === "scrub") {
     setProg(Math.max(0, tAt(e)));
+    return;
+  }
+  if (MD$1.k === "lane" || MD$1.k === "sel" || MD$1.k === "vsel") {
+    if (!MD$1.moved && Math.abs(e.clientX - MD$1.x0) / SCALE < 3) return;
+    MD$1.moved = true;
+    if (MD$1.k === "lane") MD$1.k = "sel";
+    setSel(MD$1, snapT$1(Math.max(0, tAt(e))), MD$1.k === "sel" ? trackAtY(e.clientY) || MD$1.tid0 : null);
     return;
   }
   var dy = (e.clientY - MD$1.y0) / SCALE;
@@ -19347,6 +20003,33 @@ function onUp$2() {
   if (d.k === "mx" && d.moved) {
     setPw("audMixH", d.H);
     draw();
+  }
+  if (d.k === "sel" || d.k === "vsel") {
+    var s = atl().sel;
+    if (d.moved && s && s.b - s.a > 1e-3) {
+      atl().gainPop = false;
+      setProg(s.a);
+      draw();
+      return;
+    }
+    atl().sel = null;
+    setProg(d.anchor);
+    draw();
+    return;
+  }
+  if (d.k === "lane") {
+    var had = !!atl().sel;
+    atl().sel = null;
+    atl().gainPop = false;
+    var same = d.id ? S.sel.length === 1 && S.sel[0] === d.id : !S.sel.length;
+    if (d.id) {
+      S.sel = [d.id];
+      S.mxSel = d.tid;
+      S.fxSel = null;
+      S.audRt = "tr";
+    } else S.sel = [];
+    setProg(d.at);
+    if (had || !same || S.mxSel !== d.tid) draw();
   }
 }
 function onWheel$1(e) {
@@ -19392,10 +20075,27 @@ function onInput(e) {
 }
 function onChange$2(e) {
   var d = e.target.dataset;
-  if (!d || d.in !== "atlVol" && d.in !== "atlPan") return;
+  if (!d) return;
+  if (d.in === "atlSelA" || d.in === "atlSelB" || d.in === "atlSelL") {
+    onSelField(d.in, e.target.value);
+    return;
+  }
+  if (d.in === "atlGainDb") {
+    var v = parseFloat(e.target.value);
+    if (isFinite(v)) atl().gainDb = v;
+    return;
+  }
+  if (d.in !== "atlVol" && d.in !== "atlPan") return;
   if (SL) {
     SL = null;
     changed();
+  }
+}
+function onKeyIn(e) {
+  var d = e.target.dataset;
+  if (e.key === "Enter" && d && d.in === "atlGainDb") {
+    e.preventDefault();
+    ACT.atlGainGo();
   }
 }
 function initAtl() {
@@ -19412,6 +20112,8 @@ function initAtl() {
   }, true);
   document.addEventListener("input", onInput);
   document.addEventListener("change", onChange$2);
+  document.addEventListener("keydown", onKeyIn);
+  initOps();
   window.addEventListener("resize", function() {
     if (S.page === "audio") paintAtl();
   });
@@ -19420,12 +20122,15 @@ function initAtl() {
     if (follow2 && !a.playing) {
       a.playing = true;
       a.from = a.from0 != null ? a.from0 : t;
+      onPlayStart(t);
     }
     if (!follow2 && !E.playing) {
       a.playing = false;
       a.from0 = t;
+      if (!a.ending) a.playEnd = null;
     }
     atlOnHead(t, follow2);
+    if (follow2) onPlayHead(t);
   };
 }
 function atlActs() {
@@ -19820,7 +20525,7 @@ function audioClips() {
 function analyzeMedia(m) {
   var k = keyOf(m);
   if (AN[k]) return Promise.resolve(AN[k]);
-  var done = function(bl) {
+  var done2 = function(bl) {
     var a = { bl, sp: detectSpeech(bl.ms, bl.b, bl.n) };
     AN[k] = a;
     return a;
@@ -19829,7 +20534,7 @@ function analyzeMedia(m) {
     if (!m.path || !HOST.audio.analyze) return Promise.resolve(null);
     var tries = 0, go2 = function() {
       return HOST.audio.analyze(m.path).then(function(b) {
-        return done(blocksFrom(b));
+        return done2(blocksFrom(b));
       }, function() {
         if (++tries > 60) return null;
         return wait(1e3).then(go2);
@@ -19849,7 +20554,7 @@ function analyzeMedia(m) {
     for (var c = 0; c < Math.min(2, ab.numberOfChannels); c++) chs.push(ab.getChannelData(c));
     var an = new Analyzer(chs, ab.sampleRate);
     var loop = function() {
-      if (an.step(300)) return done(an.out);
+      if (an.step(300)) return done2(an.out);
       return tick().then(loop);
     };
     return loop();
@@ -20724,7 +21429,7 @@ function init$9() {
   initClip();
   initAuto();
   initAtl();
-  Object.assign(ACT, clipActs(), autoActs(), atlActs(), {
+  Object.assign(ACT, clipActs(), autoActs(), atlActs(), opsActs(), {
     mxSel: function(v) {
       if (S.mxSel === v && !S.fxSel && S.audRt !== "tk") return;
       S.mxSel = v;
@@ -20911,10 +21616,10 @@ function scriptList() {
   });
   if (!rows.length) return '<div class="mu" style="padding:16px">行がありません</div>';
   return rows.map(function(r) {
-    var L = rowTakes(r.id), done = L.some(function(m) {
+    var L = rowTakes(r.id), done2 = L.some(function(m) {
       return m.adopt;
     }), on = S.recRow === r.id;
-    return '<div class="li' + (on ? " selr" : "") + '" role="button" tabindex="0"' + A("recRow", r.id) + ' style="display:grid;grid-template-columns:44px 1fr 20px;padding:10px 10px;border-bottom:1px solid var(--dv)"><span class="t2">' + h(nn[r.id] || "") + '</span><span style="min-width:0"><span style="display:block;font-size:14px;' + (done ? "color:var(--mu)" : "") + '">' + h(excerpt(r.body, 60)) + "</span>" + (r.video ? '<span class="t2" style="display:block;margin-top:6px">映像：' + h(excerpt(r.video, 30)) + "</span>" : "") + "</span><span>" + (done ? '<span class="t-ok">済</span>' : L.length ? '<span class="mu">' + L.length + "</span>" : on ? '<span style="display:block;width:10px;height:10px;border-radius:50%;background:var(--er);margin-top:4px" aria-label="録音する行"></span>' : "") + "</span></div>";
+    return '<div class="li' + (on ? " selr" : "") + '" role="button" tabindex="0"' + A("recRow", r.id) + ' style="display:grid;grid-template-columns:44px 1fr 20px;padding:10px 10px;border-bottom:1px solid var(--dv)"><span class="t2">' + h(nn[r.id] || "") + '</span><span style="min-width:0"><span style="display:block;font-size:14px;' + (done2 ? "color:var(--mu)" : "") + '">' + h(excerpt(r.body, 60)) + "</span>" + (r.video ? '<span class="t2" style="display:block;margin-top:6px">映像：' + h(excerpt(r.video, 30)) + "</span>" : "") + "</span><span>" + (done2 ? '<span class="t-ok">済</span>' : L.length ? '<span class="mu">' + L.length + "</span>" : on ? '<span style="display:block;width:10px;height:10px;border-radius:50%;background:var(--er);margin-top:4px" aria-label="録音する行"></span>' : "") + "</span></div>";
   }).join("");
 }
 function rowsInOrder() {
@@ -22422,8 +23127,8 @@ function init$5() {
   }, setP, changed, setProg };
   if (HOST) {
     refreshRecent();
-    openPending().then(function(done) {
-      if (done) return;
+    openPending().then(function(done2) {
+      if (done2) return;
       return HOST.project.openLast().then(function(o) {
         if (o) loadOpened(o);
       });
@@ -22837,10 +23542,10 @@ function init$3() {
         return;
       }
       var s = el.value != null ? el.value.slice(el.selectionStart, el.selectionEnd) : String(getSelection());
-      var done = function() {
+      var done2 = function() {
         if (v === "cut") document.execCommand("delete");
       };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(done).catch(function() {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(done2).catch(function() {
         document.execCommand(v);
       });
       else document.execCommand(v);
@@ -23009,11 +23714,11 @@ function init$2() {
   var pending = false;
   var mo = new MutationObserver(function(list2) {
     if (pending) return;
-    var need = list2.some(function(m) {
+    var need2 = list2.some(function(m) {
       var t = m.target;
       return !(t.closest && t.closest(".spk,.spkpop"));
     });
-    if (!need) return;
+    if (!need2) return;
     pending = true;
     requestAnimationFrame(function() {
       pending = false;

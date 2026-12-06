@@ -840,3 +840,16 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .clph{display:flex;align-items:center;gap:8px}
 .clph .mu{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .clpb{flex-wrap:wrap;gap:6px;padding:8px 16px 12px}
+/* 選択範囲（audioTl.ts・audioTlOps.ts） */
+.atl-sel{position:absolute;top:0;bottom:0;z-index:4;background:rgba(55,142,240,.22);border-left:1px solid #5aa2ff;border-right:1px solid #5aa2ff;box-sizing:border-box;pointer-events:none}
+.atl-rsel{position:absolute;bottom:0;height:8px;background:rgba(55,142,240,.55);pointer-events:none}
+.atl-rsel.lp{top:2px;bottom:auto;height:8px;border-radius:2px;background:#e0b23a}
+.atl-sb{height:42px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--bg1);border-top:1px solid var(--ln);white-space:nowrap;overflow:visible;position:relative;min-width:0}
+.atl-sb>b{margin-right:4px}
+.atl-fd{display:flex;align-items:center;gap:5px;color:var(--mu)}
+.atl-fd .inp{width:118px;height:26px;font:600 12px ui-monospace,"SF Mono","DejaVu Sans Mono",Menlo,monospace;text-align:right}
+.atl-sb .ib:disabled{opacity:.35;cursor:default}
+.atl-popw{position:relative;display:inline-flex}
+.atl-pop{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--bg2,#2c2c2c);border:1px solid var(--bd);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.atl-pop .inp{width:72px}
+.atl-sbn{margin-left:6px;font-size:11px}

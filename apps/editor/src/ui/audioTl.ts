@@ -27,7 +27,7 @@ export var HDW = 176, DEF_AH = 72, HB = 18, MIN_AH = 40, MAX_AH = 400, MAX_PPS =
 export function atl() {
   if (!S.atl) {
     var f = 'hms'; try { var o = JSON.parse(localStorage.getItem('matsuko.atl') || '{}'); if (['hms', 'tc', 'sec', 'smp'].indexOf(o.fmt) >= 0) f = o.fmt; } catch (e) {}
-    S.atl = { t0: 0, pps: null, fmt: f };
+    S.atl = { t0: 0, pps: null, fmt: f, sel: null, loop: false, gainPop: false, gainDb: -6 };
   }
   return S.atl;
 }
@@ -41,7 +41,8 @@ function toolbar() {
   var lv = RC.on || RC.count, sync = S.rmode !== 'free', au = S.auto || '';
   var rec = '<button class="ib arecb' + (lv ? ' on' : '') + '" aria-label="' + (lv ? '録音を止める' : '録音') + '" title="' + (lv ? '録音を止める' : '録音') + '"' + A('recGo') + '>' + ic(lv ? 'stop' : 'rec', 14) + '</button>';
   return '<div class="atl-tb">' +
-    '<span class="atl-g">' + playBtn(E.playing) + ibtn('stop', '停止', 'atlStop') + rec + ibtn('toStart', '先頭へ（Home）', 'top') + ibtn('nextCut', '最後へ（End）', 'end') + '</span>' +
+    '<span class="atl-g">' + playBtn(E.playing) + ibtn('stop', '停止', 'atlStop') + rec + ibtn('toStart', '先頭へ（Home）', 'top') + ibtn('nextCut', '最後へ（End）', 'end') +
+      '<button class="ib' + (atl().loop ? ' on' : '') + '" aria-pressed="' + !!atl().loop + '" aria-label="選択範囲をループ再生" title="選択範囲をループ再生"' + A('atlLoop') + '>' + ic('loop') + '</button></span>' +
     '<span class="atl-g">' + ibtn('zin', '拡大', 'atlZin') + ibtn('zout', '縮小', 'atlZout') + ibtn('zfit', '全体を表示', 'atlZfit') + '</span>' +
     '<button class="atl-time" aria-label="時間の表示の形式" title="時間の表示の形式"' + A('atlFmt') + '><span data-atlt>' + timeText(S.t.edit) + '</span><small>▾</small></button>' +
     '<button class="b s' + (S.snap ? ' on' : '') + '" aria-pressed="' + !!S.snap + '"' + A('snapT') + ' title="スナップ（N キー）">スナップ</button>' +
@@ -82,7 +83,7 @@ export function audioTl() {
     '<div class="atl-row atl-vid"><div class="atl-hd atl-c0"><b>V</b><span>映像</span></div><div class="atl-ln" data-atlvid></div></div>' +
     '<div class="atl-trs" data-atltrs>' + (rows || '<div class="mu" style="padding:16px">音声トラックがありません</div>') + '</div>' +
     '<div class="atl-hs" data-atlhs><i></i></div>' +
-    '<div class="atl-ph" data-atlph></div></div>' + mixerPart() + '</div>';
+    '<div class="atl-ph" data-atlph></div></div>' + mixerPart() + selBar() + '</div>';
 }
 
 /* ---------------- 描き直し（ズーム・横の移動・高さ） ---------------- */
@@ -107,7 +108,7 @@ export function paintAtl() {
   G.W = W; clampView(W);
   paintRuler(); paintVideo();
   aTracks().forEach(function (tr) { var el = v.querySelector('[data-atlln="' + tr.id + '"]'); if (el) paintLane(tr, el); });
-  paintHead();
+  paintHead(); paintSel();
   /* 横のスクロールバー */
   var a = atl(), hs = v.querySelector('[data-atlhs]');
   if (hs) { hs.firstChild.style.width = Math.ceil(totalDur() * a.pps) + 'px'; G.quiet = true; hs.scrollLeft = a.t0 * a.pps; setTimeout(function () { G.quiet = false; }, 0); }
@@ -116,7 +117,7 @@ export function paintAtl() {
 export function onHScroll(el) { if (G.quiet) return; var a = atl(); a.t0 = el.scrollLeft / a.pps; if (!G.raf) G.raf = requestAnimationFrame(function () { G.raf = 0; var q = G.quiet; paintAtlNoBar(); G.quiet = q; }); }
 function paintAtlNoBar() {
   var v = document.querySelector('[data-atlv]'); if (!v) return; var W = laneW(); if (W < 20) return; G.W = W; clampView(W);
-  paintRuler(); paintVideo(); aTracks().forEach(function (tr) { var el = v.querySelector('[data-atlln="' + tr.id + '"]'); if (el) paintLane(tr, el); }); paintHead();
+  paintRuler(); paintVideo(); aTracks().forEach(function (tr) { var el = v.querySelector('[data-atlln="' + tr.id + '"]'); if (el) paintLane(tr, el); }); paintHead(); paintSel();
 }
 
 function paintRuler() {
@@ -129,7 +130,7 @@ function paintRuler() {
   }
   /* プログラムの終わりより後ろは暗く */
   var xe = xOf(d); if (xe < W) o += '<em style="left:' + Math.max(0, xe).toFixed(1) + 'px"></em>';
-  el.innerHTML = o;
+  el.innerHTML = o + '<b class="atl-rsel" data-atlrsel hidden></b>';
 }
 function paintVideo() {
   var el = document.querySelector('[data-atlvid]'); if (!el) return;
@@ -139,7 +140,7 @@ function paintVideo() {
     var m = M(c.m), x = xOf(c.start), w = Math.max(2, cLen(c) * a.pps);
     o += '<div class="atl-vc" style="left:' + x.toFixed(1) + 'px;width:' + w.toFixed(1) + 'px;' + filmStyle(m) + '" title="' + h(m ? m.n : '') + '"><span>' + h(m ? m.n : '') + '</span></div>';
   });
-  el.innerHTML = o;
+  el.innerHTML = o + '<div class="atl-sel" data-atlsel hidden></div>';
 }
 export function paintHead() {
   var a = atl(), ph = document.querySelector('[data-atlph]'); if (!ph) return;
@@ -172,7 +173,7 @@ export function paintLane(tr, el) {
     var q = xm[c.id]; if (!q || !(q.xh > 0)) return;
     o += '<div class="atl-xf" style="left:' + xOf(c.start - q.xh).toFixed(1) + 'px;width:' + (2 * q.xh * a.pps).toFixed(1) + 'px" title="クロスフェード　' + (2 * q.xh).toFixed(2) + ' 秒"><svg width="100%" height="100%" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L10 10M0 10L10 0" stroke="#fff" stroke-opacity=".75" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"/></svg></div>';
   });
-  o += autoLane(tr, W, H);
+  o += '<div class="atl-sel" data-atlsel hidden></div>' + autoLane(tr, W, H);
   if (RC.on && RC.at != null && armTrack() === tr.id) o += '<div class="reclive" data-reclive="' + a.pps + '" style="left:' + xOf(RC.at).toFixed(1) + 'px;top:1px;height:' + (H - 2) + 'px;width:' + Math.max(2, RC.t * a.pps).toFixed(1) + 'px"><span>● ' + h(RC.name ? RC.name.name : '録音中') + '</span></div>';
   el.innerHTML = o;
   var cv = el.firstChild, g = cv.getContext && cv.getContext('2d'); if (!g) return;
@@ -258,4 +259,34 @@ export function yAt(e, id) {
   return { y: (e.clientY - r.top) * k, h: el.clientHeight };
 }
 /** 1 つの音声トラックのレーンだけ描き直す */
-export function paintTrack(id) { var tr = T(id), el = document.querySelector('[data-atlln="' + id + '"]'); if (tr && el && G.W) paintLane(tr, el); }
+export function paintTrack(id) { var tr = T(id), el = document.querySelector('[data-atlln="' + id + '"]'); if (tr && el && G.W) { paintLane(tr, el); paintSel(); } }
+
+/* ---------------- 選択範囲 ---------------- */
+/** 選択範囲の表示（レーン・映像の帯・目盛り・下の帯の数字）だけを描き直す */
+export function paintSel() {
+  var a = atl(), s = a.sel, W = G.W || laneW();
+  var put = function (el, on) {
+    if (!el) return;
+    if (!on || !s) { el.hidden = true; return; }
+    var x0 = Math.max(-2, xOf(s.a)), x1 = Math.min(W + 2, xOf(s.b));
+    if (x1 <= x0) { el.hidden = true; return; }
+    el.hidden = false; el.style.left = x0.toFixed(1) + 'px'; el.style.width = Math.max(1, x1 - x0).toFixed(1) + 'px';
+  };
+  [].forEach.call(document.querySelectorAll('[data-atlln]'), function (ln) { put(ln.querySelector('[data-atlsel]'), s && s.tr.indexOf(ln.dataset.atlln) >= 0); });
+  put(document.querySelector('[data-atlvid] [data-atlsel]'), s && s.v);
+  var rs = document.querySelector('[data-atlrsel]'); put(rs, !!s); if (rs) rs.classList.toggle('lp', !!a.loop);
+  if (s) {
+    var f = { atlSelA: s.a, atlSelB: s.b, atlSelL: s.b - s.a };
+    Object.keys(f).forEach(function (k) { var el = document.querySelector('[data-in="' + k + '"]'); if (el && document.activeElement !== el) el.value = timeText(f[k]); });
+  }
+}
+function sbtn(icon, label, act, on) { return '<button class="ib" aria-label="' + label + '" title="' + label + '"' + A(act) + (on ? '' : ' disabled') + '>' + ic(icon) + '</button>'; }
+function selBar() {
+  var a = atl(), s = a.sel, on = !!s, fld = function (k, label, v) { return '<label class="atl-fd"><span>' + label + '</span><input class="inp" data-in="' + k + '" value="' + (on ? timeText(v) : '') + '"' + (on ? '' : ' disabled') + ' aria-label="選択範囲の' + label + '"></label>'; };
+  var pop = on && a.gainPop ? '<div class="atl-pop" role="dialog" aria-label="音量"><input class="inp" type="number" data-in="atlGainDb" value="' + a.gainDb + '" step="0.5" min="-60" max="15" aria-label="変える量（dB）"><span>dB</span>' + btn('変更', 'atlGainGo', '', 's pri') + '</div>' : '';
+  return '<div class="atl-sb"><b>選択範囲</b>' + fld('atlSelA', '開始', on && s.a) + fld('atlSelB', '終了', on && s.b) + fld('atlSelL', '長さ', on && s.b - s.a) +
+    '<span class="vsep"></span>' + sbtn('rdel', '削除して詰める（Shift+Delete）', 'atlRdel', on) + sbtn('mute2', '無音化（Ctrl+L）', 'atlSil', on) + sbtn('split', '分割（Ctrl+I）', 'atlSplit', on) + sbtn('keep', '範囲だけ残す（Ctrl+T）', 'atlKeep', on) +
+    '<span class="vsep"></span>' + sbtn('fadeIn', 'フェードイン', 'atlFin', on) + sbtn('fadeOut', 'フェードアウト', 'atlFout', on) + sbtn('norm', 'ノーマライズ', 'atlNorm', on) +
+    '<span class="atl-popw">' + sbtn('gain', '音量', 'atlGain', on) + pop + '</span>' + sbtn('rev', '逆再生', 'atlRev', on) +
+    (on ? '<span class="mu atl-sbn">' + (s.tr.length + (s.v ? 1 : 0)) + ' トラック</span>' : '') + '</div>';
+}

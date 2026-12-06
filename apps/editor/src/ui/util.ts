@@ -110,6 +110,10 @@ export function init(){
 I={
   ezLin:'<path d="M4 20 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',ezBez:'<path d="M4 20C14 20 10 4 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',ezHold:'<path d="M4 20h9V4h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',ezIn:'<path d="M4 20C15 20 20 12 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',ezOut:'<path d="M4 20C4 12 9 4 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   zin:'<path d="M10 3a7 7 0 015.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10zm-1 2h2v2h2v2h-2v2H9v-2H7V9h2z"/>',zout:'<path d="M10 3a7 7 0 015.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10zM7 9h6v2H7z"/>',zfit:'<path d="M3 3h6v2H5v4H3zm12 0h6v6h-2V5h-4zM3 15h2v4h4v2H3zm16 0h2v6h-6v-2h4z"/>',
+  rdel:'<path d="M2 4h2v16H2zm18 0h2v16h-2zM5 11h4V8l3.5 4L9 16v-3H5zm14 2h-4v3l-3.5-4L15 8v3h4z"/>',mute2:'<path d="M2 11h3v2H2zm17 0h3v2h-3zM6 6h1.6v12H6zm10.4 0H18v12h-1.6zM9 11.2h6v1.6H9z"/>',
+  keep:'<path d="M3 4h5v2H5v12h3v2H3zm18 0h-5v2h3v12h-3v2h5zM9 8h6v8H9z"/>',fadeIn:'<path d="M3 19 21 5v14z"/>',fadeOut:'<path d="M3 5l18 14H3z"/>',
+  norm:'<path d="M4 2h16v2H4zm0 18h16v2H4zM12 5l4 4h-3v6h3l-4 4-4-4h3V9H8z"/>',gain:'<path d="M3 9h4l5-4v14l-5-4H3zm12.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4zM15 3.3v2.1a7 7 0 010 13.2v2.1a9 9 0 000-17.4z"/>',
+  rev:'<path d="M8 6h8a5 5 0 010 10H9v-2h7a3 3 0 000-6H8v3L4 7l4-4z"/>',
   chevD:'<path d="M7.4 8.6 6 10l6 6 6-6-1.4-1.4-4.6 4.6z"/>',
   chevL:'<path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/>',chevR:'<path d="M8.6 7.4 10 6l6 6-6 6-1.4-1.4 4.6-4.6z"/>',
   list:'<path d="M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 16h2v2H4zm4 0h12v2H8z"/>',grid:'<path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/>',gridL:'<path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/>',
