@@ -61,17 +61,18 @@ body{width:1440px;height:900px;background:var(--bg1);color:var(--tx);font:11px/1
 .ph{position:absolute;top:0;bottom:0;width:1px;background:var(--er)}
 .ph:before{content:"";position:absolute;top:0;left:-5px;border:5px solid transparent;border-top:7px solid var(--er)}
 .xf{position:absolute;top:2px;bottom:2px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.1)}
-.selbar{height:40px;display:flex;align-items:center;gap:7px;padding:0 12px;background:var(--bg1);border-top:1px solid var(--ln)}
+.selbar{height:42px;border-bottom:none;display:flex;align-items:center;gap:7px;padding:0 12px;background:var(--bg1);border-top:1px solid var(--ln)}
 .fld{display:flex;align-items:center;gap:6px;color:var(--mu)}.fld b{font:600 12px "DejaVu Sans Mono",monospace;color:var(--tx);background:#111;border:1px solid #444;border-radius:3px;padding:3px 7px}
 .b{border:1px solid var(--bd);border-radius:3px;padding:3px 7px;color:var(--tx2);background:var(--bg2);white-space:nowrap}
 .vsep{width:1px;height:20px;background:var(--dv)}
-.mixbar{height:28px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--bg1);border-top:1px solid var(--ln);color:var(--tx2)}
+.mixbar{height:28px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--bg1);border-top:1px solid var(--ln);border-bottom:1px solid var(--ln);color:var(--tx2)}
 .right{width:250px;background:var(--bg1);border-left:1px solid var(--ln);display:flex;flex-direction:column}
 .tabs{display:flex;border-bottom:1px solid var(--ln)}.tabs span{flex:1;text-align:center;padding:8px 0;color:var(--mu)}.tabs span.on{color:var(--tx);box-shadow:inset 0 -2px var(--ac)}
 .sec{padding:10px 14px;border-bottom:1px solid var(--dv)}.sec h4{font-size:11px;margin-bottom:8px}
 .kv{display:flex;justify-content:space-between;align-items:center;margin:6px 0;color:var(--tx2)}.kv b{font-weight:400;background:var(--bg2);border:1px solid var(--bd);border-radius:3px;padding:2px 8px;min-width:70px;text-align:right}
 .bot{height:34px;display:flex;border-top:1px solid var(--ln)}.bot span{flex:1;display:flex;align-items:center;justify-content:center;color:var(--mu)}.bot span.on{color:var(--tx);font-weight:700;box-shadow:inset 0 2px var(--ac)}
 .ann{position:absolute;background:#ffd60a;color:#111;font-weight:700;font-size:10px;border-radius:9px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.6);z-index:9}
+.selbar .ib{width:28px;height:26px}
 </style></head><body>
 <div class="top"><span class="logo">Matsuko Editor</span><span>ファイル</span><span>編集</span><span>表示</span><span>プロジェクト</span><span>ヘルプ</span><span class="t">地元商店街 密着ドキュメント（8分）</span><span class="sv">● 自動保存済み 14:02</span></div>
 <div class="main">
@@ -80,15 +81,13 @@ body{width:1440px;height:900px;background:var(--bg1);color:var(--tx);font:11px/1
   <div class="abar"><span class="mu">録音先：A1・台本 3 行目</span><span class="seg"><span class="on">タイムライン</span><span>プレビュー</span></span><span class="grow"></span><span>マスター <b style="color:var(--ok)">−15.8 LUFS</b></span><span class="sel">目標 YouTube・配信 −14</span></div>
   <div class="tb" id="tb"></div>
   <div class="tl" id="tl"></div>
+    <div class="mixbar"><span>▸</span><span style="font-weight:700">ミキサー</span><span class="mu">A1 −2.4　A2 −17.4　A3 −8.0　マスター 0.0</span></div>
   <div class="selbar">
    <span style="font-weight:700">選択範囲</span>
    <span class="fld">開始<b>00h00m12.00s</b></span><span class="fld">終了<b>00h00m15.50s</b></span><span class="fld">長さ<b>00h00m03.50s</b></span>
    <span class="vsep"></span>
-   <span class="b">削除して詰める</span><span class="b">無音化</span><span class="b">分割</span><span class="b">範囲だけ残す</span>
-   <span class="vsep"></span>
-   <span class="b">フェードイン</span><span class="b">フェードアウト</span><span class="b">ノーマライズ</span><span class="b">音量</span><span class="b">逆再生</span>
+   <span class="ib" title="削除して詰める" aria-label="削除して詰める"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ddd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3v10M14 3v10"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg></span><span class="ib" title="無音化" aria-label="無音化"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ddd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8h2l1.5-4 1.5 8 1-4"/><path d="M9 8h5.5" stroke-dasharray="1.5 1.5"/></svg></span><span class="ib" title="分割" aria-label="分割"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ddd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5v13"/><path d="M2 5h4v6H2M14 5h-4v6h4"/></svg></span><span class="ib" title="範囲だけ残す" aria-label="範囲だけ残す"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ddd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5v10.5h10.5"/><path d="M1.5 4H12v10.5"/></svg></span><span class="vsep"></span><span class="ib" title="フェードイン" aria-label="フェードイン"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ddd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13 14 3v10z"/></svg></span><span class="ib" title="フェードアウト" aria-label="フェードアウト"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ddd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3l12 10H2z"/></svg></span><span class="ib" title="ノーマライズ" aria-label="ノーマライズ"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ddd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 2.5h13" stroke-dasharray="2 1.5"/><path d="M2 10l2-3 2 5 2-7 2 6 2-3 2 2"/><path d="M13 7V3.5M11.5 5 13 3.5 14.5 5"/></svg></span><span class="ib" title="音量" aria-label="音量"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ddd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h3l4-3v10l-4-3H2z"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5M13.3 3.8a6 6 0 0 1 0 8.4"/></svg></span><span class="ib" title="逆再生" aria-label="逆再生"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ddd" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v11L3 8z"/><path d="M14 3v10"/></svg></span>
   </div>
-  <div class="mixbar"><span>▸</span><span style="font-weight:700">ミキサー</span><span class="mu">A1 −2.4　A2 −17.4　A3 −8.0　マスター 0.0</span></div>
  </div>
  <div class="right">
   <div class="tabs"><span class="on">トラック</span><span>テイク</span><span>自動</span></div>
