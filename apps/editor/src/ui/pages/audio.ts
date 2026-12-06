@@ -14,6 +14,7 @@ import { RC, armTrack, lvPct, loadDevices, recRow, rowTakes } from '../recorder'
 import { excerpt, nums } from '../scriptLink';
 import { inspector, lufsBox, startMeters, strips } from '../mixer';
 import { tlInner } from './edit';
+import { waveView } from '../waveEdit';
 import { canvasAttrs } from '../projectSettings';
 import { pw, pwc, splitter } from '../panels';
 
@@ -51,7 +52,7 @@ function topBar(pv) {
   var row = recRow(), nn = nums(), tr = armTrack();
   var st = RC.count ? '<span class="arec">カウントイン ' + RC.count + '</span>' : RC.on ? '<span class="arec">● 録音中 <span data-rec>' + tc(RC.t) + '</span></span>' : '';
   var dest = '<span class="mu">録音先：' + h(tr || 'なし') + '・' + h(row ? (nn[row.id] || '台本行') : '台本行なし') + '</span>';
-  var vw = '<span class="seg">' + btn('タイムライン', 'audView', 'tl', pv ? '' : 'on') + btn('プレビュー', 'audView', 'pv', pv ? 'on' : '') + '</span>';
+  var v = S.audView || 'tl', vw = '<span class="seg">' + [['tl', 'タイムライン'], ['pv', 'プレビュー'], ['wv', '波形']].map(function (x) { return btn(x[1], 'audView', x[0], v === x[0] ? 'on' : ''); }).join('') + '</span>';
   return '<div class="abar"><span class="row" style="gap:12px;padding-left:12px;min-width:0">' + st + dest + vw + '</span><span class="grow"></span><span class="row" style="gap:10px;padding-right:12px">' + lufsBox() + '</span></div>';
 }
 function transport() {
@@ -134,7 +135,7 @@ export function init() {
     var pv = S.audView === 'pv';
     return leftPanel(pv) +
       '<div class="pc" style="display:flex;flex-direction:column;min-width:0">' + topBar(pv) + transport() +
-      (pv ? bigPreview() : '<div class="mxtl"><div class="tl tl2" data-tlwrap>' + tlInner() + '</div></div>') +
+      (pv ? bigPreview() : S.audView === 'wv' ? waveView() : '<div class="mxtl"><div class="tl tl2" data-tlwrap>' + tlInner() + '</div></div>') +
       '<div class="mxwrap">' + strips() + '</div></div>' + rightPanel();
   };
 }

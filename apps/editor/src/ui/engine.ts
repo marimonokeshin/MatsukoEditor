@@ -7,6 +7,7 @@ import { S } from './state';
 import { tc } from './util';
 import { HOST } from './desktop';
 import { bufFor, bufOn, bufPlay, stopOtherSrc } from './audioBuf';
+import { clipLin, revBuf, xfMap } from './clipEdit';
 import { syncPlayBtn } from './source';
 import { naFollow, naOn, naPlay, naStop, naSync } from './nativeAudio';
 import { fxInit, mixAt, trackIn, webMeterReset } from './webMix';
@@ -95,7 +96,9 @@ function driftFix(e,lt,master,base){base=base||1;var now=performance.now();
 export function sync(t,play){var want={},near=[];
   P.clips.forEach(function(c){if(c.type!=='media')return;var m=M(c.m),tr=T(c.tr);if(!m||!m.url||m.loading||m.k==='画像'||!tr)return;
     var s=c.start,e=cEnd(c),a=tr.kind==='a';if(a?!audible(tr)||naOn():(m.k!=='映像'||tr.hide))return;
-    if(t>=s-1e-6&&t<e)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in+(t-s)),r:rateAt(c,c.in+(t-s))};else if(s>t&&s-t<1.5)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in),pre:1};
+    /* 音のクロスフェード（段階 4）：前のクリップは終わりより後ろまで、後ろのクリップは頭より前から鳴らす */
+    var xf=a&&xfMap()[c.id];if(xf){s-=xf.xh;e+=xf.xt;}
+    if(t>=s-1e-6&&t<e)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in+(t-c.start)),r:rateAt(c,c.in+(t-c.start))};else if(s>t&&s-t<1.5)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in),pre:1};
     /* 止まっているとき（トラックバーを動かしているとき）は、前後の映像のクリップも用意しておく（入ったときにすぐ絵が出るように） */
     else if(!play&&!a&&(s>t&&s-t<20||e<=t&&t-e<20))near.push({c:c,m:m,a:a,lt:mediaAt(c,s>t?c.in:Math.max(c.in,c.in+(e-s)-0.05)),pre:1,d:s>t?s-t:t-e});});
   near.sort(function(x,y){return x.d-y.d;}).slice(0,4).forEach(function(w){want[w.c.id]=w;});
@@ -114,10 +117,15 @@ export function sync(t,play){var want={},near=[];
   if(bufOn())P.clips.forEach(function(c){var tr=c.type==='media'&&T(c.tr);if(tr&&tr.kind==='a'){var m=M(c.m);if(m)bufFor(m);}});
   Object.keys(want).forEach(function(id){var w=want[id];
     /* デコード済みの音声は、audio 要素を使わず Web Audio で鳴らす（止まっているときは何もしない） */
-    if(w.a&&bufOn()&&!hasSpeed(w.c)){var ab=bufFor(w.m);if(ab&&(!play||ctxOn)){if(E.els[id])dropEl(id);if(play&&!w.pre){bufPlay(w.c,ab,w.lt,dbLin(w.c.vol)*fadeAt(w.c,t-w.c.start));srcKeep[id]=1;master=master||'buf';}return;}}
+    if(w.a&&bufOn()&&!hasSpeed(w.c)){var ab=bufFor(w.m);if(ab&&(!play||ctxOn)){if(E.els[id])dropEl(id);if(play&&!w.pre){
+      /* 逆再生：逆さにした音の、同じ範囲を前から読む */
+      var lt=w.lt;if(w.c.rev){ab=revBuf(ab,E.ctx);lt=ab.duration-(mediaAt(w.c,w.c.in)+mediaAt(w.c,w.c.out)-lt);}
+      bufPlay(w.c,ab,lt,clipLin(w.c,t-w.c.start));srcKeep[id]=1;master=master||'buf';}return;}}
+    /* 逆再生は、デコードが済むまで鳴らさない */
+    if(w.a&&w.c.rev)return;
     var e=elFor(w.c,w.m,w.a);if(w.a)routeTo(e,w.c.tr);
     /* 音量（dB）とフェード。再生中は少しなめらかに変える */
-    if(w.a){var lin=dbLin(w.c.vol)*(w.pre?0:fadeAt(w.c,t-w.c.start));if(e._g){var gg=e._g.gain;if(play&&E.ctx){try{gg.setTargetAtTime(lin,E.ctx.currentTime,0.015);}catch(x){gg.value=lin;}}else{if(gg.cancelScheduledValues&&E.ctx)gg.cancelScheduledValues(E.ctx.currentTime);gg.value=lin;}e.volume=1;}else e.volume=Math.min(1,lin);}
+    if(w.a){var lin=w.pre?0:clipLin(w.c,t-w.c.start);if(e._g){var gg=e._g.gain;if(play&&E.ctx){try{gg.setTargetAtTime(lin,E.ctx.currentTime,0.015);}catch(x){gg.value=lin;}}else{if(gg.cancelScheduledValues&&E.ctx)gg.cancelScheduledValues(E.ctx.currentTime);gg.value=lin;}e.volume=1;}else e.volume=Math.min(1,lin);}
     if(w.pre){if(!e.paused)e.pause();if(Math.abs(e.currentTime-w.lt)>0.05&&!e.seeking){try{e.currentTime=w.lt;}catch(x){}}return;}
     if(!play){seekTo(e,w.lt);if(e.playbackRate!==1)e.playbackRate=1;e._ema=null;}else{e._want=null;var ms=w.a&&!master;if(ms)master=e;driftFix(e,w.lt,ms,w.r);}
     if(play&&e.paused){e._grace=performance.now()+800;var pr=e.play();if(pr&&pr.catch)pr.catch(function(){});}if(!play&&!e.paused)e.pause();});

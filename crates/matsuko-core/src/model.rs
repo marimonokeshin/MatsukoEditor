@@ -3,6 +3,18 @@
 
 use serde::{Deserialize, Deserializer, Serialize};
 
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
+}
+/// 真偽の印：1・true を 1 に（ほかは 0）
+fn flag<'de, D: Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    let v = Option::<serde_json::Value>::deserialize(d)?;
+    Ok(match v {
+        Some(serde_json::Value::Bool(true)) => 1,
+        Some(serde_json::Value::Number(n)) if n.as_f64().is_some_and(|x| x != 0.0) => 1,
+        _ => 0,
+    })
+}
 /// null を既定値として読む（ブラウザ版の「元に戻す」で、ない値が null になって保存されていたことがある）
 fn nd<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(d: D) -> Result<T, D::Error> {
     Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
@@ -297,6 +309,26 @@ pub struct Clip {
     pub fin: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fout: Option<f64>,
+    /// フェードイン・フェードアウトの曲線（lin・pow・slow・fast・s。画面の core/clipAudio.ts）
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Option::is_none")]
+    pub fic: Option<String>,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Option::is_none")]
+    pub foc: Option<String>,
+    /// 音のエンベロープ（in と同じ目盛りの秒、dB。音量に足す）
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
+    pub env: Vec<crate::keyframes::Kf>,
+    /// 前のクリップとの音のクロスフェードの長さ（秒）
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Option::is_none")]
+    pub xa: Option<f64>,
+    /// 逆再生（1）
+    #[serde(deserialize_with = "flag", skip_serializing_if = "is_zero_u8")]
+    pub rev: u8,
+    /// チャンネルの扱い（mono・swap・l・r）
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Option::is_none")]
+    pub ch: Option<String>,
+    /// 無音にする範囲（in と同じ目盛りの秒）
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
+    pub sil: Vec<[f64; 2]>,
     /// このクリップの頭（前のクリップとのつなぎ目）のトランジション
     #[serde(skip_serializing_if = "Option::is_none")]
     pub xin: Option<Transition>,

@@ -442,6 +442,31 @@ pub async fn audio_set(app: AppHandle, project: Project) -> usize {
     n
 }
 
+/// スペクトログラム（段階 4 の波形の画面）：素材のデコード済みの音の a〜b 秒を、cols 列 × bins 段の明るさ（0〜255）にして返す。
+/// まだデコードしていなければ Err
+#[tauri::command]
+pub async fn audio_spec(
+    app: AppHandle,
+    path: String,
+    a: f64,
+    b: f64,
+    cols: usize,
+    bins: usize,
+) -> Result<tauri::ipc::Response, String> {
+    let c = decode::cache_path(&pcm_dir(&app), Path::new(&path));
+    if !c.exists() {
+        return Err("まだ読み込んでいます".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = Pcm::open(&c).map_err(|e| e.to_string())?;
+        Ok(tauri::ipc::Response::new(matsuko_audio::spec::spectrogram(
+            &p, a, b, cols, bins,
+        )))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// タイムラインの t 秒から鳴らす
 #[tauri::command]
 pub async fn audio_play(app: AppHandle, t: f64) -> Result<(), String> {

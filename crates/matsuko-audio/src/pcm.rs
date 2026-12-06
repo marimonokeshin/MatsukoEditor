@@ -1,6 +1,8 @@
 //! 素材の音：48kHz・ステレオ・f32（little-endian）を左右交互に並べたもの
 
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 /// エンジンのサンプリング周波数
 pub const SR: u32 = 48_000;
@@ -101,4 +103,30 @@ impl Pcm {
         let (l, r) = self.frame(i);
         (l + r) * 0.5
     }
+}
+
+/// 逆さにした音（逆再生用）。同じ素材は 1 つを使い回す（使われている間）
+pub fn reversed(p: &Arc<Pcm>) -> Arc<Pcm> {
+    type Reg = Mutex<HashMap<usize, (Weak<Pcm>, Weak<Pcm>)>>;
+    static R: OnceLock<Reg> = OnceLock::new();
+    let key = Arc::as_ptr(p) as usize;
+    let mut r = R.get_or_init(Default::default).lock().unwrap();
+    if let Some((src, rev)) = r.get(&key) {
+        if let (Some(s), Some(v)) = (src.upgrade(), rev.upgrade()) {
+            if Arc::ptr_eq(&s, p) {
+                return v;
+            }
+        }
+    }
+    let n = p.frames;
+    let mut v = Vec::with_capacity(n * 2);
+    for i in (0..n).rev() {
+        let (l, rr) = p.frame(i as i64);
+        v.push(l);
+        v.push(rr);
+    }
+    let out = Arc::new(Pcm::from_vec(v));
+    r.retain(|_, (s, _)| s.strong_count() > 0);
+    r.insert(key, (Arc::downgrade(p), Arc::downgrade(&out)));
+    out
 }

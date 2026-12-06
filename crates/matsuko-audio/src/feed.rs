@@ -101,6 +101,7 @@ mod tests {
                 fi: 0.0,
                 fo: 0.0,
                 pcm: Arc::new(Pcm::from_vec(v)),
+                ed: Default::default(),
             }],
             ..Default::default()
         })

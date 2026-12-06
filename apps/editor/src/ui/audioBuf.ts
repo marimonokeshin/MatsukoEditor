@@ -57,14 +57,25 @@ export function bufPlay(c, ab, lt, lin) {
   var ctx = E.ctx; E.src = E.src || {};
   var s = E.src[c.id];
   /* 鳴らしている位置が大きくずれたら（クリップを動かした・切った など）、鳴らし直す */
-  if (s && (s.ab !== ab || Math.abs(s.off + (ctx.currentTime - s.c0) - lt) > 0.12)) { stopSrc(c.id); s = null; }
+  var ch = ab.numberOfChannels > 1 ? c.ch || '' : '';
+  if (s && (s.ab !== ab || s.ch !== ch || Math.abs(s.off + (ctx.currentTime - s.c0) - lt) > 0.12)) { stopSrc(c.id); s = null; }
   if (!s) {
     if (lt >= ab.duration - 0.01) return;
-    var n = ctx.createBufferSource(), g = ctx.createGain();
-    n.buffer = ab; g.gain.value = lin; n.connect(g); g.connect(trackIn(c.tr) || E.master);
+    /* クロスフェードで頭より前から鳴らすときは、その分だけ遅らせて始める */
+    var wait = lt < 0 ? -lt : 0;
+    var n = ctx.createBufferSource(), g = ctx.createGain(), head = n, xs = [];
+    n.buffer = ab; g.gain.value = lin;
+    /* チャンネルの扱い（段階 4）：左右に分けて、つなぎ直す */
+    if (ch) {
+      var sp = ctx.createChannelSplitter(2), mg = ctx.createChannelMerger(2); n.connect(sp); xs.push(sp, mg);
+      if (ch === 'mono') { var mx = ctx.createGain(); mx.gain.value = 0.5; sp.connect(mx, 0); sp.connect(mx, 1); mx.connect(mg, 0, 0); mx.connect(mg, 0, 1); xs.push(mx); }
+      else { var L = ch === 'swap' || ch === 'r' ? 1 : 0, Rr = ch === 'swap' || ch === 'l' ? 0 : 1; sp.connect(mg, L, 0); sp.connect(mg, Rr, 1); }
+      head = mg;
+    }
+    head.connect(g); g.connect(trackIn(c.tr) || E.master);
     var off = Math.max(0, lt);
-    n.start(0, off);
-    E.src[c.id] = { n: n, g: g, ab: ab, c0: ctx.currentTime, off: off };
+    n.start(ctx.currentTime + wait, off);
+    E.src[c.id] = { n: n, g: g, ab: ab, c0: ctx.currentTime + wait, off: off, ch: ch, xs: xs };
     return;
   }
   try { s.g.gain.setTargetAtTime(lin, ctx.currentTime, 0.015); } catch (x) { s.g.gain.value = lin; }
@@ -72,7 +83,7 @@ export function bufPlay(c, ab, lt, lin) {
 export function stopSrc(id) {
   var s = E.src && E.src[id]; if (!s) return;
   try { s.n.stop(); } catch (x) {}
-  try { s.n.disconnect(); s.g.disconnect(); } catch (x) {}
+  try { s.n.disconnect(); s.g.disconnect(); (s.xs || []).forEach(function (x) { x.disconnect(); }); } catch (x) {}
   delete E.src[id];
 }
 /** keep にないクリップの音を止める */

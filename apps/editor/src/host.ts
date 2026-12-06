@@ -154,6 +154,8 @@ export interface Host {
     stop(): Promise<void>;
     pos(): Promise<number | null>;
     meters(): Promise<{ peaks: Record<string, [number, number]>; m: number | null; s: number | null; i: number | null } | null>;
+    /** スペクトログラム：素材の a〜b 秒を cols 列 × bins 段の明るさ（0〜255、列ごと・低い音から） */
+    spec(path: string, a: number, b: number, cols: number, bins: number): Promise<ArrayBuffer>;
     /** 素材の準備（ノイズ除去の進み具合 dn：0〜1、残り left、失敗 error） */
     onPrep(fn: (e: { dn?: number; left?: number; error?: string }) => void): Promise<() => void>;
   };
@@ -317,6 +319,7 @@ const host: Host = {
     stop: () => invoke('audio_stop'),
     pos: () => invoke('audio_pos'),
     meters: () => invoke('audio_meters'),
+    spec: (path, a, b, cols, bins) => invoke('audio_spec', { path, a, b, cols, bins }),
     onPrep: (fn) => listen('audio-prep', (e) => fn(e.payload as Parameters<typeof fn>[0])),
   },
   seg: {

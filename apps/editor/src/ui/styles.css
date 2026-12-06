@@ -777,3 +777,24 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .pcol{width:24px;height:24px;flex:none;padding:0;border:0;border-radius:5px;background:var(--bg4);color:var(--tx2);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .pcol:hover{background:var(--bd);color:var(--wt)}
 .ph .pcol{margin-left:auto}
+/* 波形の画面（waveEdit.ts） */
+.wed{flex:1;min-height:180px;display:flex;flex-direction:column;background:var(--bg2,#1d1d1d);border-bottom:1px solid var(--dv);min-width:0}
+.wedem{margin:auto}
+.wedbar{display:flex;align-items:center;gap:6px;padding:6px 10px;flex-wrap:wrap;border-bottom:1px solid var(--dv)}
+.wedbar .seg .b{white-space:nowrap}
+.wednm{font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wesel{width:auto;min-width:0}
+.wedrl{position:relative;height:16px;font-size:10px;color:var(--mu,#999);overflow:hidden;border-bottom:1px solid var(--dv)}
+.wedrl span{position:absolute;top:2px;padding-left:3px;border-left:1px solid currentColor;line-height:12px;white-space:nowrap}
+.wedst{position:relative;flex:1;min-height:120px;overflow:hidden;cursor:crosshair;background:#141414}
+.wewv{position:absolute;inset:0;pointer-events:none}
+.wewv .wv{width:100%;height:100%;display:block}
+.wewv.raw{opacity:.45}
+.wespec{position:absolute;inset:0;width:100%;height:100%;image-rendering:auto;pointer-events:none}
+.wespm{position:absolute;left:10px;top:8px;pointer-events:none}
+.wedov{position:absolute;left:0;top:0;pointer-events:none}
+.wedov .wefh{fill:#fff;stroke:#1a1a1a;stroke-width:1}
+.wedov .wetx{fill:#fff;font-size:10px;opacity:.7}
+.wedph{position:absolute;top:0;bottom:0;width:1px;background:#ff3b30;pointer-events:none}
+.tl2 .axf,.tl .axf{position:absolute;z-index:4;box-sizing:border-box;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.12);pointer-events:none}
+.ci .gl .silr{fill:rgba(0,0,0,.5)}

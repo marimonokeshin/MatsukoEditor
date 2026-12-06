@@ -36,7 +36,7 @@ export function waveSvg(a,fill){var b='';for(var i=0;i<a.length;i++){var hh=Math
    0 dBFS を超えた（音が割れる）ところは、上下の端を赤くする */
 var WCACHE={},WKEYS=[];
 export function waveOf(m,a,b,n,fill,opt){opt=opt||{};n=Math.max(2,Math.min(2000,Math.round(n)));var g=opt.gain==null?1:opt.gain,sp=!!opt.split;
-  var key=(m?m.id:'')+'|'+(m&&m.wf?m.wf.d.length+':'+m.wf.n:m&&m.peaks?'p'+m.peaks.length:'s')+'|'+a.toFixed(3)+'|'+b.toFixed(3)+'|'+n+'|'+g.toFixed(4)+'|'+sp+'|'+(fill||'')+'|'+(opt.fades?opt.fades.map(function(v){return v.toFixed(3);}).join(','):'');
+  var key=(m?m.id:'')+'|'+(m&&m.wf?m.wf.d.length+':'+m.wf.n:m&&m.peaks?'p'+m.peaks.length:'s')+'|'+a.toFixed(3)+'|'+b.toFixed(3)+'|'+n+'|'+g.toFixed(4)+'|'+sp+'|'+(fill||'')+'|'+(opt.fades?opt.fades.map(function(v){return v.toFixed(3);}).join(','):'')+'|'+(opt.gk||'')+'|'+(opt.rev?1:0)+(opt.ch||'');
   if(WCACHE[key])return WCACHE[key];
   var cols;
   if(m&&m.wf&&m.wf.d)cols=waveColumns(m.wf,a,b,n,g);
@@ -45,9 +45,17 @@ export function waveOf(m,a,b,n,fill,opt){opt=opt||{};n=Math.max(2,Math.min(2000,
   else cols=fakeCols(m,a,b,n,g);
   /* フェード：クリップの頭と終わりで、波形も小さくする（直線） */
   var fd=opt.fades;if(fd&&(fd[0]>0||fd[1]>0)){var L=b-a;for(var x=0;x<cols.n;x++){var lt=(x+.5)/cols.n*L,k=1;if(fd[0]>0&&lt<fd[0])k=lt/fd[0];if(fd[1]>0&&lt>L-fd[1])k=Math.min(k,(L-lt)/fd[1]);if(k<1)for(var c=0;c<cols.ch;c++){var j=x*cols.ch+c;cols.max[j]*=k;cols.min[j]*=k;cols.rms[j]*=k;}}}
+  /* 段階 4：音量の変化（opt.gf：0〜1 の位置 → 倍。キャッシュの見分けに opt.gk）、チャンネル（opt.ch）、逆再生（opt.rev） */
+  if(opt.gf){for(var x2=0;x2<cols.n;x2++){var k2=opt.gf((x2+.5)/cols.n);if(k2!==1)for(var c2=0;c2<cols.ch;c2++){var j2=x2*cols.ch+c2;cols.max[j2]*=k2;cols.min[j2]*=k2;cols.rms[j2]*=k2;}}}
+  if(opt.ch&&cols.ch===2)chCols(cols,opt.ch);
+  if(opt.rev)revCols(cols);
   var out=waveSvgReal(cols,fill||'#a9d6f5',sp);
   WCACHE[key]=out;WKEYS.push(key);if(WKEYS.length>600){delete WCACHE[WKEYS.shift()];}
   return out;}
+function chCols(cols,mode){['max','min','rms'].forEach(function(f){var a=cols[f];for(var x=0;x<cols.n;x++){var l=a[x*2],r=a[x*2+1],o;
+  if(mode==='mono')o=f==='rms'?[Math.sqrt((l*l+r*r)/2),0]:[(l+r)/2,0];else if(mode==='swap')o=[r,l];else if(mode==='l')o=[l,l];else if(mode==='r')o=[r,r];else continue;
+  if(mode==='mono')o[1]=o[0];a[x*2]=o[0];a[x*2+1]=o[1];}});}
+function revCols(cols){var ch=cols.ch,n=cols.n;['max','min','rms'].forEach(function(f){var a=cols[f];for(var x=0;x<n/2|0;x++)for(var c=0;c<ch;c++){var i=x*ch+c,j=(n-1-x)*ch+c,t=a[i];a[i]=a[j];a[j]=t;}});}
 /* 前の形式（10 個/秒の、いちばん大きい音を 1 にそろえたピーク）から列を作る */
 function peakCols(m,a,b,n,g){var pk=m.peaks,N=pk.length,mx=new Float32Array(n),mn=new Float32Array(n),rm=new Float32Array(n);
   for(var x=0;x<n;x++){var i0=Math.floor((a+(b-a)*x/n)/m.d*N),i1=Math.max(i0+1,Math.ceil((a+(b-a)*(x+1)/n)/m.d*N)),v=0;for(var i=Math.max(0,i0);i<Math.min(N,i1);i++)v=Math.max(v,pk[i]);mx[x]=v*g;mn[x]=-v*g;rm[x]=v*.5*g;}

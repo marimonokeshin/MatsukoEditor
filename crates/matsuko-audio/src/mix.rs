@@ -10,6 +10,10 @@
 //! エフェクト（段階 3）：トラック・バスはフェーダーの前、マスターはフェーダーの後にかける。
 //! ノイズ除去は、そのトラックのクリップの素材を、先に処理したものに替える（`pcm` に強さを渡す）。
 //! ダッキングのきっかけは、そのトラックのフェーダーの後の音。
+//!
+//! クリップの音の編集（段階 4。元のファイルは変えない。画面の core/clipAudio.ts と同じ計算）：
+//! エンベロープ（音量に足す dB）、フェードの曲線、前のクリップとのクロスフェード（つなぎ目をまたいで d/2 ずつ伸ばし、等パワーで入れ替える）、
+//! 逆再生（逆さにした素材を読む）、チャンネルの扱い、無音にする範囲（端は 5 ミリ秒でつなぐ）。
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -59,20 +63,183 @@ pub struct Item {
     pub fi: f64,
     pub fo: f64,
     pub pcm: Arc<Pcm>,
+    /// 段階 4 の編集
+    pub ed: ClipEdit,
+}
+
+/// クリップの音の編集（段階 4）
+#[derive(Debug, Clone, Default)]
+pub struct ClipEdit {
+    /// エンベロープ（クリップの頭からの秒, dB。モデルでは in と同じ目盛り）
+    pub env: Vec<(f64, f64)>,
+    /// フェードイン・アウトの曲線（Curve）
+    pub fic: Curve,
+    pub foc: Curve,
+    /// 無音にする範囲（クリップの頭からの秒）
+    pub sil: Vec<(f64, f64)>,
+    /// クロスフェードで、頭より前・終わりより後ろに伸ばす秒（つなぎ目の前後 d/2）
+    pub xh: f64,
+    pub xt: f64,
+    pub ch: Ch,
+}
+
+/// フェードの曲線
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum Curve {
+    #[default]
+    Lin,
+    Pow,
+    Slow,
+    Fast,
+    S,
+}
+impl Curve {
+    pub fn parse(s: Option<&str>) -> Self {
+        match s {
+            Some("pow") => Self::Pow,
+            Some("slow") => Self::Slow,
+            Some("fast") => Self::Fast,
+            Some("s") => Self::S,
+            _ => Self::Lin,
+        }
+    }
+    /// 0〜1 → 0〜1
+    pub fn at(self, u: f64) -> f64 {
+        let u = u.clamp(0.0, 1.0);
+        match self {
+            Self::Lin => u,
+            Self::Pow => (u * std::f64::consts::FRAC_PI_2).sin(),
+            Self::Slow => u * u,
+            Self::Fast => 1.0 - (1.0 - u) * (1.0 - u),
+            Self::S => (1.0 - (std::f64::consts::PI * u).cos()) / 2.0,
+        }
+    }
+}
+
+/// チャンネルの扱い
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum Ch {
+    #[default]
+    Stereo,
+    Mono,
+    Swap,
+    L,
+    R,
+}
+impl Ch {
+    pub fn parse(s: Option<&str>) -> Self {
+        match s {
+            Some("mono") => Self::Mono,
+            Some("swap") => Self::Swap,
+            Some("l") => Self::L,
+            Some("r") => Self::R,
+            _ => Self::Stereo,
+        }
+    }
+    #[inline]
+    pub fn map(self, l: f32, r: f32) -> (f32, f32) {
+        match self {
+            Self::Stereo => (l, r),
+            Self::Mono => {
+                let m = (l + r) * 0.5;
+                (m, m)
+            }
+            Self::Swap => (r, l),
+            Self::L => (l, l),
+            Self::R => (r, r),
+        }
+    }
+}
+
+/// 無音にする範囲の端をつなぐ秒
+pub const SIL_RAMP: f64 = 0.005;
+
+/// エンベロープの dB（端より外は端の値）
+fn env_db(env: &[(f64, f64)], s: f64) -> f64 {
+    let (Some(a), Some(z)) = (env.first(), env.last()) else {
+        return 0.0;
+    };
+    if s <= a.0 {
+        return a.1;
+    }
+    if s >= z.0 {
+        return z.1;
+    }
+    for w in env.windows(2) {
+        let (p, q) = (w[0], w[1]);
+        if s <= q.0 {
+            let d = q.0 - p.0;
+            return if d > 1e-9 {
+                p.1 + (q.1 - p.1) * (s - p.0) / d
+            } else {
+                q.1
+            };
+        }
+    }
+    z.1
+}
+
+/// クロスフェードの長さ（両方のクリップの長さと、素材の余りの 2 倍までに収める）
+pub fn xfade_len(d: f64, a_len: f64, b_len: f64, a_tail: f64, b_head: f64) -> f64 {
+    d.min(a_len)
+        .min(b_len)
+        .min(2.0 * a_tail.max(0.0))
+        .min(2.0 * b_head.max(0.0))
+        .max(0.0)
 }
 
 impl Item {
-    /// クリップの頭から s 秒のときのフェードの掛け具合
+    /// クリップの頭から s 秒のときのフェード（クロスフェードを含む）の掛け具合
     #[inline]
-    fn env(&self, s: f64) -> f32 {
+    fn fade(&self, s: f64) -> f64 {
+        let (l, e) = (self.len, &self.ed);
         let mut g = 1.0;
-        if self.fi > 0.0 {
-            g *= (s / self.fi).clamp(0.0, 1.0);
+        if e.xh > 0.0 {
+            g *= Curve::Pow.at((s + e.xh) / (2.0 * e.xh));
+        } else if s < 0.0 {
+            return 0.0;
+        } else if self.fi > 0.0 && s < self.fi {
+            g *= e.fic.at(s / self.fi);
         }
-        if self.fo > 0.0 {
-            g *= ((self.len - s) / self.fo).clamp(0.0, 1.0);
+        if e.xt > 0.0 {
+            g *= Curve::Pow.at((l + e.xt - s) / (2.0 * e.xt));
+        } else if s > l {
+            return 0.0;
+        } else if self.fo > 0.0 && s > l - self.fo {
+            g *= e.foc.at((l - s) / self.fo);
         }
-        g as f32
+        g
+    }
+    /// 無音にする範囲の掛け具合
+    #[inline]
+    fn sil(&self, s: f64) -> f64 {
+        let mut g = 1.0f64;
+        for &(a, b) in &self.ed.sil {
+            if s >= a && s <= b {
+                return 0.0;
+            }
+            if s < a && a - s < SIL_RAMP {
+                g = g.min((a - s) / SIL_RAMP);
+            } else if s > b && s - b < SIL_RAMP {
+                g = g.min((s - b) / SIL_RAMP);
+            }
+        }
+        g
+    }
+    /// クリップの頭から s 秒のときの音量（倍）：音量・エンベロープ・フェード・無音にする範囲
+    #[inline]
+    pub fn gain_at(&self, s: f64) -> f32 {
+        let base = if self.ed.env.is_empty() {
+            self.gain as f64
+        } else {
+            let db = 20.0 * (self.gain as f64).max(1e-12).log10() + env_db(&self.ed.env, s);
+            if db <= FADER_MIN {
+                0.0
+            } else {
+                10f64.powf(db / 20.0)
+            }
+        };
+        (base * self.fade(s) * self.sil(s)) as f32
     }
     fn stretched(&self) -> bool {
         (self.rate - 1.0).abs() > 1e-6
@@ -235,10 +402,25 @@ impl Mix {
             if !audible_media(m) || c.len() < 1e-4 {
                 continue;
             }
-            let Some(data) = pcm(m, denoise_of(tr)) else {
+            let Some(mut data) = pcm(m, denoise_of(tr)) else {
                 continue;
             };
             let (fi, fo) = c.fades();
+            let mut ms = c.media_at(c.src_in);
+            if c.rev == 1 {
+                // 逆さにした素材の、同じ範囲を前から読む
+                let dur = data.frames() as f64 / SR as f64;
+                ms = dur - (ms + c.len() * c.rate());
+                data = crate::pcm::reversed(&data);
+            }
+            // エンベロープ・無音にする範囲は in と同じ目盛り。クリップの頭からの秒に直す
+            let o = c.src_in;
+            let mut sil: Vec<(f64, f64)> = c
+                .sil
+                .iter()
+                .map(|r| (r[0].min(r[1]) - o, r[0].max(r[1]) - o))
+                .collect();
+            sil.sort_by(|a, b| a.0.total_cmp(&b.0));
             items.push(Item {
                 id: c.id.clone(),
                 track: tracks
@@ -247,13 +429,47 @@ impl Mix {
                     .unwrap_or(usize::MAX),
                 start: c.start,
                 len: c.len(),
-                ms: c.media_at(c.src_in),
+                ms,
                 rate: c.rate(),
                 gain: 10f64.powf(c.vol.unwrap_or(0.0) / 20.0) as f32,
                 fi,
                 fo,
                 pcm: data,
+                ed: ClipEdit {
+                    env: c.env.iter().map(|k| (k.t - o, k.v)).collect(),
+                    fic: Curve::parse(c.fic.as_deref()),
+                    foc: Curve::parse(c.foc.as_deref()),
+                    sil,
+                    xh: c.xa.unwrap_or(0.0),
+                    xt: 0.0,
+                    ch: Ch::parse(c.ch.as_deref()),
+                },
             });
+        }
+        // クロスフェード：xh に入れておいた長さを、前のクリップ（同じトラックで、終わりがこのクリップの頭）と分ける
+        let sr = SR as f64;
+        for bi in 0..items.len() {
+            let d = items[bi].ed.xh;
+            items[bi].ed.xh = 0.0;
+            if d.is_nan() || d <= 0.0 {
+                continue;
+            }
+            let b = &items[bi];
+            let Some(ai) = (0..items.len()).find(|&i| {
+                i != bi
+                    && items[i].track == b.track
+                    && (items[i].start + items[i].len - b.start).abs() < 1e-3
+            }) else {
+                continue;
+            };
+            let a = &items[ai];
+            let a_tail = (a.pcm.frames() as f64 / sr - (a.ms + a.len * a.rate)) / a.rate;
+            let b_head = b.ms / b.rate;
+            let d = xfade_len(d, a.len, b.len, a_tail, b_head);
+            if d > 1e-4 {
+                items[ai].ed.xt = d / 2.0;
+                items[bi].ed.xh = d / 2.0;
+            }
         }
         let master = db_gain(p.master.as_ref().and_then(|m| m.vol).unwrap_or(0.0));
         let master_fx = p.master.as_ref().map(|m| specs(&m.fx)).unwrap_or_default();
@@ -443,8 +659,8 @@ impl Mixer {
         }
         let mut used = vec![];
         for (idx, it) in mix.items.iter().enumerate() {
-            let a = f0.max((it.start * sr).ceil() as i64);
-            let b = f1.min(((it.start + it.len) * sr).ceil() as i64);
+            let a = f0.max(((it.start - it.ed.xh) * sr).ceil() as i64);
+            let b = f1.min(((it.start + it.len + it.ed.xt) * sr).ceil() as i64);
             if b <= a {
                 continue;
             }
@@ -469,8 +685,9 @@ impl Mixer {
                 }
                 for f in a..b {
                     let s = f as f64 / sr - it.start;
-                    let g = it.gain * it.env(s);
+                    let g = it.gain_at(s);
                     let (l, r) = v.w.next(&it.pcm);
+                    let (l, r) = it.ed.ch.map(l, r);
                     let k = ((f - f0) * 2) as usize;
                     dst[k] += l * g;
                     dst[k + 1] += r * g;
@@ -480,8 +697,9 @@ impl Mixer {
             } else {
                 for f in a..b {
                     let s = f as f64 / sr - it.start;
-                    let g = it.gain * it.env(s);
+                    let g = it.gain_at(s);
                     let (l, r) = it.pcm.at((it.ms + s) * sr);
+                    let (l, r) = it.ed.ch.map(l, r);
                     let k = ((f - f0) * 2) as usize;
                     dst[k] += l * g;
                     dst[k + 1] += r * g;
@@ -572,6 +790,7 @@ impl Mixer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use matsuko_core::keyframes::Kf;
     use matsuko_core::model::{Auto, Bus, Clip, Master, Send, Track};
 
     /// 素材の i フレーム目が i / 100000 の音（左右同じ）
@@ -918,5 +1137,80 @@ mod tests {
         let mut c = vec![0.0; 4800 * 2];
         m.render(14400, &mut c);
         assert!(c.iter().all(|v| *v == 0.0));
+    }
+
+    #[test]
+    fn envelope_silence_and_curves() {
+        let mut p = project();
+        let mut c = clip("a", "A1", 0.0, 0.0, 4.0);
+        c.env = vec![
+            Kf {
+                t: 0.0,
+                v: 0.0,
+                e: None,
+            },
+            Kf {
+                t: 4.0,
+                v: -20.0,
+                e: None,
+            },
+        ];
+        c.sil = vec![[3.0, 3.5]];
+        c.fin = Some(1.0);
+        c.fic = Some("slow".into());
+        p.clips.push(c);
+        let out = render(&p, ones(10.0), 4.0);
+        assert!((at(&out, 2.0).0 - 10f32.powf(-0.5)).abs() < 1e-3);
+        assert!((at(&out, 0.5).0 - 0.25 * 10f32.powf(-2.5 / 20.0)).abs() < 1e-3);
+        assert!(at(&out, 3.25).0.abs() < 1e-6);
+        assert!((at(&out, 2.9).0 - 10f32.powf(-14.5 / 20.0)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn reverse_and_channels() {
+        let mut p = project();
+        let mut c = clip("a", "A1", 0.0, 1.0, 3.0);
+        c.rev = 1;
+        p.clips.push(c);
+        let out = render(&p, ramp(10.0), 2.0);
+        // 頭は素材の 3 秒、終わり近くは 1 秒あたり
+        assert!((at(&out, 0.0).0 - 1.44).abs() < 1e-3);
+        assert!((at(&out, 1.9).0 - 0.528).abs() < 1e-3);
+
+        let lr = Arc::new(Pcm::from_vec(
+            (0..SR as usize * 2).flat_map(|_| [1.0, 0.0]).collect(),
+        ));
+        for (m, want) in [
+            ("mono", (0.5, 0.5)),
+            ("swap", (0.0, 1.0)),
+            ("r", (0.0, 0.0)),
+        ] {
+            let mut p = project();
+            let mut c = clip("a", "A1", 0.0, 0.0, 1.0);
+            c.ch = Some(m.into());
+            p.clips.push(c);
+            assert_eq!(at(&render(&p, lr.clone(), 1.0), 0.5), want, "{m}");
+        }
+    }
+
+    #[test]
+    fn crossfade_overlaps_the_cut_with_equal_power() {
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 0.0, 2.0));
+        let mut b = clip("b", "A1", 2.0, 4.0, 6.0);
+        b.xa = Some(1.0);
+        p.clips.push(b);
+        let out = render(&p, ones(10.0), 3.0);
+        assert!((at(&out, 1.4).0 - 1.0).abs() < 1e-3);
+        assert!((at(&out, 2.0).0 - std::f32::consts::SQRT_2).abs() < 1e-3);
+        assert!((at(&out, 2.6).0 - 1.0).abs() < 1e-3);
+        // 前のクリップの後ろに素材が足りなければ、その分だけ短くする（ここでは素材の終わりまで 0.2 秒 → 0.4 秒）
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 7.8, 9.8));
+        let mut b = clip("b", "A1", 2.0, 4.0, 6.0);
+        b.xa = Some(1.0);
+        p.clips.push(b);
+        let m = Mix::build(&p, |_, _| Some(ones(10.0)));
+        assert!((m.items[0].ed.xt - 0.2).abs() < 1e-6 && (m.items[1].ed.xh - 0.2).abs() < 1e-6);
     }
 }

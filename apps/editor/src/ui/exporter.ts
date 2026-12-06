@@ -114,7 +114,7 @@ export function splitSpeedClips(clips,fps){var out=[];
     var g=speedSegments(c,fpsNum(fps));
     g.forEach(function(q,i){var o=JSON.parse(JSON.stringify(c));if(g.length>1)o.id=c.id+'~v'+i;o.start=c.start+(q[0]-c.in);o.in=q[0];o.out=q[1];o.ms=+q[2].toFixed(6);o.rate=+q[3].toFixed(6);
       delete o.spd;delete o.sa;if(o.kf){delete o.kf.spd;if(!Object.keys(o.kf).length)delete o.kf;}
-      if(i)delete o.fin,delete o.xin;if(i<g.length-1)delete o.fout;out.push(o);});});
+      if(i)delete o.fin,delete o.xin,delete o.xa;if(i<g.length-1)delete o.fout;out.push(o);});});
   return out;}
 export function deskStart(j){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920,H=+wh[1]||1080,to=set.to!=null?set.to:progDur();
   var proj=forDisk(),SP=splitSpeedClips(P.clips,set.fps),CL=set.audio?SP:splitFxClips(SP,set.fps);proj.clips=JSON.parse(JSON.stringify(CL));

@@ -16,6 +16,7 @@ pub mod loud;
 pub mod mix;
 pub mod pcm;
 pub mod render;
+pub mod spec;
 pub mod stretch;
 
 pub use mix::{Item, Mix, Mixer};

@@ -15,6 +15,8 @@ import { C, M, P, T, cEnd, cLen, fades, gainFrac, hasFx, progDur } from '../proj
 import { S } from '../state';
 import { A, TRI, btn, diamond, filmStyle, fsec, h, ibtn, ic, kv, mmss, ph, playBtn, sel, tabs, tc, waveOf } from '../util';
 import { mark, saveP } from '../store';
+import { clipLin, xfMap } from '../clipEdit';
+import { envDb } from '../../core/clipAudio';
 import { E, TST, audible, redrawProg, sync, trPairs } from '../engine';
 import { TRANSITIONS, transitionById } from '../transitions';
 import { BLEND_MODES } from '../../core/blend';
@@ -61,13 +63,22 @@ export function clipHtml(c,r,pps){var m=c.m?M(c.m):null,on=S.sel.indexOf(c.id)>=
     if(c.type==='adj')return '<div class="ci adj'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'line-height:'+(r.h-2)+'px">'+nm+tm+'</div>';
     return '<div class="ci video'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+(cc?'border-color:'+cc+';':'')+'"><div class="chd"'+(cc?' style="background:'+cc+';color:#1a1a1a"':'')+'>'+fx+nm+spdTag(c)+(c.link?'<span class="lnk" aria-hidden="true">⛓</span>':'')+'</div>'+(r.h>=40?'<div class="fm" style="'+filmStyle(m)+'"></div>':'')+tm+'</div>';}
   var k=m&&m.k==='音声'?'bgm':m&&m.k==='テイク'?'na':'wave',fill={wave:'#cfe9ff',bgm:'#c4f5e4',na:'#e4dafc'}[k];
-  return '<div class="ci '+k+' snd'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'">'+(m&&m.k!=='画像'?waveOf(m,mediaAt(c,c.in),mediaAt(c,c.out),Math.max(4,Math.round(w)),fill,{gain:Math.pow(10,(c.vol||0)/20),fades:fades(c)}):'')+'<span class="cl">'+nm+spdTag(c)+(c.vol?'　'+(c.vol>0?'+':'')+(+c.vol).toFixed(1)+' dB':'')+'</span>'+gainHtml(c,w,r.h-2,pps,tr.lock)+tm+'</div>';}
+  return '<div class="ci '+k+' snd'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'">'+(m&&m.k!=='画像'?waveOf(m,mediaAt(c,c.in),mediaAt(c,c.out),Math.max(4,Math.round(w)),fill,waveOpt(c)):'')+'<span class="cl">'+nm+spdTag(c)+(c.vol?'　'+(c.vol>0?'+':'')+(+c.vol).toFixed(1)+' dB':'')+'</span>'+gainHtml(c,w,r.h-2,pps,tr.lock)+tm+'</div>';}
+/* 波形に、音の編集（音量・エンベロープ・フェード・無音化・クロスフェード・チャンネル・逆再生）を映す */
+export function waveOpt(c){var L=cLen(c),x=xfMap()[c.id];return {gf:function(u){return clipLin(c,u*L);},gk:JSON.stringify([c.vol,c.fin,c.fout,c.fic,c.foc,c.env,c.sil,x,L]),ch:c.ch,rev:c.rev};}
+/* エンベロープ（黄色の線）と無音化の範囲（斜線） */
+function envSvg(c,w,hh,pps){var o='';
+  (c.sil||[]).forEach(function(r){var a=(Math.min(r[0],r[1])-c.in)*pps,b=(Math.max(r[0],r[1])-c.in)*pps;a=Math.max(0,a);b=Math.min(w,b);if(b>a)o+='<rect class="silr" x="'+a.toFixed(1)+'" y="0" width="'+(b-a).toFixed(1)+'" height="'+hh+'"/>';});
+  if(c.env&&c.env.length){var pts=[],n=Math.max(2,Math.min(400,Math.round(w/3)));for(var i=0;i<=n;i++){var px=w*i/n,db=(c.vol||0)+envDb(c.env,c.in+px/pps);pts.push(px.toFixed(1)+','+(gainFrac(db)*hh).toFixed(1));}
+    o+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="#ffd60a" stroke-width="1.2"/>';
+    c.env.forEach(function(k){var px=(k.t-c.in)*pps;if(px>=-1&&px<=w+1)o+='<circle cx="'+px.toFixed(1)+'" cy="'+(gainFrac((c.vol||0)+k.v)*hh).toFixed(1)+'" r="2.2" fill="#ffd60a"/>';});}
+  return o?'<svg class="gl" width="'+w.toFixed(1)+'" height="'+hh+'" aria-hidden="true">'+o+'</svg>':'';}
 /* ゲインライン（白い線：上下にドラッグで音量）と、フェードのハンドル（上の角の四角：左右にドラッグ） */
 export function gainHtml(c,w,hh,pps,lk){if(w<10||hh<12)return '';var f=fades(c),xi=f[0]*pps,xo=w-f[1]*pps,gy=Math.round(gainFrac(c.vol)*hh*10)/10,o='';
   var line=(xi>0?'0,'+hh+' ':'')+xi.toFixed(1)+','+gy+' '+xo.toFixed(1)+','+gy+(xo<w?' '+w.toFixed(1)+','+hh:'');
   if(xi>0)o+='<polygon points="0,0 '+xi.toFixed(1)+',0 '+xi.toFixed(1)+','+gy+' 0,'+hh+'"/>';
   if(xo<w)o+='<polygon points="'+xo.toFixed(1)+',0 '+w.toFixed(1)+',0 '+w.toFixed(1)+','+hh+' '+xo.toFixed(1)+','+gy+'"/>';
-  var s='<svg class="gl" width="'+w.toFixed(1)+'" height="'+hh+'" aria-hidden="true"><g fill="rgba(0,0,0,.32)">'+o+'</g><polyline points="'+line+'" fill="none" stroke="#fff" stroke-width="1.2"/></svg>';
+  var s='<svg class="gl" width="'+w.toFixed(1)+'" height="'+hh+'" aria-hidden="true"><g fill="rgba(0,0,0,.32)">'+o+'</g><polyline points="'+line+'" fill="none" stroke="#fff" stroke-width="1.2"'+(c.env&&c.env.length?' stroke-opacity=".35"':'')+'/></svg>'+envSvg(c,w,hh,pps);
   if(lk)return s;
   return s+'<span class="gln" data-gain data-cid="'+c.id+'" style="left:'+xi.toFixed(1)+'px;width:'+Math.max(4,xo-xi).toFixed(1)+'px;top:'+(gy-4)+'px"></span>'+
     '<span class="fhd" data-fade="in" data-cid="'+c.id+'" style="left:'+Math.max(0,Math.min(w-10,xi-5)).toFixed(1)+'px"></span><span class="fhd" data-fade="out" data-cid="'+c.id+'" style="left:'+Math.max(0,Math.min(w-10,xo-5)).toFixed(1)+'px"></span>';}
@@ -81,6 +92,9 @@ export function tlInner(){var pps=S.pps||10,dur=progDur(),b=document.querySelect
   trPairs().forEach(function(q){var r=ROWS.filter(function(x){return x.id===q.tr;})[0],d=transitionById(q.k);if(!r||!d)return;var on=S.sel.indexOf(q.b.id)>=0;
     var lk=T(q.tr)&&T(q.tr).lock;
     cl+='<div class="trx'+(on?' on':'')+(lk?' lkd':'')+'" data-trx="'+q.b.id+'" style="left:'+(q.w0*pps).toFixed(1)+'px;width:'+Math.max(6,q.d*pps).toFixed(1)+'px;top:'+(r.y+1)+'px;height:'+(r.h-2)+'px" title="'+h(d.name)+'　'+q.d.toFixed(2)+' 秒">'+(lk?'':'<span class="tre l" data-tre="l"></span><span class="tre r" data-tre="r"></span>')+'</div>';});
+  /* 音声のクロスフェード：つなぎ目をまたぐ X の帯 */
+  var xm=xfMap();P.clips.forEach(function(c){var x=xm[c.id];if(!x||!(x.xh>0))return;var r=ROWS.filter(function(z){return z.id===c.tr;})[0];if(!r)return;var wx=2*x.xh*pps;
+    cl+='<div class="axf" style="left:'+((c.start-x.xh)*pps).toFixed(1)+'px;width:'+wx.toFixed(1)+'px;top:'+(r.y+1)+'px;height:'+(r.h-2)+'px" title="クロスフェード　'+(2*x.xh).toFixed(2)+' 秒"><svg width="100%" height="100%" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L10 10M0 10L10 0" stroke="#fff" stroke-opacity=".7" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"/></svg></div>';});
   var step=tickStep(pps),lab='';for(var t=0;t*pps<W;t+=step)lab+='<div class="rl" style="left:'+(t*pps).toFixed(1)+'px">'+tc(t)+'</div>';
   var rng=P.pin!=null||P.pout!=null?'<div class="rng" style="left:'+((P.pin||0)*pps)+'px;width:'+(((P.pout!=null?P.pout:dur)-(P.pin||0))*pps)+'px" title="書き出し範囲"></div>':'',ph0=S.t.edit*pps;
   return '<div class="corner" data-time="edit">'+tc(S.t.edit)+'</div>'+

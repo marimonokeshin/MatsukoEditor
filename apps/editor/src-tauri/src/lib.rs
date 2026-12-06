@@ -137,6 +137,7 @@ pub fn run() {
             audio::audio_stop,
             audio::audio_pos,
             audio::audio_meters,
+            audio::audio_spec,
             rec::rec_devices,
             rec::rec_start,
             rec::rec_stop,

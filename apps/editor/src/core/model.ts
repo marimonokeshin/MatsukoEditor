@@ -138,6 +138,14 @@ export interface Clip {
   /** 音声のフェードイン・フェードアウトの長さ（秒） */
   fin?: number;
   fout?: number;
+  /** 段階 4（core/clipAudio.ts）：フェードの曲線、エンベロープ（in と同じ目盛りの秒・dB）、前のクリップとのクロスフェード（秒）、逆再生、チャンネル、無音にする範囲 */
+  fic?: string;
+  foc?: string;
+  env?: { t: number; v: number }[];
+  xa?: number;
+  rev?: number;
+  ch?: string;
+  sil?: [number, number][];
   /** テロップ：文字、種類（name / q / sub / credit）、大きさ（小 / 中 / 大） */
   label?: string;
   st?: string;
