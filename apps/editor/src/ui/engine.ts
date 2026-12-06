@@ -9,7 +9,7 @@ import { HOST } from './desktop';
 import { bufFor, bufOn, bufPlay, stopOtherSrc } from './audioBuf';
 import { syncPlayBtn } from './source';
 import { naFollow, naOn, naPlay, naStop, naSync } from './nativeAudio';
-import { mixAt, trackIn, webMeterReset } from './webMix';
+import { fxInit, mixAt, trackIn, webMeterReset } from './webMix';
 import { X } from './exporter';
 import { toast } from './menus';
 import { PREF } from './prefs';
@@ -31,7 +31,7 @@ import { drawShape, shapeRect } from './shapes';
    要素（video / audio）はクリップごとに作り、再生位置の近くのものだけを残す。
    ================================================================ */
 export var E;
-export function audioInit(){if(E.ctx)return;try{var AC=window.AudioContext||window.webkitAudioContext;E.ctx=new AC();E.master=E.ctx.createGain();E.mon=E.ctx.createGain();E.master.connect(E.mon);E.mon.connect(E.ctx.destination);
+export function audioInit(){if(E.ctx)return;try{var AC=window.AudioContext||window.webkitAudioContext;E.ctx=new AC();E.master=E.ctx.createGain();E.out=E.ctx.createGain();E.mon=E.ctx.createGain();E.master.connect(E.out);E.out.connect(E.mon);E.mon.connect(E.ctx.destination);fxInit();
   Object.keys(E.els).forEach(function(id){route(E.els[id]);});}catch(e){E.ctx=null;}}
 export function route(e){if(!E.ctx||e._routed||!e._audio)return;try{var s=E.ctx.createMediaElementSource(e),g=E.ctx.createGain();s.connect(g);g.connect(E.master);e._g=g;e._routed=1;}catch(x){}}
 /* ブラウザ版のミキサー：クリップの音を、そのトラックの入り口へ（webMix.ts） */

@@ -6,6 +6,10 @@
 //! ミキサー（段階 2）：クリップの音 → トラック（音量・パン・オートメーション）→ 出力先のバス（なければマスター）。
 //! センドは、トラックのフェーダーの後の音を、その量だけバスへも送る。バス（音量・パン・ミュート）→ マスター（音量）。
 //! パンはステレオのバランス（中央で両方 1。片側へ振ると反対側を下げる）。
+//!
+//! エフェクト（段階 3）：トラック・バスはフェーダーの前、マスターはフェーダーの後にかける。
+//! ノイズ除去は、そのトラックのクリップの素材を、先に処理したものに替える（`pcm` に強さを渡す）。
+//! ダッキングのきっかけは、そのトラックのフェーダーの後の音。
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -14,6 +18,7 @@ use matsuko_core::keyframes::{interp, Kf};
 use matsuko_core::model::{ClipType, Media, Project, TrackKind};
 use matsuko_core::timeline::audible;
 
+use crate::fx::{Chain, Spec};
 use crate::pcm::{Pcm, SR};
 use crate::stretch::Wsola;
 
@@ -87,6 +92,8 @@ pub struct Strip {
     pub out: Option<usize>,
     pub sends: Vec<(usize, f32)>,
     pub mute: bool,
+    /// エフェクト（ノイズ除去は含めない）
+    pub fx: Vec<Spec>,
 }
 
 impl Strip {
@@ -117,8 +124,9 @@ pub struct Mix {
     pub items: Vec<Item>,
     pub tracks: Vec<Strip>,
     pub buses: Vec<Strip>,
-    /// マスターの音量（倍）
+    /// マスターの音量（倍）とエフェクト
     pub master: f32,
+    pub master_fx: Vec<Spec>,
 }
 
 impl Default for Mix {
@@ -128,6 +136,7 @@ impl Default for Mix {
             tracks: vec![],
             buses: vec![],
             master: 1.0,
+            master_fx: vec![],
         }
     }
 }
@@ -140,9 +149,26 @@ pub fn audible_media(m: &Media) -> bool {
         && !(m.k == "映像" && m.no_audio == 1)
 }
 
+/// 使うエフェクト（止めているもの・ノイズ除去は除く）
+fn specs(fx: &[matsuko_core::model::Fx]) -> Vec<Spec> {
+    fx.iter()
+        .filter(|f| f.k != "dn")
+        .filter_map(Spec::from_model)
+        .collect()
+}
+/// トラックのノイズ除去の強さ（%。なければ None）
+pub fn denoise_of(t: &matsuko_core::model::Track) -> Option<u8> {
+    t.fx.iter()
+        .filter(|f| f.k == "dn")
+        .find_map(Spec::from_model)
+        .map(|s| s.get("st").round() as u8)
+        .filter(|&v| v > 0)
+}
+
 impl Mix {
-    /// プロジェクトから作る。`pcm` は素材の音を返す（読めない素材は None で、鳴らさない）
-    pub fn build(p: &Project, mut pcm: impl FnMut(&Media) -> Option<Arc<Pcm>>) -> Self {
+    /// プロジェクトから作る。`pcm` は素材の音を返す（読めない素材は None で、鳴らさない）。
+    /// 2 つ目はノイズ除去の強さ（%）。そのトラックにノイズ除去があるときだけ Some
+    pub fn build(p: &Project, mut pcm: impl FnMut(&Media, Option<u8>) -> Option<Arc<Pcm>>) -> Self {
         let buses: Vec<Strip> = p
             .buses
             .iter()
@@ -151,11 +177,12 @@ impl Mix {
                 vol: b.vol.unwrap_or(0.0),
                 pan: b.pan.unwrap_or(0.0),
                 mute: b.mute,
+                fx: specs(&b.fx),
                 ..Default::default()
             })
             .collect();
         let bus = |id: &str| buses.iter().position(|b| b.id == id);
-        let tracks: Vec<Strip> = p
+        let mut tracks: Vec<Strip> = p
             .tracks
             .iter()
             .filter(|t| t.kind == TrackKind::Audio)
@@ -175,9 +202,27 @@ impl Mix {
                         .filter(|s| s.1 > 0.0)
                         .collect(),
                     mute: !audible(p, t),
+                    fx: specs(&t.fx),
                 }
             })
             .collect();
+        // ダッキングのきっかけのトラック
+        let ids: Vec<String> = tracks.iter().map(|t| t.id.clone()).collect();
+        for t in p.tracks.iter().filter(|t| t.kind == TrackKind::Audio) {
+            let Some(st) = tracks.iter_mut().find(|s| s.id == t.id) else {
+                continue;
+            };
+            for s in st.fx.iter_mut() {
+                let k =
+                    t.fx.iter()
+                        .find(|f| f.id == s.id)
+                        .and_then(|f| f.key.as_deref());
+                s.key = k
+                    .and_then(|k| ids.iter().position(|i| i == k))
+                    .filter(|&i| ids[i] != t.id);
+            }
+            st.fx.retain(|s| s.kind != "duck" || s.key.is_some());
+        }
         let mut items = vec![];
         for c in &p.clips {
             let Some(tr) = p.track(&c.tr) else { continue };
@@ -190,7 +235,9 @@ impl Mix {
             if !audible_media(m) || c.len() < 1e-4 {
                 continue;
             }
-            let Some(data) = pcm(m) else { continue };
+            let Some(data) = pcm(m, denoise_of(tr)) else {
+                continue;
+            };
             let (fi, fo) = c.fades();
             items.push(Item {
                 id: c.id.clone(),
@@ -209,11 +256,13 @@ impl Mix {
             });
         }
         let master = db_gain(p.master.as_ref().and_then(|m| m.vol).unwrap_or(0.0));
+        let master_fx = p.master.as_ref().map(|m| specs(&m.fx)).unwrap_or_default();
         Self {
             items,
             tracks,
             buses,
             master,
+            master_fx,
         }
     }
 }
@@ -237,8 +286,17 @@ pub struct Mixer {
     voices: HashMap<usize, Voice>,
     tbuf: Vec<Vec<f32>>,
     bbuf: Vec<Vec<f32>>,
+    /// トラックのフェーダーの後の音（ダッキングのきっかけ）
+    tpost: Vec<Vec<f32>>,
     post: Vec<f32>,
     peaks: Peaks,
+    /// エフェクト（トラック・バスの id ごと）。マスター
+    chains: HashMap<String, Chain>,
+    mchain: Chain,
+    /// 前に混ぜた区間の終わり（続いていなければ、エフェクトの残響を消す）
+    next: Option<i64>,
+    /// トラックを処理する順（ダッキングのあるトラックは後）
+    order: Vec<usize>,
 }
 
 fn peak(buf: &[f32], pk: &mut [f32; 2]) {
@@ -299,8 +357,13 @@ impl Mixer {
             voices: HashMap::new(),
             tbuf: vec![],
             bbuf: vec![],
+            tpost: vec![],
             post: vec![],
             peaks: Peaks::default(),
+            chains: HashMap::new(),
+            mchain: Chain::default(),
+            next: None,
+            order: vec![],
         };
         m.set_mix(mix);
         m
@@ -317,7 +380,23 @@ impl Mixer {
             master: [0.0; 2],
         };
         self.tbuf.resize(mix.tracks.len(), vec![]);
+        self.tpost.resize(mix.tracks.len(), vec![]);
         self.bbuf.resize(mix.buses.len(), vec![]);
+        let mut old = std::mem::take(&mut self.chains);
+        for s in mix.tracks.iter().chain(&mix.buses) {
+            if s.fx.is_empty() {
+                continue;
+            }
+            let mut c = old.remove(&s.id).unwrap_or_default();
+            c.update(&s.fx);
+            self.chains.insert(s.id.clone(), c);
+        }
+        self.mchain.update(&mix.master_fx);
+        let duck = |s: &Strip| s.fx.iter().any(|f| f.key.is_some());
+        self.order = (0..mix.tracks.len())
+            .filter(|&i| !duck(&mix.tracks[i]))
+            .chain((0..mix.tracks.len()).filter(|&i| duck(&mix.tracks[i])))
+            .collect();
         self.mix = mix;
         self.voices.clear();
     }
@@ -353,6 +432,11 @@ impl Mixer {
         let t0 = f0 as f64 / sr;
         let mix = self.mix.clone();
         let len = out.len();
+        if self.next != Some(f0) {
+            self.chains.values_mut().for_each(Chain::reset);
+            self.mchain.reset();
+        }
+        self.next = Some(f1);
         let mut active = vec![false; mix.tracks.len()];
         for b in self.tbuf.iter_mut().chain(self.bbuf.iter_mut()) {
             b.resize(len, 0.0);
@@ -410,25 +494,41 @@ impl Mixer {
         let mut bactive = vec![false; mix.buses.len()];
         let mut post = std::mem::take(&mut self.post);
         post.resize(len, 0.0);
-        for (ti, st) in mix.tracks.iter().enumerate() {
-            if !active[ti] || st.mute {
+        for &ti in &self.order {
+            let st = &mix.tracks[ti];
+            let mut tp = std::mem::take(&mut self.tpost[ti]);
+            tp.resize(len, 0.0);
+            let chain = self.chains.get_mut(&st.id);
+            let tails = chain.as_ref().is_some_and(|c| c.tails());
+            if st.mute || (!active[ti] && !tails) {
+                tp.fill(0.0);
+                self.tpost[ti] = tp;
                 continue;
             }
-            apply(st, &self.tbuf[ti], &mut post, t0, false, 1.0);
-            peak(&post, &mut self.peaks.tracks[ti].1);
+            if !active[ti] {
+                self.tbuf[ti].fill(0.0);
+            }
+            if let Some(c) = chain {
+                let tpost = &self.tpost;
+                c.run(&mut self.tbuf[ti], |k| {
+                    tpost.get(k).map(|v| &v[..]).filter(|v| v.len() == len)
+                });
+            }
+            apply(st, &self.tbuf[ti], &mut tp, t0, false, 1.0);
+            peak(&tp, &mut self.peaks.tracks[ti].1);
             let mut send = |bi: usize, g: f32, bbuf: &mut Vec<Vec<f32>>| {
                 if !bactive[bi] {
                     bactive[bi] = true;
                     bbuf[bi].fill(0.0);
                 }
-                for (d, s) in bbuf[bi].iter_mut().zip(&post) {
+                for (d, s) in bbuf[bi].iter_mut().zip(&tp) {
                     *d += s * g;
                 }
             };
             match st.out {
                 Some(bi) => send(bi, 1.0, &mut self.bbuf),
                 None => {
-                    for (d, s) in out.iter_mut().zip(&post) {
+                    for (d, s) in out.iter_mut().zip(&tp) {
                         *d += s;
                     }
                 }
@@ -436,10 +536,19 @@ impl Mixer {
             for &(bi, g) in &st.sends {
                 send(bi, g, &mut self.bbuf);
             }
+            self.tpost[ti] = tp;
         }
         for (bi, st) in mix.buses.iter().enumerate() {
-            if !bactive[bi] || st.mute {
+            let chain = self.chains.get_mut(&st.id);
+            let tails = chain.as_ref().is_some_and(|c| c.tails());
+            if st.mute || (!bactive[bi] && !tails) {
                 continue;
+            }
+            if !bactive[bi] {
+                self.bbuf[bi].fill(0.0);
+            }
+            if let Some(c) = chain {
+                c.run(&mut self.bbuf[bi], |_| None);
             }
             apply(st, &self.bbuf[bi], &mut post, t0, false, 1.0);
             peak(&post, &mut self.peaks.buses[bi].1);
@@ -451,6 +560,9 @@ impl Mixer {
             for v in out.iter_mut() {
                 *v *= mix.master;
             }
+        }
+        if !self.mchain.is_empty() {
+            self.mchain.run(out, |_| None);
         }
         peak(out, &mut self.peaks.master);
         self.post = post;
@@ -509,7 +621,7 @@ mod tests {
         }
     }
     fn render(p: &Project, pcm: Arc<Pcm>, sec: f64) -> Vec<f32> {
-        let mut m = Mixer::new(Arc::new(Mix::build(p, |_| Some(pcm.clone()))));
+        let mut m = Mixer::new(Arc::new(Mix::build(p, |_, _| Some(pcm.clone()))));
         let mut out = vec![0.0; (sec * SR as f64) as usize * 2];
         m.render(0, &mut out);
         out
@@ -553,7 +665,7 @@ mod tests {
         p.clips.push(clip("b", "A2", 0.0, 0.0, 1.0));
         let pcm = ramp(2.0);
         let ids = |p: &Project| -> Vec<String> {
-            Mix::build(p, |_| Some(pcm.clone()))
+            Mix::build(p, |_, _| Some(pcm.clone()))
                 .items
                 .into_iter()
                 .map(|i| i.id)
@@ -575,7 +687,10 @@ mod tests {
         p.clips.push(clip("a", "A1", 0.0, 0.0, 2.0));
         p.tracks[1].vol = Some(-6.0);
         p.tracks[1].pan = Some(50.0);
-        p.master = Some(Master { vol: Some(-6.0) });
+        p.master = Some(Master {
+            vol: Some(-6.0),
+            ..Default::default()
+        });
         let (l, r) = at(&render(&p, ones(3.0), 2.0), 1.0);
         let g = 0.501187 * 0.501187;
         assert!((l - g * 0.5).abs() < 1e-4, "{l}");
@@ -651,7 +766,7 @@ mod tests {
           "clips":[{"id":"a","tr":"A1","type":"media","start":0,"in":0,"out":1,"m":"m"}],
           "buses":[{"id":"B1","name":"声","vol":-2,"pan":null,"mute":false}],"master":{"vol":-1}}"#;
         let p: Project = serde_json::from_str(j).unwrap();
-        let m = Mix::build(&p, |_| Some(ones(2.0)));
+        let m = Mix::build(&p, |_, _| Some(ones(2.0)));
         assert_eq!(m.tracks[0].out, Some(0));
         assert_eq!(m.tracks[0].sends.len(), 1);
         assert_eq!(m.tracks[0].au_vol.len(), 2);
@@ -665,7 +780,7 @@ mod tests {
         let mut p = project();
         p.clips.push(clip("a", "A1", 0.0, 0.0, 1.0));
         p.tracks[1].pan = Some(-100.0);
-        let mut m = Mixer::new(Arc::new(Mix::build(&p, |_| Some(ones(2.0)))));
+        let mut m = Mixer::new(Arc::new(Mix::build(&p, |_, _| Some(ones(2.0)))));
         let mut out = vec![0.0; 1024];
         m.render(0, &mut out);
         let pk = m.take_peaks();
@@ -701,7 +816,7 @@ mod tests {
                 .map(|i| ((i / 2) as f32 * 0.0123).sin() * 0.4)
                 .collect(),
         ));
-        let mix = Arc::new(Mix::build(&p, |_| Some(pcm.clone())));
+        let mix = Arc::new(Mix::build(&p, |_, _| Some(pcm.clone())));
         let mut one = vec![0.0; n * 2];
         Mixer::new(mix.clone()).render(0, &mut one);
         let mut m = Mixer::new(mix);
@@ -711,5 +826,97 @@ mod tests {
         }
         assert!(one.iter().zip(&blk).all(|(a, b)| (a - b).abs() < 1e-5));
         assert!(one.iter().any(|v| v.abs() > 0.1));
+    }
+
+    fn fx(id: &str, k: &str, kv: &[(&str, f64)]) -> matsuko_core::model::Fx {
+        let mut f = matsuko_core::model::Fx {
+            id: id.into(),
+            k: k.into(),
+            ..Default::default()
+        };
+        for (a, b) in kv {
+            f.p.insert(a.to_string(), (*b).into());
+        }
+        f
+    }
+
+    #[test]
+    fn ducking_follows_the_key_track() {
+        let mut p = project();
+        p.clips.push(clip("v", "A1", 1.0, 0.0, 1.0));
+        p.clips.push(clip("m", "A2", 0.0, 0.0, 3.0));
+        let mut d = fx("d", "duck", &[("am", -12.0), ("at", 5.0), ("re", 50.0)]);
+        d.key = Some("A1".into());
+        p.tracks[2].fx.push(d);
+        let out = render(&p, ones(5.0), 3.0);
+        // A2 だけ：1。A1 が鳴る間：A1 の 1 ＋ A2 が −12 dB
+        assert!((at(&out, 0.5).0 - 1.0).abs() < 1e-3);
+        assert!(
+            (at(&out, 1.8).0 - (1.0 + 0.2512)).abs() < 0.01,
+            "{}",
+            at(&out, 1.8).0
+        );
+        assert!((at(&out, 2.8).0 - 1.0).abs() < 0.01);
+        // 自分をきっかけにはできない
+        p.tracks[2].fx[0].key = Some("A2".into());
+        assert!(Mix::build(&p, |_, _| Some(ones(5.0))).tracks[1]
+            .fx
+            .is_empty());
+    }
+
+    #[test]
+    fn master_limiter_and_effect_tails() {
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 0.0, 0.5));
+        p.clips.push(clip("b", "A2", 0.0, 0.0, 0.5));
+        p.master = Some(Master {
+            fx: vec![fx("l", "lim", &[("ce", -6.0)])],
+            ..Default::default()
+        });
+        let out = render(&p, ones(2.0), 1.0);
+        let lim = 10f32.powf(-6.0 / 20.0);
+        assert!(out.iter().all(|v| v.abs() <= lim + 1e-6));
+        // ディレイ：クリップが終わってからも鳴る。止めると鳴らない
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 0.0, 0.1));
+        p.tracks[1]
+            .fx
+            .push(fx("e", "dly", &[("tm", 300.0), ("mx", 100.0), ("fb", 0.0)]));
+        let out = render(&p, ones(1.0), 1.0);
+        assert!((at(&out, 0.35).0 - 1.0).abs() < 1e-4);
+        p.tracks[1].fx[0].off = true;
+        let out = render(&p, ones(1.0), 1.0);
+        assert_eq!(at(&out, 0.35).0, 0.0);
+    }
+
+    #[test]
+    fn denoise_asks_for_the_processed_source() {
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 0.0, 1.0));
+        p.tracks[1].fx.push(fx("n", "dn", &[("st", 70.0)]));
+        let mut asked = vec![];
+        let m = Mix::build(&p, |_, d| {
+            asked.push(d);
+            Some(ones(1.0))
+        });
+        assert_eq!(asked, [Some(70)]);
+        // ノイズ除去は、トラックのエフェクトの列には入らない
+        assert!(m.tracks[0].fx.is_empty());
+    }
+
+    #[test]
+    fn seeking_clears_the_tails() {
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 0.0, 0.1));
+        p.tracks[1]
+            .fx
+            .push(fx("e", "dly", &[("tm", 300.0), ("mx", 100.0), ("fb", 0.0)]));
+        let mut m = Mixer::new(Arc::new(Mix::build(&p, |_, _| Some(ones(1.0)))));
+        let mut b = vec![0.0; 4800 * 2];
+        m.render(0, &mut b);
+        // 0.3 秒のところへ飛ぶと、やまびこは鳴らない
+        let mut c = vec![0.0; 4800 * 2];
+        m.render(14400, &mut c);
+        assert!(c.iter().all(|v| *v == 0.0));
     }
 }

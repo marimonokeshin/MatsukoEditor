@@ -714,6 +714,18 @@ html.touch .kd::before{content:'';position:absolute;inset:-6px}
 .mxat{font-size:9px;margin-left:4px;padding:0 4px;vertical-align:1px;border-radius:3px;background:#f0a43b;color:#222}
 .mxpan{height:30px;flex:none}
 .mxslot.dis{cursor:default;opacity:.6}
+button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:left;cursor:pointer}
+.mxslot.fx{justify-content:flex-start}.mxslot.fx .nm{overflow:hidden;text-overflow:ellipsis}
+.mxslot .p{width:6px;height:6px;flex:none;border-radius:50%;background:var(--ok)}
+.mxslot.off .p{background:var(--mu)}.mxslot.off .nm{color:var(--mu);text-decoration:line-through}
+.mxslot.on{box-shadow:inset 0 0 0 1px var(--ac);background:color-mix(in srgb,var(--ac) 22%,var(--bg3))}
+.mxeq{width:100%;height:auto;display:block;border-radius:4px;background:var(--bg0)}
+.mxeq .gd path{stroke:var(--dv);fill:none}.mxeq .fl{fill:var(--ac);fill-opacity:.12}.mxeq .ln{fill:none;stroke:var(--ac);stroke-width:2}
+.mxeq .pt circle{fill:var(--wt);stroke:var(--ac);stroke-width:2}.mxeq .lb text{fill:var(--mu);font-size:9px}
+.mxf.mxp{grid-template-columns:96px 1fr 64px;gap:6px}.mxp .v{text-align:right;color:var(--ac);font-variant-numeric:tabular-nums;font-size:11px}
+.mxnote{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px}
+.mxfoot{gap:6px;padding:10px 16px;border-top:1px solid var(--dv);flex:none}
+.b.dis{opacity:.4;pointer-events:none}
 .mxdbr{white-space:nowrap}
 .mxs .ms{display:flex;gap:3px}.mxs .ms button{width:20px;height:18px;padding:0;border:0;border-radius:3px;background:var(--bg4);color:var(--tx2);font-size:10px}
 .mxs .ms button[aria-pressed=true]{background:var(--ac);color:#fff}.mxs .ms button.solo[aria-pressed=true]{background:var(--wn);color:#222}

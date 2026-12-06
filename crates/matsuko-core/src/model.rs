@@ -66,6 +66,9 @@ pub struct Bus {
     pub pan: Option<f64>,
     #[serde(deserialize_with = "nd", skip_serializing_if = "std::ops::Not::not")]
     pub mute: bool,
+    /// エフェクト（上から順にかける。docs/audio-plan.md の段階 3）
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
+    pub fx: Vec<Fx>,
 }
 
 /// マスター
@@ -74,6 +77,26 @@ pub struct Bus {
 pub struct Master {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vol: Option<f64>,
+    /// マスターのエフェクトは、フェーダーの後にかける
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
+    pub fx: Vec<Fx>,
+}
+
+/// エフェクト：id・種類（eq・comp・lim・gate・dess・rev・dly・dn・duck）・止めているか・項目（fxdefs.json）。
+/// ダッキングの key は、きっかけにするトラックの id
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Fx {
+    #[serde(deserialize_with = "nd")]
+    pub id: String,
+    #[serde(deserialize_with = "nd")]
+    pub k: String,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "std::ops::Not::not")]
+    pub off: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    #[serde(flatten)]
+    pub p: serde_json::Map<String, serde_json::Value>,
 }
 
 /// センド：トラックの音（フェーダーの後）を、この量（dB）だけバスへも送る
@@ -146,6 +169,9 @@ pub struct Track {
     pub sends: Vec<Send>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub au: Option<Auto>,
+    /// エフェクト（上から順にかける。docs/audio-plan.md の段階 3）
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
+    pub fx: Vec<Fx>,
 }
 
 /// 素材

@@ -154,6 +154,8 @@ export interface Host {
     stop(): Promise<void>;
     pos(): Promise<number | null>;
     meters(): Promise<{ peaks: Record<string, [number, number]>; m: number | null; s: number | null; i: number | null } | null>;
+    /** 素材の準備（ノイズ除去の進み具合 dn：0〜1、残り left、失敗 error） */
+    onPrep(fn: (e: { dn?: number; left?: number; error?: string }) => void): Promise<() => void>;
   };
   /** 録音（M6）：マイクの音を WAV でプロジェクトフォルダーの「録音」に書く */
   rec: {
@@ -315,6 +317,7 @@ const host: Host = {
     stop: () => invoke('audio_stop'),
     pos: () => invoke('audio_pos'),
     meters: () => invoke('audio_meters'),
+    onPrep: (fn) => listen('audio-prep', (e) => fn(e.payload as Parameters<typeof fn>[0])),
   },
   seg: {
     start: (req) => invoke('seg_start', { req }),

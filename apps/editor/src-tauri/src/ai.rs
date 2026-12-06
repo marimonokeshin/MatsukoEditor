@@ -101,6 +101,22 @@ fn catalog() -> Vec<Component> {
             src: ORT_SRC,
         },
         Component {
+            id: "dfn",
+            name: "DeepFilterNet3",
+            desc: "対応：CPU　負荷：普通",
+            needs: &["ort"],
+            src: Some(Source {
+                url: "https://raw.githubusercontent.com/Rikorose/DeepFilterNet/main/models/DeepFilterNet3_onnx.tar.gz",
+                sha256: "c94d91f70911001c946e0fabb4aa9adc37045f45a03b56008cb0c8244cb63616",
+                size: 7_983_136,
+                members: &[
+                    ("tmp/export/enc.onnx", "enc.onnx"),
+                    ("tmp/export/erb_dec.onnx", "erb_dec.onnx"),
+                    ("tmp/export/df_dec.onnx", "df_dec.onnx"),
+                ],
+            }),
+        },
+        Component {
             id: "vit",
             name: "ViT（OpenCV）",
             desc: "対応：CPU　負荷：軽い",
@@ -435,8 +451,33 @@ async fn install(app: &AppHandle, c: &Component, cancel: &AtomicBool) -> Result<
     if s.members.is_empty() {
         std::fs::rename(&tmp, dir.join(model_file(c.id))).map_err(|e| e.to_string())?;
     } else {
-        // wheel（zip）から、ライブラリだけを取り出す
+        // wheel（zip）・tar.gz から、要るファイルだけを取り出す
         let r = (|| -> Result<(), String> {
+            if s.url.ends_with(".tar.gz") {
+                let gz = flate2::read::GzDecoder::new(
+                    std::fs::File::open(&tmp).map_err(|e| e.to_string())?,
+                );
+                let mut ar = tar::Archive::new(gz);
+                let mut found = 0;
+                for e in ar.entries().map_err(|e| e.to_string())? {
+                    let mut e = e.map_err(|e| e.to_string())?;
+                    let name = e
+                        .path()
+                        .map_err(|e| e.to_string())?
+                        .to_string_lossy()
+                        .to_string();
+                    if let Some((_, to)) = s.members.iter().find(|m| m.0 == name) {
+                        let mut buf = vec![];
+                        e.read_to_end(&mut buf).map_err(|e| e.to_string())?;
+                        std::fs::write(dir.join(to), buf).map_err(|e| e.to_string())?;
+                        found += 1;
+                    }
+                }
+                if found != s.members.len() {
+                    return Err("必要なファイルがそろっていません".into());
+                }
+                return Ok(());
+            }
             let mut z = zip::ZipArchive::new(std::fs::File::open(&tmp).map_err(|e| e.to_string())?)
                 .map_err(|e| e.to_string())?;
             for (from, to) in s.members {
@@ -456,6 +497,11 @@ async fn install(app: &AppHandle, c: &Component, cancel: &AtomicBool) -> Result<
 }
 
 /* ---------- 実行 ---------- */
+
+/// ONNX Runtime をインストールしてあるか
+pub fn ort_installed(app: &AppHandle) -> bool {
+    ai_root(app).join("ort").join(ORT_LIB).is_file()
+}
 
 static ENV: OnceLock<ort::environment::Environment> = OnceLock::new();
 
@@ -479,7 +525,15 @@ fn env(app: &AppHandle) -> Result<&'static ort::environment::Environment, String
 
 /// モデルを開く（CPU のスレッド数は、ほかの作業ができるよう 1 つ残す）
 pub fn session(app: &AppHandle, id: &str) -> Result<ort::session::Session, String> {
-    let model = ai_root(app).join(id).join(model_file(id));
+    session_file(app, id, model_file(id))
+}
+/// 部品の中の、名前を指定したモデルを開く
+pub fn session_file(
+    app: &AppHandle,
+    id: &str,
+    file: &str,
+) -> Result<ort::session::Session, String> {
+    let model = ai_root(app).join(id).join(file);
     if !model.is_file() {
         return Err("モデルがインストールされていません（環境設定 › AI 機能）".into());
     }

@@ -9,7 +9,9 @@
 //! - `render`：書き出し用に、範囲を混ぜてファイルにする
 
 pub mod decode;
+pub mod denoise;
 pub mod feed;
+pub mod fx;
 pub mod loud;
 pub mod mix;
 pub mod pcm;

@@ -14,6 +14,7 @@ mod asr;
 mod audio;
 mod color;
 mod commands;
+mod dfn;
 mod export;
 mod face;
 mod files;

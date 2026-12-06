@@ -86,6 +86,15 @@ impl Pcm {
         (a.0 + (b.0 - a.0) * u, a.1 + (b.1 - a.1) * u)
     }
 
+    /// i 番目のフレームから buf（左右交互）の長さぶんを読む（範囲の外は無音）
+    pub fn read_into(&self, i: usize, buf: &mut [f32]) {
+        let s = self.samples();
+        let a = (i * 2).min(s.len());
+        let b = (a + buf.len()).min(s.len());
+        buf[..b - a].copy_from_slice(&s[a..b]);
+        buf[b - a..].fill(0.0);
+    }
+
     /// i 番目のフレームの左右の平均
     #[inline]
     pub fn mono(&self, i: i64) -> f32 {

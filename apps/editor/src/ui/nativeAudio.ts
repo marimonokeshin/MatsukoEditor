@@ -15,7 +15,7 @@ export function naOn() { return !!(HOST && HOST.audio && !NA.failed); }
 
 var KEEP = ['id', 'tr', 'type', 'start', 'in', 'out', 'm', 'vol', 'fin', 'fout', 'spd', 'sa', 'kf'];
 function payload() {
-  var tracks = P.tracks.filter(function (t) { return t.kind === 'a'; }).map(function (t) { return { id: t.id, kind: 'a', h: t.h || 40, mute: !!t.mute, solo: !!t.solo, vol: t.vol, pan: t.pan, out: t.out || null, sends: t.sends || [], au: t.au || null }; });
+  var tracks = P.tracks.filter(function (t) { return t.kind === 'a'; }).map(function (t) { return { id: t.id, kind: 'a', h: t.h || 40, mute: !!t.mute, solo: !!t.solo, vol: t.vol, pan: t.pan, out: t.out || null, sends: t.sends || [], au: t.au || null, fx: t.fx || [] }; });
   var ids = {}; tracks.forEach(function (t) { ids[t.id] = 1; });
   var raw = P.clips.filter(function (c) { return c.type === 'media' && ids[c.tr]; }).map(function (c) {
     var o = {}; KEEP.forEach(function (k) { if (c[k] != null) o[k] = c[k]; });

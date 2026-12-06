@@ -124,6 +124,9 @@ pub struct ExportReq {
     /// 音声のサンプリング周波数（プロジェクト設定。既定は 48000）
     #[serde(default)]
     audio_rate: Option<u32>,
+    /// ラウドネスを合わせる目標（LUFS。なしでそのまま）
+    #[serde(default)]
+    lufs: Option<f64>,
 }
 
 fn emit(app: &AppHandle, id: &str, st: &str, p: f64, data: Value) {
@@ -268,6 +271,7 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
         .unwrap()
         .push((req.id.clone(), cancel.clone()));
     let id = req.id.clone();
+    let lufs = req.lufs;
     let app2 = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let ffmpeg = tools::tool_path("ffmpeg");
@@ -287,6 +291,10 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
                 matsuko_audio::render::render_file(Arc::new(mix), t0, t1, &pcm, &cancel, |p| {
                     tell(AW * 0.5 + p * AW * 0.5)
                 })
+            })
+            .and_then(|_| match lufs {
+                Some(t) => matsuko_audio::render::normalize_file(&pcm, t, &cancel).map(|_| ()),
+                None => Ok(()),
             })
             .and_then(|_| {
                 settings.audio_pcm = Some(pcm.clone());

@@ -113,7 +113,7 @@ fn decodes_mixes_and_encodes() {
         m: Some("m".into()),
         ..Default::default()
     });
-    let mix = Arc::new(Mix::build(&p, |_| Some(pcm.clone())));
+    let mix = Arc::new(Mix::build(&p, |_, _| Some(pcm.clone())));
     let raw = work.join("mix.f32");
     render::render_file(mix, 0.0, 3.0, &raw, &AtomicBool::new(false), |_| {}).unwrap();
     let b = std::fs::read(&raw).unwrap();

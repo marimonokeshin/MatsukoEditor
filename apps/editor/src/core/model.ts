@@ -1,3 +1,4 @@
+import type { Fx } from './fx';
 import type { Kf } from './keyframes';
 // プロジェクトの型（保存形式 v2）。Rust 側の crates/matsuko-core/src/model.rs と同じ形。
 // タイムラインの仕様は docs/timeline-spec.md。
@@ -83,6 +84,8 @@ export interface Track {
   out?: string | null;
   sends?: Send[];
   au?: Auto;
+  /** エフェクト（core/fx.ts） */
+  fx?: Fx[];
 }
 
 /** センド：トラックの音（フェーダーの後）を、この量（dB）だけバスへも送る */
@@ -102,6 +105,7 @@ export interface Bus {
   vol?: number;
   pan?: number;
   mute?: boolean;
+  fx?: Fx[];
 }
 
 export type ClipType = 'media' | 'title' | 'adj' | 'trans';
@@ -185,7 +189,7 @@ export interface Project {
   bins?: Bin[];
   /** ミキサー：バス、マスターの音量（dB）、ラウドネスの目標（LUFS） */
   buses?: Bus[];
-  master?: { vol?: number };
+  master?: { vol?: number; fx?: Fx[] };
   lufs?: number;
 }
 

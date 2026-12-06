@@ -14,8 +14,14 @@ import { ACT } from './actions';
 import { ROWS, drawTL, tlInner } from './pages/edit';
 import { SCALE } from './fit';
 import { frameSec } from './projectSettings';
-import { naMeters, naOn } from './nativeAudio';
-import { webMeters } from './webMix';
+import { NA, naMeters, naOn, naSync } from './nativeAudio';
+import { mixAt, webMeters } from './webMix';
+import { FX_KINDS, TRACK_ONLY, fxName, fxParams, fxRange, fxVal, newFx } from '../core/fx';
+import { eqResponse } from '../core/fxdsp';
+import { HOST } from './desktop';
+import { aiHas, aiRefresh } from './aiParts';
+import { openCx } from './menus';
+import { openPrefs } from './prefs';
 import { AUTO_RANGE, FADER_MAX, FADER_MIN, FADER_TICKS, LUFS_TARGETS, autoList, delAuto, faderDb, faderPos, setAuto, stripVal } from '../core/mix';
 
 var MD = null; // ドラッグ中のもの
@@ -56,7 +62,8 @@ function stripHtml(id, kind) {
   var name = kind === 'master' ? 'マスター' : (s.name || (kind === 'bus' ? 'バス' : ''));
   var o = '<div class="mxs ' + kind + (on ? ' sel' : '') + '" data-mxs="' + h(id) + '"' + A('mxSel', id) + '>' +
     '<div class="mxn"><b>' + (kind === 'master' ? 'M' : h(id)) + '</b><span>' + h(name) + '</span></div>' +
-    '<span class="mxl">エフェクト</span><div class="mxslot e dis" aria-disabled="true">＋</div>';
+    '<span class="mxl">エフェクト</span>' + (s.fx || []).map(function (f) { var on = S.fxSel && S.fxSel.s === id && S.fxSel.f === f.id; return '<button class="mxslot fx' + (on ? ' on' : '') + (f.off ? ' off' : '') + '"' + A('fxSel', id + '|' + f.id) + ' title="' + h(fxName(f.k)) + '"><span class="p"></span><span class="nm">' + h(fxName(f.k)) + '</span></button>'; }).join('') +
+    '<button class="mxslot e" data-fxadd="' + h(id) + '"' + A('fxAddMenu', id) + ' aria-label="' + h(id) + ' にエフェクトを追加">＋</button>';
   if (kind === 'track') {
     var sd = s.sends || [];
     o += '<span class="mxl">センド</span>' + (sd.length ? sd.map(function (x) { var b = stripOf(x.b); return '<div class="mxslot"><span>' + h(b ? (b.name || b.id) : x.b) + '</span><em>' + dbText(x.v) + '</em></div>'; }).join('') : '<div class="mxslot e"' + (buses().length ? A('sendAdd', id) : ' aria-disabled="true"') + '>＋</div>');
@@ -75,7 +82,72 @@ function strips() {
 /* ---------------- 右：選んだチャンネルの設定 ---------------- */
 function numIn(key, id, v, min, max, step) { return '<input class="inp mxnum" type="number" data-in="' + key + '" data-id="' + h(id) + '" value="' + v + '" min="' + min + '" max="' + max + '" step="' + step + '">'; }
 function row(label, body) { return '<div class="mxf"><span>' + label + '</span>' + body + '</div>'; }
+/* ---------------- 右：エフェクトの設定 ---------------- */
+var UI = {
+  eq: { lc: ['ローカット', 'Hz', [20, 500]], lsf: ['低域の周波数', 'Hz', [20, 1000]], lsg: ['低域', 'dB'], p1f: ['帯域 1 の周波数', 'Hz', [40, 10000]], p1g: ['帯域 1', 'dB'], p1q: ['帯域 1 の幅', 'Q'], p2f: ['帯域 2 の周波数', 'Hz', [200, 16000]], p2g: ['帯域 2', 'dB'], p2q: ['帯域 2 の幅', 'Q'], hsf: ['高域の周波数', 'Hz', [1000, 18000]], hsg: ['高域', 'dB'], hc: ['ハイカット', 'Hz', [1000, 20000]] },
+  comp: { th: ['スレッショルド', 'dB'], ra: ['レシオ', ': 1'], kn: ['ニー', 'dB'], at: ['アタック', 'ms'], re: ['リリース', 'ms'], mu: ['メイクアップ', 'dB'] },
+  lim: { gn: ['入力ゲイン', 'dB'], ce: ['上限', 'dB'], re: ['リリース', 'ms'] },
+  gate: { th: ['スレッショルド', 'dB'], rg: ['下げる量', 'dB'], at: ['アタック', 'ms'], ho: ['ホールド', 'ms'], re: ['リリース', 'ms'] },
+  dess: { f: ['周波数', 'Hz', [2000, 12000]], th: ['スレッショルド', 'dB'], am: ['下げる量', 'dB'] },
+  rev: { sz: ['部屋の大きさ', '%'], dp: ['響きの柔らかさ', '%'], w: ['広がり', '%'], mx: ['量', '%'] },
+  dly: { tm: ['時間', 'ms'], fb: ['繰り返し', '%'], mx: ['量', '%'] },
+  dn: { st: ['強さ', '%'] },
+  duck: { am: ['下げる量', 'dB'], th: ['きっかけの大きさ', 'dB'], at: ['下げる速さ', 'ms'], re: ['戻す時間', 'ms'] },
+};
+/* 周波数は対数のつまみ（0〜1000）。lc・hc は左端で「なし」 */
+function isOffable(k, n) { return k === 'eq' && (n === 'lc' || n === 'hc'); }
+function toPos(k, n, v) { var u = UI[k][n], r = fxRange(k, n); if (u[2]) { if (isOffable(k, n) && v <= 0) return 0; var lo = u[2][0], hi = u[2][1]; return Math.round(Math.log(Math.max(lo, Math.min(hi, v)) / lo) / Math.log(hi / lo) * 1000); } return Math.round((v - r[1]) / (r[2] - r[1]) * 1000); }
+function fromPos(k, n, q) { var u = UI[k][n], r = fxRange(k, n); q = q / 1000; if (u[2]) { if (isOffable(k, n) && q <= 0) return 0; return Math.round(u[2][0] * Math.pow(u[2][1] / u[2][0], q)); } var v = r[1] + q * (r[2] - r[1]), st = r[2] - r[1] > 50 ? 1 : 0.1; return Math.round(v / st) * st; }
+function fxValText(k, n, v) {
+  var u = UI[k][n]; if (isOffable(k, n) && v <= 0) return 'なし';
+  if (u[1] === 'Hz') return v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 1 : 2) + ' kHz' : Math.round(v) + ' Hz';
+  if (u[1] === 'dB') return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' dB';
+  if (u[1] === 'ms') return v >= 1000 ? (v / 1000).toFixed(2) + ' 秒' : (v < 10 ? v.toFixed(1) : Math.round(v)) + ' ms';
+  if (u[1] === ': 1') return v.toFixed(1) + ' : 1';
+  if (u[1] === 'Q') return v.toFixed(2);
+  return Math.round(v) + ' %';
+}
+function fxOf(sid, fid) { var s = stripOf(sid); return s && (s.fx || []).filter(function (f) { return f.id === fid; })[0]; }
+function stripTitle(id) { if (id === 'master') return 'マスター'; var s = stripOf(id); return h(id) + (s && s.name ? ' ' + h(s.name) : ''); }
+var EQF = [20, 30, 50, 80, 120, 200, 300, 500, 800, 1200, 2000, 3000, 5000, 8000, 12000, 20000];
+function eqCurve(f) {
+  var p = {}; fxParams('eq').forEach(function (n) { p[n] = fxVal(f, n); });
+  var W = 268, H2 = 120, xs = [], N = 120; for (var i = 0; i <= N; i++) xs.push(20 * Math.pow(1000, i / N));
+  var r = eqResponse(p, xs), X = function (fq) { return Math.log(fq / 20) / Math.log(1000) * W; }, Y = function (d) { return H2 / 2 - Math.max(-20, Math.min(20, d)) / 20 * (H2 / 2 - 6); };
+  var path = xs.map(function (fq, i) { return (i ? 'L' : 'M') + X(fq).toFixed(1) + ' ' + Y(r[i]).toFixed(1); }).join('');
+  var dots = [['lsf', 'lsg'], ['p1f', 'p1g'], ['p2f', 'p2g'], ['hsf', 'hsg']].map(function (q) { return '<circle cx="' + X(p[q[0]]).toFixed(1) + '" cy="' + Y(p[q[1]]).toFixed(1) + '" r="4"/>'; }).join('');
+  var grid = [100, 1000, 10000].map(function (fq) { return '<path d="M' + X(fq).toFixed(1) + ' 0V' + H2 + '"/>'; }).join('');
+  var lab = [[20, '20'], [100, '100'], [1000, '1k'], [10000, '10k']].map(function (q) { return '<text x="' + (X(q[0]) + 3).toFixed(1) + '" y="' + (H2 - 4) + '">' + q[1] + '</text>'; }).join('');
+  return '<svg class="mxeq" viewBox="0 0 ' + W + ' ' + H2 + '" aria-hidden="true"><g class="gd">' + grid + '<path d="M0 ' + H2 / 2 + 'H' + W + '"/></g><path class="fl" d="' + path + 'V' + H2 / 2 + 'H0Z"/><path class="ln" d="' + path + '"/><g class="pt">' + dots + '</g><g class="lb">' + lab + '</g></svg>';
+}
+export var DN = { p: null, err: '' };
+function dnStatus() {
+  if (!HOST) return '<div class="mxnote t-wn">ブラウザ版では使えません</div>';
+  if (!aiHas('dfn')) return '<div class="mxnote"><span class="t-wn">DeepFilterNet3 がインストールされていません</span>' + btn('AI 機能を開く', 'fxAiPrefs', '', 's') + '</div>';
+  if (DN.err) return '<div class="mxnote t-er">' + h(DN.err) + '</div>';
+  if (DN.p != null) return '<div class="mxnote">処理中 ' + Math.round(DN.p * 100) + '%</div>';
+  return '';
+}
+function fxInspector(sid, f) {
+  var k = f.k, o = '';
+  if (k === 'eq') o += '<div style="padding:10px 16px 4px">' + eqCurve(f) + '</div>';
+  if (k === 'dn') o += dnStatus();
+  if (k === 'duck') {
+    var others = aTracks().filter(function (t) { return t.id !== sid; });
+    o += row('きっかけ', '<select class="inp" data-in="fxKey" data-s="' + h(sid) + '" data-f="' + h(f.id) + '" aria-label="きっかけのトラック"><option value="">なし</option>' + others.map(function (t) { return '<option value="' + h(t.id) + '"' + (f.key === t.id ? ' selected' : '') + '>' + h(t.id + (t.name ? ' ' + t.name : '')) + '</option>'; }).join('') + '</select>');
+  }
+  fxParams(k).forEach(function (n) {
+    var u = UI[k][n], v = fxVal(f, n);
+    o += '<div class="mxf mxp"><span>' + u[0] + '</span><input type="range" class="rg" min="0" max="1000" step="1" value="' + toPos(k, n, v) + '" style="--p:' + toPos(k, n, v) / 10 + '%" data-in="fxp" data-s="' + h(sid) + '" data-f="' + h(f.id) + '" data-k="' + n + '" aria-label="' + u[0] + '"><span class="v" data-fxv="' + n + '">' + fxValText(k, n, v) + '</span></div>';
+  });
+  var L = stripOf(sid).fx, i = L.indexOf(f);
+  var foot = '<div class="row mxfoot">' + '<button class="b s' + (f.off ? ' on' : '') + '" aria-pressed="' + !!f.off + '"' + A('fxBypass', sid + '|' + f.id) + '>バイパス</button>' +
+    btn('上へ', 'fxMove', sid + '|' + f.id + '|-1', 's' + (i <= 0 || f.k === 'dn' || L[i - 1].k === 'dn' ? ' dis' : '')) + btn('下へ', 'fxMove', sid + '|' + f.id + '|1', 's' + (i >= L.length - 1 || f.k === 'dn' ? ' dis' : '')) + '<span class="grow"></span>' + btn('削除', 'fxDel', sid + '|' + f.id, 's') + '</div>';
+  return '<div class="pn r" style="width:300px;display:flex;flex-direction:column"><div class="ph"><span class="t">' + h(fxName(k)) + '</span><span class="x">' + stripTitle(sid) + '</span></div><div class="scroll" style="flex:1;padding-top:6px">' + o + '</div>' + foot + '</div>';
+}
+
 function inspector() {
+  if (S.fxSel) { var f0 = fxOf(S.fxSel.s, S.fxSel.f); if (f0) return fxInspector(S.fxSel.s, f0); S.fxSel = null; }
   var id = selId(), s = stripOf(id), kind = id === 'master' ? 'master' : isBus(id) ? 'bus' : 'track', o = '';
   var title = kind === 'master' ? 'マスター' : kind === 'bus' ? 'バス' : 'トラック', sub = kind === 'master' ? '' : h(id) + (s.name ? ' ' + h(s.name) : '');
   if (kind !== 'master') o += row('名前', '<input class="inp" data-in="mxName" data-id="' + h(id) + '" value="' + h(s.name || '') + '">');
@@ -243,8 +315,24 @@ function onKey(e) {
   mark(); delAuto(tr, S.apSel.p, S.apSel.i); S.apSel = null; changed();
 }
 
+/* エフェクトの項目：動かしている間は音だけ変え、離したら確定（元に戻すは 1 回ぶん） */
+var FXD = null;
+function onFxInput(e) {
+  var d = e.target.dataset; if (!d || d.in !== 'fxp') return;
+  var f = fxOf(d.s, d.f); if (!f) return;
+  if (!FXD) { mark(); FXD = true; }
+  var v = fromPos(f.k, d.k, +e.target.value), r = fxRange(f.k, d.k);
+  if (Math.abs(v - r[0]) < 1e-9) delete f[d.k]; else f[d.k] = v;
+  e.target.style.setProperty('--p', e.target.value / 10 + '%');
+  var t = e.target.parentNode.querySelector('[data-fxv]'); if (t) t.textContent = fxValText(f.k, d.k, fxVal(f, d.k));
+  if (f.k === 'eq') { var sv = document.querySelector('.mxeq'); if (sv) sv.outerHTML = eqCurve(f); }
+  if (naOn()) naSync(); else mixAt(S.t.edit, E.playing);
+}
 function onChange(e) {
-  var d = e.target.dataset, k = d && d.in; if (!k || k.indexOf('mx') !== 0) return;
+  var d = e.target.dataset, k = d && d.in;
+  if (k === 'fxp') { if (FXD) { FXD = null; changed(); } return; }
+  if (k === 'fxKey') { var f = fxOf(d.s, d.f); if (!f) return; mark(); if (e.target.value) f.key = e.target.value; else delete f.key; changed(); return; }
+  if (!k || k.indexOf('mx') !== 0) return;
   var id = d.id, s = id ? stripOf(id) : null, v = e.target.value;
   if (k === 'mxLufs') { mark(); P.lufs = +v; changed(); return; }
   if (k === 'mxAuto') { S.auto = v || null; S.apSel = null; draw(); return; }
@@ -269,13 +357,49 @@ export function init() {
   document.addEventListener('pointercancel', onUp);
   document.addEventListener('keydown', onKey, true);
   document.addEventListener('change', onChange);
+  document.addEventListener('input', onFxInput);
+  if (HOST && HOST.audio && HOST.audio.onPrep) HOST.audio.onPrep(function (e) {
+    if (e.error) { DN.err = 'ノイズ除去に失敗しました：' + e.error; DN.p = null; }
+    else if (e.dn != null) { DN.p = e.dn; DN.err = ''; }
+    else if (e.left === 0) DN.p = null;
+    if (S.page === 'audio' && S.fxSel) draw();
+  });
+  if (HOST) aiRefresh();
+  /* ノイズ除去のモデルをインストールしたら、エンジンに渡し直して処理を始める */
+  if (HOST && HOST.ai && HOST.ai.onJob) HOST.ai.onJob(function (e) { if (e && e.id === 'dfn' && e.state === 'done') { NA.sig = ''; setTimeout(function () { aiRefresh().then(function () { naSync(); if (S.page === 'audio') draw(); }); }, 300); } });
   Object.assign(ACT, {
     audTab: function (v) { S.audTab = v; draw(); },
-    mxSel: function (v) { if (S.mxSel === v) return; S.mxSel = v; draw(); },
+    mxSel: function (v) { if (S.mxSel === v && !S.fxSel) return; S.mxSel = v; S.fxSel = null; draw(); },
+    fxSel: function (v) { var q = v.split('|'); S.mxSel = q[0]; S.fxSel = { s: q[0], f: q[1] }; draw(); },
+    fxAddMenu: function (id) {
+      var el = document.querySelector('[data-fxadd="' + id + '"]'), r = el ? el.getBoundingClientRect() : { left: 200, bottom: 200 };
+      var track = !!T(id), kinds = FX_KINDS.filter(function (k) { return track || TRACK_ONLY.indexOf(k) < 0; });
+      var has = function (k) { var s = stripOf(id); return (s.fx || []).some(function (f) { return f.k === k; }); };
+      openCx(r.left, r.bottom + 2, [{ h: 'エフェクトを追加' }].concat(kinds.map(function (k) { return [fxName(k), 'fxAdd@' + id + '|' + k, '', false]; }).filter(function (x, i) { return !(kinds[i] === 'dn' && has('dn')); })));
+    },
+    fxAdd: function (v) {
+      var q = v.split('|'), s = stripOf(q[0]); if (!s) return; mark(); s.fx = s.fx || [];
+      var f = newFx(q[1], s.fx);
+      if (q[1] === 'duck') { var o = aTracks().filter(function (t) { return t.id !== q[0]; })[0]; if (o) f.key = o.id; }
+      /* ノイズ除去は素材に先にかけるので、いつもいちばん上 */
+      if (q[1] === 'dn') s.fx.unshift(f); else s.fx.push(f);
+      S.mxSel = q[0]; S.fxSel = { s: q[0], f: f.id }; changed();
+    },
+    fxDel: function (v) { var q = v.split('|'), s = stripOf(q[0]); if (!s || !s.fx) return; mark(); s.fx = s.fx.filter(function (f) { return f.id !== q[1]; }); if (!s.fx.length) delete s.fx; S.fxSel = null; changed(); },
+    fxBypass: function (v) { var q = v.split('|'), f = fxOf(q[0], q[1]); if (!f) return; mark(); if (f.off) delete f.off; else f.off = true; changed(); },
+    fxMove: function (v) {
+      var q = v.split('|'), s = stripOf(q[0]), L = s && s.fx; if (!L) return;
+      var i = L.findIndex(function (f) { return f.id === q[1]; }), j = i + +q[2];
+      if (i < 0 || j < 0 || j >= L.length) return;
+      if (L[i].k === 'dn' || L[j].k === 'dn') return;
+      mark(); var t = L[i]; L[i] = L[j]; L[j] = t; changed();
+    },
+    fxAiPrefs: function () { openPrefs('ai'); },
     autoMode: function (v) { S.auto = v || null; S.apSel = null; draw(); },
     busAdd: function () { mark(); P.buses = buses(); var id = newBusId(); P.buses.push({ id: id, name: 'バス ' + id.slice(1) }); S.mxSel = id; changed(); },
     busDel: function (id) { mark(); P.buses = buses().filter(function (b) { return b.id !== id; }); if (!P.buses.length) delete P.buses;
       P.tracks.forEach(function (t) { if (t.out === id) delete t.out; if (t.sends) { t.sends = t.sends.filter(function (x) { return x.b !== id; }); if (!t.sends.length) delete t.sends; } });
+      if (S.fxSel && S.fxSel.s === id) S.fxSel = null;
       S.mxSel = null; changed(); },
     bmute: function (id) { var b = stripOf(id); if (!b) return; mark(); b.mute = !b.mute; if (!b.mute) delete b.mute; changed(); },
     sendAdd: function (id) { var t = T(id); if (!t || !buses().length) return; mark(); t.sends = t.sends || []; var used = t.sends.map(function (x) { return x.b; }), b = buses().filter(function (x) { return used.indexOf(x.id) < 0 && x.id !== t.out; })[0] || buses()[0]; t.sends.push({ b: b.id, v: 0 }); S.mxSel = id; changed(); },

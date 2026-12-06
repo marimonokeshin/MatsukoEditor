@@ -47,6 +47,81 @@ pub fn render_file(
     w.flush().map_err(|e| e.to_string())
 }
 
+/// 書いたファイルのラウドネス（通し）を target（LUFS）に合わせる。上げてもピークが −1 dB を超えないよう、リミッターをかける。
+/// 合わせたぶんの dB を返す（音がなければ 0）
+pub fn normalize_file(path: &Path, target: f64, cancel: &AtomicBool) -> Result<f64, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)
+        .map_err(|e| e.to_string())?;
+    const CH: usize = 1 << 16;
+    let mut raw = vec![0u8; CH * 8];
+    let mut buf = vec![0f32; CH * 2];
+    let read_block =
+        |f: &mut std::fs::File, raw: &mut [u8], buf: &mut Vec<f32>| -> Result<usize, String> {
+            let mut got = 0;
+            while got < raw.len() {
+                let n = f.read(&mut raw[got..]).map_err(|e| e.to_string())?;
+                if n == 0 {
+                    break;
+                }
+                got += n;
+            }
+            let n = got / 4;
+            buf.clear();
+            buf.extend(
+                raw[..n * 4]
+                    .chunks_exact(4)
+                    .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])),
+            );
+            Ok(n)
+        };
+    let mut meter = crate::loud::Loudness::new();
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            return Err("中止しました".into());
+        }
+        if read_block(&mut f, &mut raw, &mut buf)? == 0 {
+            break;
+        }
+        meter.push(&buf);
+    }
+    let i = meter.read().integrated;
+    if !i.is_finite() {
+        return Ok(0.0);
+    }
+    let db = (target - i).clamp(-40.0, 40.0);
+    let mut spec = crate::fx::Spec::from_model(&matsuko_core::model::Fx {
+        id: "norm".into(),
+        k: "lim".into(),
+        ..Default::default()
+    })
+    .unwrap();
+    spec.p.insert("gn".into(), 0.0);
+    spec.p.insert("ce".into(), -1.0);
+    let mut lim = crate::fx::Fx::new(&spec).unwrap();
+    let g = 10f32.powf(db as f32 / 20.0);
+    f.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
+    let mut pos = 0u64;
+    loop {
+        let n = read_block(&mut f, &mut raw, &mut buf)?;
+        if n == 0 {
+            break;
+        }
+        for v in buf.iter_mut() {
+            *v *= g;
+        }
+        lim.run(&mut buf, None);
+        let bytes: Vec<u8> = buf.iter().flat_map(|v| v.to_le_bytes()).collect();
+        f.seek(SeekFrom::Start(pos)).map_err(|e| e.to_string())?;
+        f.write_all(&bytes).map_err(|e| e.to_string())?;
+        pos += bytes.len() as u64;
+    }
+    Ok(db)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,5 +157,37 @@ mod tests {
         assert_eq!(s(0.25), 0.0);
         assert_eq!(s(1.0), 0.25);
         assert_eq!(s(1.75), 0.0);
+    }
+
+    #[test]
+    fn normalize_reaches_the_target_without_overs() {
+        let n = SR as usize * 5;
+        let v: Vec<f32> = (0..n)
+            .flat_map(|i| {
+                let x = 0.05 * (i as f32 * 997.0 * std::f32::consts::TAU / SR as f32).sin();
+                [x, x]
+            })
+            .collect();
+        let p = std::env::temp_dir().join(format!("matsuko-norm-{}.f32", std::process::id()));
+        std::fs::write(
+            &p,
+            v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>(),
+        )
+        .unwrap();
+        let db = normalize_file(&p, -14.0, &AtomicBool::new(false)).unwrap();
+        let b = std::fs::read(&p).unwrap();
+        let _ = std::fs::remove_file(&p);
+        let y: Vec<f32> = b
+            .chunks_exact(4)
+            .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .collect();
+        assert_eq!(y.len(), v.len());
+        let mut m = crate::loud::Loudness::new();
+        m.push(&y);
+        let i = m.read().integrated;
+        assert!(db > 10.0, "{db}");
+        assert!((i + 14.0).abs() < 0.6, "{i}");
+        let pk = y.iter().fold(0f32, |a, x| a.max(x.abs()));
+        assert!(pk <= 10f32.powf(-1.0 / 20.0) + 1e-6);
     }
 }

@@ -16,9 +16,10 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use matsuko_audio::feed::Feed;
 use matsuko_audio::loud::Reading;
 use matsuko_audio::mix::audible_media;
-use matsuko_audio::{decode, Mix, Pcm, SR};
+use matsuko_audio::mix::denoise_of;
+use matsuko_audio::{decode, denoise, Mix, Pcm, SR};
 use matsuko_core::model::{Media, Project};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::state::state;
 
@@ -58,32 +59,58 @@ fn media_path(m: &Media) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// 鳴らす素材のうち、キャッシュがまだないもの
-fn missing(p: &Project, dir: &Path) -> Vec<PathBuf> {
-    let mut out: Vec<PathBuf> = vec![];
-    for m in &p.media {
+/// 先に作っておくもの：素材のキャッシュ（FFmpeg）と、ノイズを除いたもの（強さ %）
+#[derive(Debug, Clone, PartialEq)]
+enum Job {
+    Decode(PathBuf),
+    Denoise(PathBuf, u8),
+}
+
+/// 鳴らす素材のうち、キャッシュがまだないもの。dn はノイズ除去を使えるか
+fn missing(p: &Project, dir: &Path, dn: bool) -> Vec<Job> {
+    let mut out: Vec<Job> = vec![];
+    for c in &p.clips {
+        let Some(m) = c.m.as_deref().and_then(|id| p.media(id)) else {
+            continue;
+        };
         if !audible_media(m) {
             continue;
         }
         let Some(src) = media_path(m) else { continue };
-        if !p
-            .clips
-            .iter()
-            .any(|c| c.m.as_deref() == Some(m.id.as_str()))
-        {
-            continue;
+        let cache = decode::cache_path(dir, &src);
+        if !cache.is_file() {
+            let j = Job::Decode(src.clone());
+            if src.is_file() && !out.contains(&j) {
+                out.push(j);
+            }
         }
-        if !decode::cache_path(dir, &src).is_file() && src.is_file() && !out.contains(&src) {
-            out.push(src);
+        let st = if dn {
+            p.track(&c.tr).and_then(denoise_of)
+        } else {
+            None
+        };
+        if let Some(st) = st {
+            let j = Job::Denoise(cache.clone(), st);
+            if !denoise::cache_path(&cache, st).is_file() && !out.contains(&j) {
+                out.push(j);
+            }
         }
     }
+    // 素材の読み込みを先に
+    out.sort_by_key(|j| matches!(j, Job::Denoise(..)));
     out
 }
 
-/// キャッシュのある素材だけで混ぜるものを作る
+/// キャッシュのある素材だけで混ぜるものを作る（ノイズを除いたものがまだなければ、元の音で）
 fn build(p: &Project, dir: &Path) -> Mix {
-    Mix::build(p, |m| {
+    Mix::build(p, |m, dn| {
         let c = decode::cache_path(dir, &media_path(m)?);
+        if let Some(st) = dn {
+            let d = denoise::cache_path(&c, st);
+            if d.is_file() {
+                return open_pcm(&d);
+            }
+        }
         if c.is_file() {
             open_pcm(&c)
         } else {
@@ -92,7 +119,30 @@ fn build(p: &Project, dir: &Path) -> Mix {
     })
 }
 
-/// 書き出し用：素材をすべてキャッシュにしてから、混ぜるものを作る。progress は 0〜1（素材の読み込み）
+/// 1 つ作る。model はノイズ除去のモデル（はじめて要るときに開く）
+fn run_job(
+    app: &AppHandle,
+    j: &Job,
+    dir: &Path,
+    model: &mut Option<crate::dfn::Dfn>,
+    cancel: &AtomicBool,
+    progress: impl FnMut(f64),
+) -> Result<(), String> {
+    match j {
+        Job::Decode(src) => {
+            decode::ensure(|| crate::tools::std_command("ffmpeg"), dir, src, cancel)?;
+        }
+        Job::Denoise(cache, st) => {
+            if model.is_none() {
+                *model = Some(crate::dfn::Dfn::open(app)?);
+            }
+            denoise::ensure(cache, *st, model.as_mut().unwrap(), cancel, progress)?;
+        }
+    }
+    Ok(())
+}
+
+/// 書き出し用：素材をすべてキャッシュにしてから、混ぜるものを作る。progress は 0〜1（素材の読み込み・ノイズ除去）
 pub fn mix_for_export(
     app: &AppHandle,
     p: &Project,
@@ -100,10 +150,18 @@ pub fn mix_for_export(
     mut progress: impl FnMut(f64),
 ) -> Result<Mix, String> {
     let dir = pcm_dir(app);
-    let todo = missing(p, &dir);
-    for (i, src) in todo.iter().enumerate() {
-        progress(i as f64 / todo.len() as f64);
-        decode::ensure(|| crate::tools::std_command("ffmpeg"), &dir, src, cancel)?;
+    let dn = crate::dfn::installed(app);
+    let mut model = None;
+    // 読み込みが終わってから、ノイズ除去の分がわかる
+    for round in 0..2 {
+        let todo = missing(p, &dir, dn);
+        let n = todo.len().max(1) as f64;
+        for (i, j) in todo.iter().enumerate() {
+            let base = round as f64 * 0.5;
+            run_job(app, j, &dir, &mut model, cancel, |f| {
+                progress(base + 0.5 * (i as f64 + f) / n)
+            })?;
+        }
     }
     progress(1.0);
     Ok(build(p, &dir))
@@ -328,7 +386,8 @@ impl AudioEngine {
 pub async fn audio_set(app: AppHandle, project: Project) -> usize {
     let eng = app.state::<AudioEngine>();
     let dir = pcm_dir(&app);
-    let todo = missing(&project, &dir);
+    let dn = crate::dfn::installed(&app);
+    let todo = missing(&project, &dir, dn);
     let mix = build(&project, &dir);
     {
         let mut g = eng.project.lock().unwrap();
@@ -341,20 +400,31 @@ pub async fn audio_set(app: AppHandle, project: Project) -> usize {
         let (proj, busy, app2) = (eng.project.clone(), eng.decoding.clone(), app.clone());
         std::thread::spawn(move || {
             let never = AtomicBool::new(false);
-            // 読めなかった素材は鳴らさない（何度も試さない）
-            let mut failed: Vec<PathBuf> = vec![];
+            // 作れなかったものは使わない（何度も試さない）
+            let mut failed: Vec<Job> = vec![];
+            let mut model = None;
             loop {
                 let p = proj.lock().unwrap().1.clone();
                 let Some(p) = p else { break };
-                let todo = missing(&p, &dir);
-                let Some(src) = todo.into_iter().find(|s| !failed.contains(s)) else {
+                let todo = missing(&p, &dir, crate::dfn::installed(&app2));
+                let left = todo.iter().filter(|j| !failed.contains(j)).count();
+                let Some(j) = todo.into_iter().find(|s| !failed.contains(s)) else {
                     break;
                 };
-                if let Err(e) =
-                    decode::ensure(|| crate::tools::std_command("ffmpeg"), &dir, &src, &never)
-                {
-                    log::warn!("音声のキャッシュを作れませんでした：{} {e}", src.display());
-                    failed.push(src);
+                let dnj = matches!(j, Job::Denoise(..));
+                let mut last = Instant::now();
+                let r = run_job(&app2, &j, &dir, &mut model, &never, |f| {
+                    if dnj && last.elapsed().as_millis() > 300 {
+                        last = Instant::now();
+                        let _ = app2.emit("audio-prep", serde_json::json!({"dn": f, "left": left}));
+                    }
+                });
+                if let Err(e) = r {
+                    log::warn!("音声の準備に失敗しました：{j:?} {e}");
+                    if dnj {
+                        let _ = app2.emit("audio-prep", serde_json::json!({"error": e}));
+                    }
+                    failed.push(j);
                     continue;
                 }
                 let latest = proj.lock().unwrap().1.clone();
@@ -362,6 +432,7 @@ pub async fn audio_set(app: AppHandle, project: Project) -> usize {
                     app2.state::<AudioEngine>().push(build(&lp, &dir));
                 }
             }
+            let _ = app2.emit("audio-prep", serde_json::json!({"left": 0}));
             busy.store(false, Ordering::SeqCst);
             if let Some(lp) = proj.lock().unwrap().1.clone() {
                 app2.state::<AudioEngine>().push(build(&lp, &dir));
