@@ -1,5 +1,5 @@
 // @ts-nocheck
-/* オーディオページの音声タイムライン（docs/audio-timeline-plan.md の段階 B）：選択範囲の操作・範囲の再生・キー。
+/* オーディオページの音声タイムライン（docs/audio-timeline-plan.md の段階 B・E）：選択範囲の操作・範囲の再生・キー・マーカー。
    計算は core/rangeEdit.ts。描画は audioTl.ts、マウスは audioTlInput.ts */
 import { M, P, T, progDur } from './project';
 import { S } from './state';
@@ -7,7 +7,10 @@ import { HIST, changed, mark } from './store';
 import { draw } from './render';
 import { E, progPlay, progStop, setProg, sync } from './engine';
 import { ACT } from './actions';
-import { toast } from './menus';
+import { openCx, toast } from './menus';
+import { audioActionFor, comboOf, keyOf } from './keys';
+import { RC, recStop } from './recorder';
+import { btn, h } from './util';
 import { ctx } from './editOps';
 import { waveCols } from './util';
 import { clipLin } from './clipEdit';
@@ -48,6 +51,8 @@ function peakIn(s) {
 
 /* 範囲の再生：b で止める（ループならはじめに戻る）。engine.ts の heads から毎フレーム呼ばれる */
 export function onPlayHead(t) {
+  /* パンチイン録音：範囲の終わりで止める（recorder.ts） */
+  if (RC.on && RC.punch && !RC.punch.stopping && t >= RC.punch.b - 1e-3) { RC.punch.stopping = true; setTimeout(recStop, 0); return; }
   var a = atl(), s = sel();
   if (a.playEnd == null || a.ending) return;
   if (t < a.playEnd - 1e-3) return;
@@ -106,6 +111,10 @@ export function opsActs() {
     },
     atlCopy: function () { var s = need(); if (!s) return; var cb = copyRange(P, withV(s), s.a, s.b); if (!cb.clips.length) return toast('範囲にクリップがありません'); S.clipboard = cb; toast('コピーしました'); },
     atlCut: function () { var s = need(); if (!s) return; var cb = copyRange(P, withV(s), s.a, s.b); if (!cb.clips.length) return toast('範囲にクリップがありません'); S.clipboard = cb; mark(); carveRange(ctx(), withV(s), s.a, s.b); done(false); toast('切り取りました'); },
+    atlMkAdd: mkAdd,
+    atlMkRen: mkRename,
+    atlMkDel: mkDel,
+    atlMkNameGo: mkNameGo,
     atlPaste: function () {
       if (!S.clipboard) return toast('貼り付けるものがありません');
       var s = sel(), t = s ? s.a : S.t.edit, dest = s ? s.tr[0] : S.mxSel && T(S.mxSel) ? S.mxSel : null;
@@ -129,19 +138,52 @@ export function onSelField(k, v) {
   draw();
 }
 
-/* キー（オーディオページのタイムラインのときだけ。範囲を選んでいないときは、ほかの決まりに任せる） */
+/* キー（オーディオページのタイムラインのときだけ。キーは環境設定の「オーディオ」で変えられる（keys.ts の KB）。
+   範囲を選んでいないなど、ここで使わないときは、ほかの決まりに任せる） */
+var NEED_SEL = { aDel: 'atlDel', aRdel: 'atlRdel', aSil: 'atlSil', aSplit: 'atlSplit', aKeep: 'atlKeep', aCut: 'atlCut', aCopy: 'atlCopy' };
+var ALWAYS = { aPlaySel: 'atlPlaySel', aSelAll: 'atlSelAll', aMark: 'atlMkAdd' };
 function onKey(e) {
   if (S.page !== 'audio' || S.audView === 'pv') return;
   var ae = document.activeElement; if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
-  var k = e.key, c = e.ctrlKey || e.metaKey, s = sel(), run = function (a) { e.preventDefault(); e.stopImmediatePropagation(); ACT[a](); };
-  if (k === 'Escape' && (s || atl().gainPop)) { e.preventDefault(); e.stopImmediatePropagation(); clearSel(); return; }
-  if (c && !e.shiftKey && (k === 'a' || k === 'A')) return run('atlSelAll');
-  if (k === ' ' && e.shiftKey && !c) return run('atlPlaySel');
-  if (c && !e.shiftKey && (k === 'v' || k === 'V') && S.clipboard) return run('atlPaste');
-  if (!s) return;
-  if ((k === 'Delete' || k === 'Backspace') && !c) return run(e.shiftKey ? 'atlRdel' : 'atlDel');
-  if (!c || e.shiftKey || e.altKey) return;
-  var m = { l: 'atlSil', i: 'atlSplit', t: 'atlKeep', x: 'atlCut', c: 'atlCopy' }[k.toLowerCase()];
-  if (m) run(m);
+  var dlg = document.getElementById('dlg'); if (dlg && !dlg.hidden) return;
+  var s = sel(), stop = function () { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (e.key === 'Escape' && (s || atl().gainPop)) { stop(); clearSel(); return; }
+  var c = comboOf(e), id = c && audioActionFor(c); if (!id) return;
+  if (ALWAYS[id]) { stop(); ACT[ALWAYS[id]](); return; }
+  if (id === 'aTEnv' || id === 'aTSil') { stop(); ACT.atlTool(id === 'aTEnv' ? 'env' : 'sil'); return; }
+  if (id === 'aPaste') { if (S.clipboard) { stop(); ACT.atlPaste(); } return; }
+  if (NEED_SEL[id] && s) { stop(); ACT[NEED_SEL[id]](); }
 }
+
+/* ---------------- マーカー（P.marks。時間順） ---------------- */
+function marks() { return P.marks || (P.marks = []); }
+export function sortMarks() { if (P.marks) P.marks.sort(function (x, y) { return x.t - y.t; }); }
+function mkAdd(v) {
+  var t = v != null && v !== '' && isFinite(+v) ? Math.max(0, +v) : S.t.edit, L = marks();
+  if (L.some(function (m) { return Math.abs(m.t - t) < 1e-3; })) return toast('ここにはマーカーがあります');
+  var n = L.reduce(function (a, m) { var q = /^マーカー (\d+)$/.exec(m.name || ''); return Math.max(a, q ? +q[1] : 0); }, 0) + 1;
+  mark(); L.push({ t: Math.round(t * 1000) / 1000, name: 'マーカー ' + n }); sortMarks(); changed();
+}
+/** 名前を変える窓（#dlg） */
+export function mkRename(i) {
+  var m = marks()[+i]; if (!m) return;
+  var d = document.getElementById('dlg');
+  d.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h2 id="dlgT">マーカーの名前</h2>' +
+    '<input class="inp" data-in="atlMkName" data-i="' + (+i) + '" value="' + h(m.name || '') + '" aria-label="マーカーの名前" style="width:100%;margin:8px 0 14px">' +
+    '<div class="row" style="gap:8px;justify-content:flex-end">' + btn('キャンセル', 'dlgNo', '', 'sec') + btn('変更', 'atlMkNameGo', String(+i), 'pri') + '</div></div>';
+  d.hidden = false; var el = d.querySelector('input'); el.focus(); el.select();
+}
+function mkNameGo(i) {
+  var m = marks()[+i], el = document.querySelector('[data-in="atlMkName"]'), d = document.getElementById('dlg');
+  if (d) d.hidden = true; if (!m || !el) return;
+  var v = el.value.trim(); if (v === (m.name || '')) return;
+  mark(); if (v) m.name = v; else delete m.name; changed();
+}
+function mkDel(i) { var L = marks(); if (!L[+i]) return; mark(); L.splice(+i, 1); if (!L.length) delete P.marks; changed(); }
+/** マーカーを右クリックしたとき（i がなければ目盛りの何もない所。t はその時間） */
+export function mkMenu(x, y, i, t) {
+  if (i != null) openCx(x, y, [{ h: (marks()[i] && marks()[i].name) || 'マーカー' }, ['名前を変更', 'atlMkRen@' + i], ['削除', 'atlMkDel@' + i]]);
+  else openCx(x, y, [['マーカーを追加', 'atlMkAdd@' + t.toFixed(3), keyOf('aMark')]]);
+}
+
 export function initOps() { document.addEventListener('keydown', onKey, true); }

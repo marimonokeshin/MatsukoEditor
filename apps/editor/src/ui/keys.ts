@@ -24,10 +24,14 @@ export function comboOf(e){var k=e.key;if(!k||['Control','Shift','Alt','Meta','D
   var sym=k.length===1&&!/[A-Z0-9]/.test(k),p=[];if(e.ctrlKey||e.metaKey)p.push('Ctrl');if(e.altKey)p.push('Alt');if(e.shiftKey&&!sym)p.push('Shift');p.push(k);return p.join('+');}
 export function keyLabel(c){if(!c)return '';return c.split('+').map(function(x){return {Ctrl:IS_MAC?'⌘':'Ctrl',Alt:IS_MAC?'⌥':'Alt',Shift:IS_MAC?'⇧':'Shift',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Space:'Space',Escape:'Esc'}[x]||x;}).join(IS_MAC?'':'+');}
 export function keyOf(id){return KEYMAP[id]&&KEYMAP[id][0]?keyLabel(KEYMAP[id][0]):'';}
-export function actionFor(c){for(var i=0;i<KB.length;i++)if(KEYMAP[KB[i][0]].indexOf(c)>=0)return KB[i][0];return null;}
+export function actionFor(c){for(var i=0;i<KB.length;i++)if(KB[i][1]!=='オーディオ'&&KEYMAP[KB[i][0]].indexOf(c)>=0)return KB[i][0];for(var j=0;j<KB.length;j++)if(KEYMAP[KB[j][0]].indexOf(c)>=0)return KB[j][0];return null;}
+/** オーディオページのタイムラインのキーの動作（なければ null） */
+export function audioActionFor(c){for(var i=0;i<KB.length;i++)if(KB[i][1]==='オーディオ'&&KEYMAP[KB[i][0]].indexOf(c)>=0)return KB[i][0];return null;}
 /* 動作を実行する（ページによって意味が変わるものはここで振り分ける） */
 export var KEY_GLOBAL;
 export function runKey(a,e){var pg=S.page;
+  /* オーディオページのキー（audioTlOps.ts が先に受ける。ほかのページでは何もしない） */
+  if(/^a[A-Z]/.test(a))return;
   if(KEY_GLOBAL[a]){e.preventDefault();KEY_GLOBAL[a]();return;}
   if(a==='undo'||a==='redo'){e.preventDefault();a==='undo'?undo():redo();return;}
   if(a==='play'){if(['edit','export','cut','fx'].indexOf(pg)>=0){e.preventDefault();ACT.play();}else if(pg==='media'&&S.media){e.preventDefault();ACT.mKey(S.media);}return;}
@@ -59,6 +63,9 @@ KB=[['play','再生','再生／停止',['Space']],
   ['cut2','編集','切り取り',['Ctrl+X']],['copy','編集','コピー',['Ctrl+C']],['paste','編集','再生ヘッドに貼り付け',['Ctrl+V']],['dup','編集','すぐ後ろに複製',['Ctrl+D']],
   ['selAll','編集','すべて選択',['Ctrl+A']],['lnk','編集','リンク／リンク解除',['Ctrl+L']],['undo','編集','元に戻す',['Ctrl+Z']],['redo','編集','やり直し',['Ctrl+Y','Ctrl+Shift+Z']],
   ['zin','表示','タイムラインを拡大',['+','=',';']],['zout','表示','タイムラインを縮小',['-']],['zfit','表示','タイムライン全体を表示',['\\','¥']],['thUp','表示','トラックを高くする（選んだクリップのトラック、なければすべて）',['Alt+ArrowUp']],['thDn','表示','トラックを低くする（同じ）',['Alt+ArrowDown']],
+  ['aPlaySel','オーディオ','選択範囲を再生',['Shift+Space']],['aSelAll','オーディオ','全体を選ぶ',['Ctrl+A']],['aDel','オーディオ','選択範囲を削除（すき間を残す）',['Delete','Backspace']],['aRdel','オーディオ','選択範囲を削除して詰める',['Shift+Delete','Shift+Backspace']],
+  ['aSil','オーディオ','選択範囲を無音化',['Ctrl+L']],['aSplit','オーディオ','選択範囲の端で分割',['Ctrl+I']],['aKeep','オーディオ','選択範囲だけ残す',['Ctrl+T']],['aCut','オーディオ','選択範囲を切り取り',['Ctrl+X']],['aCopy','オーディオ','選択範囲をコピー',['Ctrl+C']],['aPaste','オーディオ','貼り付け（選択範囲のはじめ、なければ再生ヘッド）',['Ctrl+V']],
+  ['aMark','オーディオ','マーカーを追加',['M']],['aTEnv','オーディオ','エンベロープの道具',['E']],['aTSil','オーディオ','無音化の道具',['B']],
   ['open','ファイル','プロジェクトを開く',['Ctrl+O']],['save','ファイル','保存',['Ctrl+S']],['saveAs','ファイル','名前を付けて保存',['Ctrl+Shift+S']],['imp','ファイル','素材を読み込む',['Ctrl+I']],['toExport','ファイル','書き出し',['Ctrl+M']],['prefs','ファイル','環境設定',['Ctrl+,']]];
 MOUSE=[['クリック','選ぶ（リンクしたクリップも一緒に）'],['Shift／Ctrl＋クリック','選択に追加・解除'],['Alt＋クリック','リンク先を含めずに選ぶ'],['何もないところからドラッグ','囲んで選ぶ'],
   ['ドラッグ','移動（トラックの間も）。重なる位置には置けず、近くの空いている所に寄せる'],['Ctrl を押しながら離す','挿入（後ろをずらす）'],['Alt を押しながら離す','複製して置く'],['端をドラッグ','長さの調整（Ctrl でリップル）'],

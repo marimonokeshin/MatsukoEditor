@@ -2,7 +2,7 @@
 /* オーディオページの音声タイムライン（docs/audio-timeline-plan.md の段階 A・B）：マウス・ホイール・ボタン。
    描画は audioTl.ts。クリップの操作と道具は audioTlClip.ts。オートメーションの点の編集は mixer.ts */
 import { P, T } from './project';
-import { initOps, onPlayHead, onPlayStart, onSelField } from './audioTlOps';
+import { initOps, mkMenu, mkRename, onPlayHead, onPlayStart, onSelField, sortMarks } from './audioTlOps';
 import { S } from './state';
 import { changed, mark, HIST } from './store';
 import { draw } from './render';
@@ -20,7 +20,7 @@ import { faderDb, stripVal } from '../core/mix';
 import { TIME_FMTS } from '../core/timefmt';
 import { wheelPx, wheelZoom } from './wheel';
 
-var MD = null;
+var MD = null, MKC = null;
 
 /** pps を変える（at の秒の位置を、画面の同じところに保つ） */
 export function zoomAtl(p, at) {
@@ -43,6 +43,13 @@ function onDown(e) {
   if (mr) {
     e.preventDefault(); var box = mr.parentElement;
     MD = { k: 'mx', y0: e.clientY, h0: box.getBoundingClientRect().height / SCALE, box: box, moved: false }; document.body.classList.add('resizing'); return;
+  }
+  var mk = t.closest('[data-atlmk]');
+  if (mk) {
+    e.preventDefault(); var i = +mk.dataset.atlmk; if (!P.marks || !P.marks[i]) return;
+    /* ダブルクリック：1 回目で目盛りを描き直すので、時間と番号で見分ける */
+    if (MKC && MKC.i === i && Date.now() - MKC.t < 450) { MKC = null; mkRename(i); return; }
+    mark(); MD = { k: 'mk', i: i, x0: e.clientX, moved: false }; return;
   }
   if (rul && rul.dataset.atlrul != null) { e.preventDefault(); MD = { k: 'scrub' }; setProg(Math.max(0, tAt(e))); return; }
   var a = atl(), tt = snapT(Math.max(0, tAt(e)));
@@ -74,6 +81,12 @@ function setSel(d, t, tid) {
 function onMove(e) {
   if (!MD) return;
   if (MD.k === 'scrub') { setProg(Math.max(0, tAt(e))); return; }
+  if (MD.k === 'mk') {
+    if (!MD.moved && Math.abs(e.clientX - MD.x0) / SCALE < 3) return; MD.moved = true;
+    var m = P.marks[MD.i], t0 = Math.max(0, tAt(e)); if (!m) return;
+    if (atl().snapTo !== 'mark') t0 += snapBy([t0]);
+    m.t = Math.round(Math.max(0, t0) * 1000) / 1000; paintAtl(); return;
+  }
   if (MD.k === 'lane' || MD.k === 'sel' || MD.k === 'vsel') {
     if (!MD.moved && Math.abs(e.clientX - MD.x0) / SCALE < 3) return;
     MD.moved = true; if (MD.k === 'lane') MD.k = 'sel';
@@ -89,6 +102,7 @@ function onMove(e) {
 }
 function onUp() {
   if (!MD) return; var d = MD; MD = null; document.body.classList.remove('resizing');
+  if (d.k === 'mk') { var m = P.marks && P.marks[d.i]; if (!d.moved) { HIST.pop(); MKC = { i: d.i, t: Date.now() }; if (m) setProg(m.t); return; } sortMarks(); changed(); return; }
   if (d.k === 'h') { if (!d.moved) { HIST.pop(); return; } if (d.tr.ah === 72) delete d.tr.ah; changed(); return; }
   if (d.k === 'mx' && d.moved) { setPw('audMixH', d.H); draw(); }
   if (d.k === 'sel' || d.k === 'vsel') {
@@ -138,7 +152,18 @@ function onChange(e) {
   if (d.in !== 'atlVol' && d.in !== 'atlPan') return; if (SL) { SL = null; changed(); }
 }
 /* 音量の窓：Enter で変える */
-function onKeyIn(e) { var d = e.target.dataset; if (e.key === 'Enter' && d && d.in === 'atlGainDb') { e.preventDefault(); ACT.atlGainGo(); } }
+function onKeyIn(e) {
+  var d = e.target.dataset; if (e.key !== 'Enter' || !d) return;
+  if (d.in === 'atlGainDb') { e.preventDefault(); ACT.atlGainGo(); }
+  if (d.in === 'atlMkName') { e.preventDefault(); ACT.atlMkNameGo(d.i); }
+}
+/* 目盛りの右クリック：マーカーのメニュー */
+function onCx(e) {
+  if (S.page !== 'audio' || !e.target.closest || !e.target.closest('[data-atlrul]')) return;
+  e.preventDefault(); e.stopPropagation();
+  var mk = e.target.closest('[data-atlmk]');
+  mkMenu(e.clientX, e.clientY, mk ? +mk.dataset.atlmk : null, Math.max(0, tAt(e)));
+}
 
 /** 読み込んだときの準備（mixer.ts の init から） */
 export function initAtl() {
@@ -151,6 +176,7 @@ export function initAtl() {
   document.addEventListener('input', onInput);
   document.addEventListener('change', onChange);
   document.addEventListener('keydown', onKeyIn);
+  document.addEventListener('contextmenu', onCx, true);
   initClip();
   initOps();
   window.addEventListener('resize', function () { if (S.page === 'audio') paintAtl(); });

@@ -167,6 +167,11 @@ function paintRuler() {
   }
   /* プログラムの終わりより後ろは暗く */
   var xe = xOf(d); if (xe < W) o += '<em style="left:' + Math.max(0, xe).toFixed(1) + 'px"></em>';
+  /* マーカー（旗。ドラッグで動かす・ダブルクリックで名前・右クリックでメニュー） */
+  (P.marks || []).forEach(function (m, i) {
+    var x = xOf(m.t); if (x < -80 || x > W + 2) return;
+    o += '<b class="atl-mk" data-atlmk="' + i + '" style="left:' + x.toFixed(1) + 'px" title="' + h((m.name || 'マーカー') + '　' + timeText(m.t)) + '"><span>' + h(m.name || '') + '</span></b>';
+  });
   el.innerHTML = o + '<b class="atl-rsel" data-atlrsel hidden></b>';
 }
 function paintVideo() {
@@ -217,6 +222,7 @@ export function paintLane(tr, el) {
     var q = xm[c.id]; if (!q || !(q.xh > 0)) return;
     o += '<div class="atl-xf" style="left:' + xOf(c.start - q.xh).toFixed(1) + 'px;width:' + (2 * q.xh * a.pps).toFixed(1) + 'px" title="クロスフェード　' + (2 * q.xh).toFixed(2) + ' 秒"><svg width="100%" height="100%" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L10 10M0 10L10 0" stroke="#fff" stroke-opacity=".75" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"/></svg></div>';
   });
+  (P.marks || []).forEach(function (mk) { var x = xOf(mk.t); if (x >= 0 && x <= W) o += '<i class="atl-mkl" style="left:' + x.toFixed(1) + 'px"></i>'; });
   o += '<div class="atl-sel" data-atlsel hidden></div>' + autoLane(tr, W, H);
   if (RC.on && RC.at != null && armTrack() === tr.id) o += '<div class="reclive" data-reclive="' + a.pps + '" style="left:' + xOf(RC.at).toFixed(1) + 'px;top:1px;height:' + (H - 2) + 'px;width:' + Math.max(2, RC.t * a.pps).toFixed(1) + 'px"><span>● ' + h(RC.name ? RC.name.name : '録音中') + '</span></div>';
   el.innerHTML = o;

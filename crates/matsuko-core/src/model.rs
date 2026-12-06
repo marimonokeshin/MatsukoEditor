@@ -61,6 +61,19 @@ pub struct Project {
     pub buses: Vec<Bus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub master: Option<Master>,
+    /// マーカー（オーディオページの音声タイムライン）
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<TimeMark>,
+}
+
+/// マーカー：タイムラインの時間（秒）と名前
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct TimeMark {
+    #[serde(deserialize_with = "nd")]
+    pub t: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 /// バス：トラックの音をまとめて、音量・パンをかけてマスターへ
@@ -671,6 +684,26 @@ mod null_tests {
         let p = Project::from_json(r#"{"v":2,"media":[{"id":"m1","n":"a","k":"映像","d":3,"r":"ok","marks":null,"col":null,"inP":null,"outP":null}],"tracks":[{"id":"V1","kind":"v","h":null}],"clips":[{"id":"c1","tr":"V1","type":"title","start":0,"in":0,"out":2,"kf":{"x":null,"y":[{"t":0,"v":1}]},"label":null}]}"#).unwrap();
         assert!(p.media[0].marks.is_empty());
         assert_eq!(p.clips[0].kf.as_ref().unwrap().len(), 1);
+    }
+    #[test]
+    fn project_marks_round_trip() {
+        let p = Project::from_json(r#"{"v":2,"media":[],"tracks":[],"clips":[],"marks":[{"t":1.5,"name":"サビ"},{"t":3}]}"#).unwrap();
+        assert_eq!(p.marks.len(), 2);
+        assert_eq!(p.marks[0].name.as_deref(), Some("サビ"));
+        assert_eq!(p.marks[1].t, 3.0);
+        let j = serde_json::to_string(&p).unwrap();
+        assert!(
+            j.contains("\"marks\":[{\"t\":1.5,\"name\":\"サビ\"},{\"t\":3.0}]"),
+            "{j}"
+        );
+        let q = Project::from_json(&j).unwrap();
+        assert_eq!(q.marks, p.marks);
+        assert!(
+            Project::from_json(r#"{"v":2,"media":[],"tracks":[],"clips":[],"marks":null}"#)
+                .unwrap()
+                .marks
+                .is_empty()
+        );
     }
     #[test]
     fn track_role_and_height_round_trip() {

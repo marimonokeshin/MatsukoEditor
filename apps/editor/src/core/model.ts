@@ -205,6 +205,14 @@ export interface Project {
   buses?: Bus[];
   master?: { vol?: number; fx?: Fx[] };
   lufs?: number;
+  /** マーカー（オーディオページの音声タイムライン。時間順） */
+  marks?: TimeMark[];
+}
+
+/** マーカー：タイムラインの時間（秒）と名前 */
+export interface TimeMark {
+  t: number;
+  name?: string;
 }
 
 /** ビン */

@@ -34,7 +34,7 @@ export function renderPrefs(){var d=document.getElementById('dlg'),t=S.ptab,body
   d.hidden=false;var sc=d.querySelector('.pcont');if(sc&&renderPrefs.st&&renderPrefs.tab===t)sc.scrollTop=renderPrefs.st;renderPrefs.tab=t;
   if(sc)sc.addEventListener('scroll',function(){renderPrefs.st=sc.scrollTop;});
   var fr=S.kFocus&&d.querySelector('[data-krow="'+S.kFocus+'"]');if(fr)fr.scrollIntoView({block:'nearest'});}
-export function assignKey(id,c){KB.forEach(function(k){if(k[0]!==id){var i=KEYMAP[k[0]].indexOf(c);if(i>=0){KEYMAP[k[0]].splice(i,1);toast('「'+keyLabel(c)+'」を「'+k[2]+'」から削除しました');}}});KEYMAP[id]=[c];saveKeys();}
+export function assignKey(id,c){var au=function(k){return k[1]==='オーディオ';},me=KB.filter(function(k){return k[0]===id;})[0];KB.forEach(function(k){if(k[0]!==id&&(!me||au(k)===au(me))){var i=KEYMAP[k[0]].indexOf(c);if(i>=0){KEYMAP[k[0]].splice(i,1);toast('「'+keyLabel(c)+'」を「'+k[2]+'」から削除しました');}}});KEYMAP[id]=[c];saveKeys();}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
