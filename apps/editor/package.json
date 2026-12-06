@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
     "build:web": "tsc --noEmit && vite build -c vite.web.config.ts && node scripts/build-web.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "i18n": "node scripts/i18n-extract.mjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-jp": "5.3.1",

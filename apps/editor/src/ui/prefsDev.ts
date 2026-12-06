@@ -8,6 +8,8 @@ import { E, audioInit } from './engine';
 import { RC, REC_PREF, gainLabel, gainSlider, loadDevices, setRecGain } from './recorder';
 import { setGpuOff } from './colorGL';
 import { draw } from './render';
+import { LANGS } from './i18n';
+import { coverage } from '../core/i18n';
 import { toast } from './menus';
 import { A, btn, h, ic } from './util';
 
@@ -193,7 +195,7 @@ export function devTab(t) {
 /** 左の分類（一般・タイムラインの後ろ） */
 export function devNav() { return [['audio', 'オーディオ'], ['video', 'ビデオと GPU']].concat(HOST ? [['plugins', 'プラグイン'], ['cache', 'キャッシュ']] : []); }
 /** 一般のページの「言語」 */
-export function langRow() { return prefRow('言語', sel('pdLang', [['ja', '日本語'], ['en', 'English（準備中）', 1]], PREF.lang, 160, '言語')); }
+export function langRow() { return prefRow('言語', '<span data-noi18n>' + sel('pdLang', LANGS.map(function (x) { var c = x[2] ? coverage(x[2]) : null; return [x[0], x[1] + (c && c.done < c.total ? '（' + Math.floor(c.done / Math.max(1, c.total) * 100) + '%）' : '')]; }), PREF.lang, 160, '言語') + '</span>'); }
 
 /** 入力のゲインのつまみ：動かしている間も効かせ、ほかの場所のつまみ・値の文字もそろえる */
 function onGain(e) {
@@ -214,7 +216,7 @@ function onChange(e) {
   else if (k === 'pdHw') { PREF.hwdec = t.checked; savePref(); pushHost(); }
   else if (k === 'pdThr') { PREF.thr = +v || 0; savePref(); pushHost(); }
   else if (k === 'pdEnc') { PREF.enc = v; savePref(); pushHost(); }
-  else if (k === 'pdLang') { PREF.lang = v; savePref(); }
+  else if (k === 'pdLang') { PREF.lang = v; savePref(); location.reload(); }
   else if (k === 'pdPlugF') { PREF.plug[t.dataset.v] = t.checked; savePref(); again(); }
   else if (k === 'pdPlugScan') { PREF.plug.scan = t.checked; savePref(); }
   else if (k === 'pdPlugOn') { var p = t.dataset.path, off = PREF.plug.off, i = off.indexOf(p); if (t.checked && i >= 0) off.splice(i, 1); else if (!t.checked && i < 0) off.push(p); savePref(); }

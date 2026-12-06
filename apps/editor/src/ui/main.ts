@@ -1,3 +1,4 @@
+import { init as iI18n } from './i18n';
 import { init as initPanels } from './panels';
 // 画面本体の入り口。各モジュールの準備（init）を、元の1ファイルのときと同じ順番で行う
 import { init as i0 } from './data';
@@ -49,6 +50,7 @@ import { init as iTouch } from './touch';
 import { init as iMix } from './mixer';
 import { init as iPdev } from './prefsDev';
 
+iI18n(); // 言語（最初に。画面に出る文字を訳す）
 initPanels(); // パネルの幅（最初に描く前に読み込む）
 i0();
 i1();
