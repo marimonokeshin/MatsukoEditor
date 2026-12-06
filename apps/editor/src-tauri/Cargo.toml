@@ -20,6 +20,8 @@ serde.workspace = true
 serde_json.workspace = true
 matsuko-core = { path = "../../../crates/matsuko-core" }
 matsuko-audio = { path = "../../../crates/matsuko-audio" }
+# プラグインのホスト（CLAP。段階 5）
+matsuko-plug = { path = "../../../crates/matsuko-plug" }
 tauri-plugin-dialog = "2"
 base64 = "0.22"
 flate2 = "1"

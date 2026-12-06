@@ -241,11 +241,20 @@ pub struct Plug {
     /// 作った人（VST3 の moduleinfo.json にあれば）
     vendor: String,
     path: String,
+    /// 中のプラグイン（CLAP は別プロセスで開いて調べる。VST3 はまだ開かない）
+    plugins: Vec<matsuko_plug::Info>,
+    /// 開けなかったとき、その理由
+    error: Option<String>,
 }
 
-/// フォルダーの中のプラグイン（.vst3・.clap）を探す。中身は読み込まない
+/// フォルダーの中のプラグイン（.vst3・.clap）を探す。CLAP は別プロセスで開いて、中のプラグインを調べる
 #[tauri::command]
-pub async fn plugin_scan(dirs: Vec<String>) -> Vec<Plug> {
+pub async fn plugin_scan(app: AppHandle, dirs: Vec<String>) -> Vec<Plug> {
+    let cache = app
+        .path()
+        .app_data_dir()
+        .map(|d| d.join("plugin-scan.json"))
+        .ok();
     tauri::async_runtime::spawn_blocking(move || {
         let mut out = vec![];
         for d in dirs {
@@ -253,10 +262,125 @@ pub async fn plugin_scan(dirs: Vec<String>) -> Vec<Plug> {
         }
         out.sort_by_key(|a| a.name.to_lowercase());
         out.dedup_by(|a, b| a.path == b.path);
+        if let Ok(exe) = std::env::current_exe() {
+            look_inside(&exe, &mut out, cache.as_deref());
+        }
         out
     })
     .await
     .unwrap_or_default()
+}
+
+/// 1 つのファイルを調べる時間の上限
+const SCAN_LIMIT: Duration = Duration::from_secs(10);
+
+/// 別プロセス（exe --plug-scan <パス> <結果>）で 1 つのプラグインのファイルを調べる。
+/// 落ちても止まっても、アプリは落ちない（そのファイルは「開けない」とする）
+fn scan_child(exe: &Path, path: &Path) -> Result<Vec<matsuko_plug::Info>, String> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    let out = std::env::temp_dir().join(format!(
+        "matsuko-plugscan-{}-{}.json",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut c = std::process::Command::new(exe);
+    c.arg("--plug-scan")
+        .arg(path)
+        .arg(&out)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    let mut ch = c
+        .spawn()
+        .map_err(|e| format!("調べる処理を起動できませんでした：{e}"))?;
+    let t0 = std::time::Instant::now();
+    loop {
+        match ch.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if t0.elapsed() > SCAN_LIMIT => {
+                let _ = ch.kill();
+                let _ = ch.wait();
+                let _ = std::fs::remove_file(&out);
+                return Err("時間内に開けませんでした".into());
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(30)),
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    let txt = std::fs::read_to_string(&out);
+    let _ = std::fs::remove_file(&out);
+    let v: serde_json::Value =
+        serde_json::from_str(&txt.map_err(|_| "開くと止まってしまいました".to_string())?)
+            .map_err(|e| e.to_string())?;
+    if v["ok"] == true {
+        serde_json::from_value(v["list"].clone()).map_err(|e| e.to_string())
+    } else {
+        Err(v["error"]
+            .as_str()
+            .unwrap_or("開けませんでした")
+            .to_string())
+    }
+}
+
+/// ファイルの更新日時（秒）
+fn mtime(p: &Path) -> u64 {
+    std::fs::metadata(p)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// CLAP のファイルの中を調べる。前に調べて、ファイルが変わっていなければ、覚えておいた結果を使う
+fn look_inside(exe: &Path, list: &mut [Plug], cache: Option<&Path>) {
+    let mut memo: serde_json::Map<String, serde_json::Value> = cache
+        .and_then(|c| std::fs::read_to_string(c).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    for p in list.iter_mut().filter(|p| p.format == "CLAP") {
+        let path = Path::new(&p.path);
+        let mt = mtime(path);
+        let hit = memo.get(&p.path).filter(|m| m["mtime"] == mt);
+        let r: Result<Vec<matsuko_plug::Info>, String> = match hit {
+            Some(m) if m["error"].is_string() => Err(m["error"].as_str().unwrap_or("").into()),
+            Some(m) => serde_json::from_value(m["list"].clone()).map_err(|e| e.to_string()),
+            None => {
+                let r = scan_child(exe, path);
+                memo.insert(
+                    p.path.clone(),
+                    match &r {
+                        Ok(l) => serde_json::json!({"mtime": mt, "list": l}),
+                        Err(e) => serde_json::json!({"mtime": mt, "error": e}),
+                    },
+                );
+                r
+            }
+        };
+        match r {
+            Ok(l) => {
+                if let Some(v) = l.first().map(|i| i.vendor.clone()) {
+                    p.vendor = v;
+                }
+                p.plugins = l;
+            }
+            Err(e) => p.error = Some(e),
+        }
+    }
+    // 今はないファイルの結果は捨てる
+    memo.retain(|k, _| list.iter().any(|p| &p.path == k));
+    if let Some(c) = cache {
+        if let Some(d) = c.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::write(c, serde_json::Value::Object(memo).to_string());
+    }
 }
 
 fn walk(dir: &Path, depth: u32, out: &mut Vec<Plug>) {
@@ -295,6 +419,8 @@ fn walk(dir: &Path, depth: u32, out: &mut Vec<Plug>) {
             name,
             format,
             path: p.to_string_lossy().into_owned(),
+            plugins: vec![],
+            error: None,
         });
     }
 }
@@ -385,6 +511,31 @@ pub async fn cache_clear(app: AppHandle, k: String) -> Result<u64, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 調べる処理が結果を書かずに終わったら（落ちたとき）、「開けない」とする
+    #[cfg(unix)]
+    #[test]
+    fn scan_child_handles_crash() {
+        let e = scan_child(Path::new("/bin/false"), Path::new("/x.clap")).unwrap_err();
+        assert!(e.contains("止まって"), "{e}");
+        let mut l = vec![Plug {
+            name: "x".into(),
+            format: "CLAP",
+            vendor: String::new(),
+            path: "/nope/x.clap".into(),
+            plugins: vec![],
+            error: None,
+        }];
+        let c =
+            std::env::temp_dir().join(format!("matsuko-scan-cache-{}.json", std::process::id()));
+        look_inside(Path::new("/bin/false"), &mut l, Some(&c));
+        assert!(l[0].error.is_some());
+        // 覚えておいた結果を使う（2 回目は起動しない：存在しない実行ファイルでも同じ結果）
+        l[0].error = None;
+        look_inside(Path::new("/no/such/exe"), &mut l, Some(&c));
+        assert!(l[0].error.as_deref().unwrap().contains("止まって"));
+        let _ = std::fs::remove_file(&c);
+    }
 
     #[test]
     fn tone_is_short_and_quiet() {

@@ -1,0 +1,14 @@
+[package]
+name = "matsuko-testplug"
+version = "0.1.0"
+description = "テスト用の CLAP プラグイン（音量と、決まった遅れ）。matsuko-plug のテストで使う。配らない"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+clap-sys = "0.6"

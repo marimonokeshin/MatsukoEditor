@@ -183,7 +183,17 @@ export interface Host {
     pickFolder(title: string): Promise<string | null>;
     testTone(): Promise<void>;
     pluginDirs(): Promise<string[]>;
-    pluginScan(dirs: string[]): Promise<{ name: string; format: string; vendor: string; path: string }[]>;
+    /** フォルダーの中のプラグイン。CLAP は別プロセスで開いて、中のプラグイン（plugins）を調べる。開けなければ error */
+    pluginScan(dirs: string[]): Promise<
+      {
+        name: string;
+        format: string;
+        vendor: string;
+        path: string;
+        plugins: { id: string; name: string; vendor: string; version: string; features: string[] }[];
+        error: string | null;
+      }[]
+    >;
     cacheInfo(): Promise<{ k: string; bytes: number; path: string }[]>;
     cacheClear(k: string): Promise<number>;
   };

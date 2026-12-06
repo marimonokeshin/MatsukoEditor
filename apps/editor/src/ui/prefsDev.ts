@@ -152,7 +152,11 @@ export function scanPlugins(quiet) {
     HOST.sys.pluginScan(plugDirs().map(function (d) { return d.path; })).then(function (L) {
       D.scanning = false;
       var before = (PREF.plug.list || []).map(function (p) { return p.path; }), n = (L || []).filter(function (p) { return before.indexOf(p.path) < 0; }).length;
-      PREF.plug.list = (L || []).map(function (p) { return { n: p.name, f: p.format, v: p.vendor, path: p.path }; }); PREF.plug.at = Date.now(); savePref();
+      /* 中にいくつもプラグインがあるファイル（CLAP）は、1 つずつの行にする。開けなかったものは err */
+      PREF.plug.list = [].concat.apply([], (L || []).map(function (p) {
+        if (p.plugins && p.plugins.length) return p.plugins.map(function (q) { return { n: q.name, f: p.format, v: q.vendor || p.vendor, path: p.path, id: q.id, ver: q.version, fx: (q.features || []).indexOf('instrument') < 0 }; });
+        return [{ n: p.name, f: p.format, v: p.vendor, path: p.path, err: p.error || undefined }];
+      })); PREF.plug.at = Date.now(); savePref();
       if (!quiet) toast('プラグインを ' + PREF.plug.list.length + ' 個見つけました');
       else if (n && before.length) toast('新しいプラグインが ' + n + ' 個あります');
       again();
@@ -160,6 +164,8 @@ export function scanPlugins(quiet) {
   };
   if (D.dirs) go(); else HOST.sys.pluginDirs().then(function (L) { D.dirs = L || []; go(); }, go);
 }
+/** 使う・使わないを覚える鍵：ファイルの場所（中にいくつもあるものは、#プラグインの id を付ける） */
+export function plugKey(p) { return p.path + (p.id ? '#' + p.id : ''); }
 function plugTab() {
   var pl = PREF.plug, dirs = plugDirs(), fm = function (f) { return f === 'VST3' ? pl.vst3 : pl.clap; };
   var list = (pl.list || []).filter(function (p) { return fm(p.f); });
@@ -172,7 +178,7 @@ function plugTab() {
     '<div class="row" style="gap:10px;margin:10px 0 4px">' + btn('＋ フォルダーを追加', 'pdDirAdd', '', 's') + btn('今すぐ探す', 'pdScan', '', 's') +
     '<span class="mu">' + (D.scanning ? '探しています…' : pl.list ? list.length + ' 個　前回 ' + two(at.getMonth() + 1) + '/' + two(at.getDate()) + ' ' + two(at.getHours()) + ':' + two(at.getMinutes()) : '') + '</span></div>' +
     (list.length ? '<div class="pgrp">見つかったプラグイン</div><div class="pdtab"><div class="pdtr pdth"><span>使う</span><span>名前</span><span>形式</span><span>作った人</span></div>' +
-      list.map(function (p) { return '<div class="pdtr"><span><input type="checkbox" data-in="pdPlugOn" data-path="' + h(p.path) + '" aria-label="' + h(p.n) + 'を使う"' + (pl.off.indexOf(p.path) < 0 ? ' checked' : '') + '></span><span title="' + h(p.path) + '">' + h(p.n) + '</span><span class="mu">' + p.f + '</span><span class="mu">' + h(p.v || '—') + '</span></div>'; }).join('') + '</div>' : '');
+      list.map(function (p) { return '<div class="pdtr"><span><input type="checkbox" data-in="pdPlugOn" data-path="' + h(plugKey(p)) + '" aria-label="' + h(p.n) + 'を使う"' + (pl.off.indexOf(plugKey(p)) < 0 ? ' checked' : '') + '></span><span title="' + h(p.path + (p.id ? '\n' + p.id : '')) + '">' + h(p.n) + (p.ver ? ' <span class="mu">' + h(p.ver) + '</span>' : '') + '</span><span class="mu">' + p.f + '</span>' + (p.err ? '<span class="t-wn" title="' + h(p.err) + '">開けません</span>' : '<span class="mu">' + h(p.v || '—') + '</span>') + '</div>'; }).join('') + '</div>' : '');
 }
 
 /* ---------------- キャッシュ ---------------- */

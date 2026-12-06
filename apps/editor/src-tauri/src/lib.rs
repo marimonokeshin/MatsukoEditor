@@ -38,6 +38,12 @@ mod update;
 use tauri::{DragDropEvent, Manager, RunEvent, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// プラグインを調べる別プロセスの中身：結果を JSON のファイルに書く（落ちたら書かれない）
+pub fn plug_scan_child(path: &std::ffi::OsStr, out: &std::ffi::OsStr) {
+    let s = matsuko_plug::scan_json(std::path::Path::new(path));
+    let _ = std::fs::write(out, s);
+}
+
 pub fn run() {
     // 落ちたときに、理由をログに残す（Mac の起動時の不具合などを調べるため）
     let prev = std::panic::take_hook();
