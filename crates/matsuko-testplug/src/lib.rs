@@ -1,4 +1,4 @@
-//! テスト用の CLAP プラグイン（matsuko-plug のテストで使う。配らない）。
+//! テスト用の CLAP・VST3 プラグイン（matsuko-plug のテストで使う。配らない）。VST3 は v3 モジュール。
 //!
 //! - id "jp.matsuko.test.gain"、名前 "Matsuko Test Gain"
 //! - ステレオの入出力。音量（パラメーター 1、dB、−60〜+12、初期 0）を掛け、LATENCY サンプル遅らせて出す
@@ -20,6 +20,8 @@ use clap_sys::stream::*;
 use clap_sys::version::CLAP_VERSION;
 use std::ffi::{c_char, c_void, CStr};
 use std::ptr::null;
+
+pub mod v3;
 
 /// 決まった遅れ（サンプル）
 pub const LATENCY: u32 = 32;

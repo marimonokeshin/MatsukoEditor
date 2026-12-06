@@ -6,7 +6,7 @@
 //! - オートメーション（pa）は `Ctl::set_auto` で差し替え、音のスレッドが区間の頭の値を渡す
 //! - 開いている間は「開いている印」のファイルを置く。開く途中でアプリが落ちたら印が残るので、
 //!   次に起動したときに `take_crashed` で見つけ、そのプラグインを止める
-use crate::clap::{Peek, Plugin};
+//! - CLAP と VST3 は、同じ形（`Inst`・`Look`）にそろえて扱う
 use crate::ParamInfo;
 use base64::Engine;
 use matsuko_audio::fx::{ExtFx, ExtHandle, PlugRef};
@@ -17,6 +17,57 @@ use std::sync::{Arc, Mutex};
 /// 1 回に処理するいちばん長いフレーム数（長いものは分けて渡す）
 pub const MAX_BLOCK: usize = 1024;
 
+/// 音のスレッドで使うもの（作ったプラグイン）
+pub trait Inst: Send {
+    fn set_param(&mut self, id: u32, v: f64);
+    fn process(&mut self, l: &mut [f32], r: &mut [f32]) -> bool;
+    fn reset(&mut self);
+}
+/// 主なスレッドから値と文字を読むもの
+pub trait Look: Send {
+    fn value(&self, id: u32) -> Option<f64>;
+    fn text(&self, id: u32, v: f64) -> Option<String>;
+    /// 主なスレッドで値を変えたことを知らせる（VST3 の操作のクラス）
+    fn set(&self, _id: u32, _v: f64) {}
+}
+
+macro_rules! inst {
+    ($m:ident) => {
+        impl Inst for crate::$m::Plugin {
+            fn set_param(&mut self, id: u32, v: f64) {
+                crate::$m::Plugin::set_param(self, id, v)
+            }
+            fn process(&mut self, l: &mut [f32], r: &mut [f32]) -> bool {
+                crate::$m::Plugin::process(self, l, r)
+            }
+            fn reset(&mut self) {
+                crate::$m::Plugin::reset(self)
+            }
+        }
+    };
+}
+inst!(clap);
+inst!(vst3);
+impl Look for crate::clap::Peek {
+    fn value(&self, id: u32) -> Option<f64> {
+        crate::clap::Peek::value(self, id)
+    }
+    fn text(&self, id: u32, v: f64) -> Option<String> {
+        crate::clap::Peek::text(self, id, v)
+    }
+}
+impl Look for crate::vst3::Peek {
+    fn value(&self, id: u32) -> Option<f64> {
+        crate::vst3::Peek::value(self, id)
+    }
+    fn text(&self, id: u32, v: f64) -> Option<String> {
+        crate::vst3::Peek::text(self, id, v)
+    }
+    fn set(&self, id: u32, v: f64) {
+        crate::vst3::Peek::set(self, id, v)
+    }
+}
+
 /// 主なスレッドから操作するもの
 pub struct Ctl {
     /// パラメーターの一覧（開いたときのもの）
@@ -26,7 +77,7 @@ pub struct Ctl {
     /// 音のスレッドへ渡すパラメーターの変更
     queue: Mutex<Vec<(u32, f64)>>,
     /// 値と文字を読むもの（プラグインを閉じたら None）
-    peek: Mutex<Option<Peek>>,
+    peek: Mutex<Option<Box<dyn Look>>>,
     /// オートメーション（音のスレッドは、変わったときだけ受け取る）
     auto: Mutex<Arc<Auto>>,
 }
@@ -37,6 +88,9 @@ type Auto = Vec<(u32, f64, f64, bool, Vec<Kf>)>;
 impl Ctl {
     /// パラメーターを変える（次の処理で渡す）
     pub fn set(&self, id: u32, v: f64) {
+        if let Some(p) = self.peek.lock().unwrap().as_ref() {
+            p.set(id, v);
+        }
         let mut q = self.queue.lock().unwrap();
         if let Some(x) = q.iter_mut().find(|x| x.0 == id) {
             x.1 = v;
@@ -74,7 +128,7 @@ impl Ctl {
 
 /// 鳴らしているプラグイン 1 つ（左右交互の音を、左右に分けて渡す）
 pub struct PlugFx {
-    p: Plugin,
+    p: Box<dyn Inst>,
     ctl: Arc<Ctl>,
     l: Vec<f32>,
     r: Vec<f32>,
@@ -148,35 +202,52 @@ pub fn open_fx(
     rate: f64,
     marker: Option<&Path>,
 ) -> Result<(ExtHandle, Arc<Ctl>), String> {
-    if r.fmt != "clap" {
-        return Err(format!("{} はまだ鳴らせません", r.fmt));
+    if r.fmt != "clap" && r.fmt != "vst3" {
+        return Err(format!("{} は鳴らせません", r.fmt));
     }
     if let Some(m) = marker {
         let _ = std::fs::write(m, &r.path);
     }
-    let res: Result<Plugin, String> = (|| {
-        let mut p = Plugin::open(Path::new(&r.path), &r.pid, rate, MAX_BLOCK)?;
-        if !r.st.is_empty() {
-            if let Ok(b) = base64::engine::general_purpose::STANDARD.decode(&r.st) {
-                p.load_state(&b);
+    let st = if r.st.is_empty() {
+        None
+    } else {
+        base64::engine::general_purpose::STANDARD.decode(&r.st).ok()
+    };
+    // 作って、状態を読み込み、pv を渡す（CLAP・VST3 で同じ手順）
+    macro_rules! build {
+        ($m:ident) => {{
+            let mut p = crate::$m::Plugin::open(Path::new(&r.path), &r.pid, rate, MAX_BLOCK)?;
+            if let Some(b) = &st {
+                p.load_state(b);
             }
+            for &(id, v) in &r.pv {
+                p.set_param(id, v);
+            }
+            p.flush_params();
+            let (params, latency) = (p.params(), p.latency());
+            let look: Box<dyn Look> = Box::new(p.peek());
+            let inst: Box<dyn Inst> = Box::new(p);
+            Ok((inst, look, params, latency))
+        }};
+    }
+    type Built = (Box<dyn Inst>, Box<dyn Look>, Vec<ParamInfo>, u32);
+    let res: Result<Built, String> = (|| {
+        if r.fmt == "vst3" {
+            build!(vst3)
+        } else {
+            build!(clap)
         }
-        for &(id, v) in &r.pv {
-            p.set_param(id, v);
-        }
-        p.flush_params();
-        Ok(p)
     })();
     if let Some(m) = marker {
         let _ = std::fs::remove_file(m);
     }
-    let p = res?;
+    let (p, look, params, latency) = res?;
     let ctl = Arc::new(Ctl {
-        params: p.params(),
-        latency: p.latency(),
+        params,
+        latency,
         queue: Mutex::new(vec![]),
         auto: Mutex::new(Arc::new(vec![])),
-        peek: Mutex::new(Some(p.peek())),
+        peek: Mutex::new(Some(look)),
     });
     let h = ExtHandle::new(PlugFx {
         p,
@@ -221,7 +292,7 @@ pub fn pa_released(
 }
 
 /// 状態を base64 にする
-pub fn state_b64(p: &Plugin) -> Option<String> {
+pub fn state_b64(p: &crate::clap::Plugin) -> Option<String> {
     p.save_state()
         .map(|b| base64::engine::general_purpose::STANDARD.encode(b))
 }

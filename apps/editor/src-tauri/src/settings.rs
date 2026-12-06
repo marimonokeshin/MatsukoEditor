@@ -241,13 +241,13 @@ pub struct Plug {
     /// 作った人（VST3 の moduleinfo.json にあれば）
     vendor: String,
     path: String,
-    /// 中のプラグイン（CLAP は別プロセスで開いて調べる。VST3 はまだ開かない）
+    /// 中のプラグイン（別プロセスで開いて調べる）
     plugins: Vec<matsuko_plug::Info>,
     /// 開けなかったとき、その理由
     error: Option<String>,
 }
 
-/// フォルダーの中のプラグイン（.vst3・.clap）を探す。CLAP は別プロセスで開いて、中のプラグインを調べる
+/// フォルダーの中のプラグイン（.vst3・.clap）を探す。別プロセスで開いて、中のプラグインを調べる
 #[tauri::command]
 pub async fn plugin_scan(app: AppHandle, dirs: Vec<String>) -> Vec<Plug> {
     let cache = app
@@ -338,13 +338,13 @@ fn mtime(p: &Path) -> u64 {
         .unwrap_or(0)
 }
 
-/// CLAP のファイルの中を調べる。前に調べて、ファイルが変わっていなければ、覚えておいた結果を使う
+/// プラグインのファイルの中を調べる。前に調べて、ファイルが変わっていなければ、覚えておいた結果を使う
 fn look_inside(exe: &Path, list: &mut [Plug], cache: Option<&Path>) {
     let mut memo: serde_json::Map<String, serde_json::Value> = cache
         .and_then(|c| std::fs::read_to_string(c).ok())
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
-    for p in list.iter_mut().filter(|p| p.format == "CLAP") {
+    for p in list.iter_mut() {
         let path = Path::new(&p.path);
         let mt = mtime(path);
         let hit = memo.get(&p.path).filter(|m| m["mtime"] == mt);

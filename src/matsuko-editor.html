@@ -15584,7 +15584,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.28.0（ブラウザ版）"], ["更新日時", "2026/12/06 18:42"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.28.0（ブラウザ版）"], ["更新日時", "2026/12/06 18:55"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -25392,9 +25392,10 @@ function fxLabel(f) {
 }
 function plugChoices() {
   var pl = PREF.plug || {};
-  if (!HOST || !pl.clap) return [];
+  if (!HOST) return [];
   return (pl.list || []).filter(function(p) {
-    return p.fx && !p.err && p.id && String(p.f).toLowerCase() === "clap" && (pl.off || []).indexOf(plugKey(p)) < 0;
+    var f = String(p.f).toLowerCase();
+    return p.fx && !p.err && p.id && (f === "clap" && pl.clap || f === "vst3" && pl.vst3) && (pl.off || []).indexOf(plugKey(p)) < 0;
   });
 }
 var PLST = { blocked: [], failed: {}, sig: "" };

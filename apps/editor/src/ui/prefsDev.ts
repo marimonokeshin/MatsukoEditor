@@ -152,7 +152,7 @@ export function scanPlugins(quiet) {
     HOST.sys.pluginScan(plugDirs().map(function (d) { return d.path; })).then(function (L) {
       D.scanning = false;
       var before = (PREF.plug.list || []).map(function (p) { return p.path; }), n = (L || []).filter(function (p) { return before.indexOf(p.path) < 0; }).length;
-      /* 中にいくつもプラグインがあるファイル（CLAP）は、1 つずつの行にする。開けなかったものは err */
+      /* 中にいくつもプラグインがあるファイルは、1 つずつの行にする。開けなかったものは err */
       PREF.plug.list = [].concat.apply([], (L || []).map(function (p) {
         if (p.plugins && p.plugins.length) return p.plugins.map(function (q) { return { n: q.name, f: p.format, v: q.vendor || p.vendor, path: p.path, id: q.id, ver: q.version, fx: (q.features || []).indexOf('instrument') < 0 }; });
         return [{ n: p.name, f: p.format, v: p.vendor, path: p.path, err: p.error || undefined }];

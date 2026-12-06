@@ -141,11 +141,14 @@ function dnStatus() {
 }
 /* ---- プラグイン（段階 5-3。デスクトップ版だけ） ---- */
 function fxLabel(f) { return f.k === 'plug' ? (f.n || 'プラグイン') : fxName(f.k); }
-/** 差せるプラグイン（エフェクトで、開けて、環境設定で使うことにしているもの。いまは CLAP だけ） */
+/** 差せるプラグイン（エフェクトで、開けて、環境設定で使うことにしている形式・もの。CLAP・VST3） */
 function plugChoices() {
   var pl = PREF.plug || {};
-  if (!HOST || !pl.clap) return [];
-  return (pl.list || []).filter(function (p) { return p.fx && !p.err && p.id && String(p.f).toLowerCase() === 'clap' && (pl.off || []).indexOf(plugKey(p)) < 0; });
+  if (!HOST) return [];
+  return (pl.list || []).filter(function (p) {
+    var f = String(p.f).toLowerCase();
+    return p.fx && !p.err && p.id && ((f === 'clap' && pl.clap) || (f === 'vst3' && pl.vst3)) && (pl.off || []).indexOf(plugKey(p)) < 0;
+  });
 }
 /** 止めているもの・開けなかったもの（Rust から） */
 var PLST = { blocked: [], failed: {}, sig: '' };

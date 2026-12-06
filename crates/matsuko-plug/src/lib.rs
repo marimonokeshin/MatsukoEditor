@@ -1,6 +1,7 @@
 //! Matsuko Editor のプラグインのホスト（段階 5。計画は docs/plugin-plan.md）。
 //!
 //! - CLAP：`clap` モジュール（開く・処理・パラメーター・遅れ・状態）
+//! - VST3：`vst3` モジュール（同じこと）
 //! - 音声エンジンのエフェクトの列で鳴らす：`fx` モジュール
 //! - 検索の結果（`Info`）は、アプリが別プロセスで作って JSON で受け取る（`scan_json`）
 use serde::{Deserialize, Serialize};
@@ -8,6 +9,7 @@ use std::path::Path;
 
 pub mod clap;
 pub mod fx;
+pub mod vst3;
 
 /// プラグインの説明（検索の結果）
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -16,7 +18,7 @@ pub struct Info {
     pub format: String,
     /// ファイルの場所
     pub path: String,
-    /// プラグインの id（CLAP は文字の id）
+    /// プラグインの id（CLAP は文字の id、VST3 はクラスの id の 16 進 32 文字）
     pub id: String,
     pub name: String,
     pub vendor: String,
@@ -51,6 +53,7 @@ pub fn scan_json(path: &Path) -> String {
         .map(|e| e.to_ascii_lowercase())
     {
         Some(e) if e == "clap" => clap::scan(path),
+        Some(e) if e == "vst3" => vst3::scan(path),
         _ => Err("対応していない形式です".into()),
     };
     match r {
