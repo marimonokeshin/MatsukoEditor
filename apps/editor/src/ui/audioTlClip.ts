@@ -185,7 +185,7 @@ function onUp(e) {
 
 /* エンベロープの点：Delete で削除、Esc で選びを解除 */
 function onKey(e) {
-  if (S.page !== 'audio' || S.audView === 'pv') return;
+  if (S.page !== 'audio') return;
   var ae = document.activeElement; if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
   if (e.key === 'Escape' && CD) {
     e.preventDefault(); e.stopImmediatePropagation(); var d = CD; CD = null;

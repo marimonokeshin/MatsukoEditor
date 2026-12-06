@@ -765,22 +765,12 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .arail .vt{writing-mode:vertical-rl;letter-spacing:2px;font-weight:600}
 .b.s.ic{width:24px;min-width:24px;padding:0;justify-content:center}
 .ph .b.s.ic{margin-left:auto;height:22px}
+.alst{display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:8px 10px;border-bottom:1px solid var(--dv);align-items:center}.alst-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.alst-w{height:22px;color:var(--ac);overflow:hidden;min-width:0}.alst-w svg{width:100%;height:22px;display:block}
 .amini{flex:none;margin:8px 10px 4px;border-radius:3px;background:#000;overflow:hidden}
 .amini .tcx{position:absolute;left:6px;bottom:3px;color:#9a9a9a;font-size:10px}
 .arec{color:var(--er);font-weight:600;white-space:nowrap}
 .ib.arecb{color:var(--er)}.ib.arecb.on{background:var(--er);color:#fff}
 .tp .tc.t-er{color:var(--er)}
-.apv{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--page)}
-.apvm{flex:1;min-height:0;padding:12px}
-.apvo{position:absolute;inset:12px;pointer-events:none}
-.apvt{position:absolute;left:10px;top:8px;color:#ddd;font-size:12px;text-shadow:0 1px 2px #000;font-variant-numeric:tabular-nums}
-.apvr{position:absolute;right:10px;top:8px;color:#fff;background:var(--er);border-radius:3px;padding:1px 8px;font-weight:600;font-size:12px}
-.apvc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:96px;font-weight:600;color:#fff;text-shadow:0 2px 8px #000}
-.apvs{position:absolute;left:5%;right:5%;bottom:6%;text-align:center;display:flex;flex-direction:column;gap:6px;text-shadow:0 1px 3px #000}
-.apvs b{color:#fff;font-size:clamp(16px,2.2vw,28px);font-weight:600}.apvs span{color:rgba(255,255,255,.55);font-size:clamp(12px,1.3vw,16px)}
-.apvb{height:34px;flex:none;position:relative;background:var(--bg1);border-top:1px solid var(--ln);overflow:hidden}
-.apvb i{position:absolute;top:9px;bottom:9px;border-radius:3px;background:#5d4f9a}.apvb i.r{background:var(--er);min-width:2px}
-.apvh{position:absolute;left:0;top:0;bottom:0;border-right:1px solid var(--er);pointer-events:none}
 .atk{display:grid;grid-template-columns:56px minmax(0,1fr) 48px 24px 24px;gap:6px;align-items:center;margin:0 10px 4px;padding:6px 8px;border-radius:4px;background:var(--bg2);cursor:pointer}
 .atk b{font-weight:500;white-space:nowrap}.atk .mw{height:22px;color:var(--mu);overflow:hidden}.atk .mw svg{width:100%;height:100%}
 .atk>.mu{text-align:right;font-size:11px}
@@ -5037,7 +5027,7 @@ function runKey(a, e) {
     ACT[a]();
     return;
   }
-  if (pg === "audio" && (a === "tSel" || a === "tSplit") && S.audView !== "pv" && ACT.atlTool) {
+  if (pg === "audio" && (a === "tSel" || a === "tSplit") && ACT.atlTool) {
     e.preventDefault();
     ACT.atlTool(a === "tSel" ? "sel" : "split");
     return;
@@ -13371,7 +13361,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.25.0（ブラウザ版）"], ["更新日時", "2026/12/06 14:19"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.25.0（ブラウザ版）"], ["更新日時", "2026/12/06 14:23"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -14273,14 +14263,7 @@ function armTrack() {
   return na ? na.id : null;
 }
 function viewRec() {
-  if (RC.view == null) RC.view = S.audView || "tl";
-  S.audView = "pv";
   S.audRt = "tk";
-}
-function viewBack() {
-  if (RC.view == null) return;
-  S.audView = RC.view;
-  RC.view = null;
 }
 function recRow() {
   var r = S.recRow && rowById(S.recRow);
@@ -14300,7 +14283,7 @@ function takeName(row2) {
 }
 function punchSel() {
   var a = S.atl, s = a && a.sel;
-  if (S.page !== "audio" || S.audView === "pv" || !s || !(s.b - s.a >= 0.2)) return null;
+  if (S.page !== "audio" || !s || !(s.b - s.a >= 0.2)) return null;
   var arm = armTrack(), tr = s.tr.indexOf(arm) >= 0 ? arm : s.tr[0], t = T(tr);
   if (!t || t.kind !== "a" || t.lock) return null;
   return { a: s.a, b: s.b, tr };
@@ -14330,7 +14313,6 @@ function recStart() {
         clearInterval(iv);
         RC.cancel = false;
         RC.count = 0;
-        viewBack();
         draw();
         return;
       }
@@ -14341,7 +14323,6 @@ function recStart() {
       } else draw();
     }, 1e3);
   }).catch(function(e) {
-    viewBack();
     toast(String(e));
     draw();
   });
@@ -14357,7 +14338,6 @@ function recStart() {
       if (RC.at != null && P.clips.length) progPlay();
       draw();
     }).catch(function(e) {
-      viewBack();
       toast("録音を始められませんでした：" + (e && e.message || e));
       draw();
     });
@@ -14372,7 +14352,6 @@ function recStop() {
   if (!RC.on) return;
   RC.on = false;
   if (E.playing) progStop();
-  viewBack();
   draw();
   var nm = RC.name, at = RC.at, row2 = RC.row, pu = RC.punch;
   RC.punch = null;
@@ -18668,7 +18647,7 @@ function fsec(key, title, on, body, fx) {
   var o = !!S.open[key] && !!body;
   return '<div class="fs"><div class="h"><button class="tg" aria-expanded="' + o + '"' + A("sec", key) + ">" + (o ? TRI.d : TRI.rr) + (fx ? '<span class="fxb">fx</span>' : "") + h(title) + "</button></div>" + (o ? '<div class="bd">' + body + "</div>" : "") + "</div>";
 }
-function transport$1(key, btns, end2) {
+function transport(key, btns, end2) {
   return '<div class="tp"><span class="tc" data-time="' + key + '">' + tc(S.t[key]) + '</span><span class="mid">' + btns + '</span><span class="end">' + (end2 || "") + "</span></div>";
 }
 function playBtn(on) {
@@ -19151,7 +19130,7 @@ function init$a() {
       var mon = m.url && m.k === "映像" ? '<div data-srcbox style="height:calc(214px + var(--xh,0px)*.5);width:auto;aspect-ratio:16/9;max-width:100%;object-fit:contain;background:#000"></div>' : m.thumb ? '<img src="' + m.thumb + '" alt="" style="height:calc(214px + var(--xh,0px)*.5);width:auto;aspect-ratio:16/9;max-width:100%;object-fit:contain">' : '<div class="frame" style="height:calc(214px + var(--xh,0px)*.5);width:auto;aspect-ratio:16/9;max-width:100%;background:' + (m.col ? m.col[0] : "#333") + '">' + (m.sample ? '<span style="color:rgba(255,255,255,.7)">' + h(m.n) + "（見本）</span>" : "") + "</div>";
       var p = primary(), onV1 = p && p.tr === "V1";
       onV1 ? v1Clips().indexOf(p) : -1;
-      main = ph("ソース　" + h(m.n), '<span class="x">IN ' + tc(inP) + "　OUT " + tc(outP) + "　長さ " + mmss(outP - inP) + "</span>" + assignBtn(m)) + '<div class="mon" style="height:calc(240px + var(--xh,0px)*.5)">' + mon + "</div>" + transport$1("cut", ibtn("back", "1フレーム戻る", "sfb") + playBtn(SRC.playing) + ibtn("fwd", "1フレーム進む", "sff"), "全長 " + mmss(tot)) + '<div style="height:116px;flex:none;padding:12px 16px 0;background:var(--bg0);border-bottom:1px solid var(--dv)"><div style="position:relative;height:100%;cursor:pointer" data-scrub="cut"><div style="position:relative;height:22px">' + labels + '</div><div style="position:absolute;left:0;right:0;top:44px;height:56px;background:#2f78b7;border:1px solid #8cc4ee;overflow:hidden">' + (img ? "" : waveOf(m, 0, tot, 1600)) + "</div>" + marks2 + '<div data-head="cut" style="position:absolute;left:' + S.t.cut / tot * 100 + '%;top:28px;height:72px;width:1px;background:var(--tx);pointer-events:none"></div></div></div><div class="row" style="height:48px;flex:none;gap:8px;padding:0 16px;border-bottom:1px solid var(--dv)">' + btn("イン点", "setIn", "", "", "イン点（I キー）") + btn("アウト点", "setOut", "", "", "アウト点（O キー）") + '<span class="vsep"></span>' + btn("不要部分を削除", "delAll") + btn("無音を検出", "detect") + '<span class="grow"></span>' + btn("仮編集へ追加（挿入）", "cutIns", "", "on") + btn("上書き", "cutOvr") + "</div>" + ph("仮編集（ラフカット）＝ V1", '<span class="x">合計 ' + mmss(v1Clips().reduce(function(a, c) {
+      main = ph("ソース　" + h(m.n), '<span class="x">IN ' + tc(inP) + "　OUT " + tc(outP) + "　長さ " + mmss(outP - inP) + "</span>" + assignBtn(m)) + '<div class="mon" style="height:calc(240px + var(--xh,0px)*.5)">' + mon + "</div>" + transport("cut", ibtn("back", "1フレーム戻る", "sfb") + playBtn(SRC.playing) + ibtn("fwd", "1フレーム進む", "sff"), "全長 " + mmss(tot)) + '<div style="height:116px;flex:none;padding:12px 16px 0;background:var(--bg0);border-bottom:1px solid var(--dv)"><div style="position:relative;height:100%;cursor:pointer" data-scrub="cut"><div style="position:relative;height:22px">' + labels + '</div><div style="position:absolute;left:0;right:0;top:44px;height:56px;background:#2f78b7;border:1px solid #8cc4ee;overflow:hidden">' + (img ? "" : waveOf(m, 0, tot, 1600)) + "</div>" + marks2 + '<div data-head="cut" style="position:absolute;left:' + S.t.cut / tot * 100 + '%;top:28px;height:72px;width:1px;background:var(--tx);pointer-events:none"></div></div></div><div class="row" style="height:48px;flex:none;gap:8px;padding:0 16px;border-bottom:1px solid var(--dv)">' + btn("イン点", "setIn", "", "", "イン点（I キー）") + btn("アウト点", "setOut", "", "", "アウト点（O キー）") + '<span class="vsep"></span>' + btn("不要部分を削除", "delAll") + btn("無音を検出", "detect") + '<span class="grow"></span>' + btn("仮編集へ追加（挿入）", "cutIns", "", "on") + btn("上書き", "cutOvr") + "</div>" + ph("仮編集（ラフカット）＝ V1", '<span class="x">合計 ' + mmss(v1Clips().reduce(function(a, c) {
         return a + cLen(c);
       }, 0)) + "　" + v1Clips().length + "カット</span>" + (onV1 ? btn("選択したカットを削除", "rdel", "", "s") : "")) + '<div style="flex:1;min-height:0;padding:14px;background:var(--bg0);overflow:auto">' + roughStrip() + "</div>";
     }
@@ -20684,7 +20663,7 @@ function onSelField(k, v) {
 var NEED_SEL = { aDel: "atlDel", aRdel: "atlRdel", aSil: "atlSil", aSplit: "atlSplit", aKeep: "atlKeep", aCut: "atlCut", aCopy: "atlCopy" };
 var ALWAYS = { aPlaySel: "atlPlaySel", aSelAll: "atlSelAll", aMark: "atlMkAdd" };
 function onKey$2(e) {
-  if (S.page !== "audio" || S.audView === "pv") return;
+  if (S.page !== "audio") return;
   var ae = document.activeElement;
   if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
   var dlg = document.getElementById("dlg");
@@ -21677,7 +21656,7 @@ function onUp$3(e) {
   resync();
 }
 function onKey$1(e) {
-  if (S.page !== "audio" || S.audView === "pv") return;
+  if (S.page !== "audio") return;
   var ae = document.activeElement;
   if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
   if (e.key === "Escape" && CD) {
@@ -23438,8 +23417,12 @@ function init$8() {
     fxAiPrefs: function() {
       openPrefs("ai");
     },
-    audView: function(v) {
-      S.audView = v === "pv" ? v : "tl";
+    audLt: function(v) {
+      S.audLt = v === "au" ? "au" : "sc";
+      draw();
+    },
+    audMedia: function(v) {
+      S.media = v;
       draw();
     },
     audRt: function(v) {
@@ -23544,69 +23527,34 @@ function scriptList() {
     return '<div class="li' + (on ? " selr" : "") + '" role="button" tabindex="0"' + A("recRow", r.id) + ' style="display:grid;grid-template-columns:44px 1fr 20px;padding:10px 10px;border-bottom:1px solid var(--dv)"><span class="t2">' + h(nn[r.id] || "") + '</span><span style="min-width:0"><span style="display:block;font-size:14px;' + (done2 ? "color:var(--mu)" : "") + '">' + h(excerpt(r.body, 60)) + "</span>" + (r.video ? '<span class="t2" style="display:block;margin-top:6px">映像：' + h(excerpt(r.video, 30)) + "</span>" : "") + "</span><span>" + (done2 ? '<span class="t-ok">済</span>' : L.length ? '<span class="mu">' + L.length + "</span>" : on ? '<span style="display:block;width:10px;height:10px;border-radius:50%;background:var(--er);margin-top:4px" aria-label="録音する行"></span>' : "") + "</span></div>";
   }).join("");
 }
-function rowsInOrder() {
-  return P.script ? P.script.rows.filter(function(r) {
-    return !r.deleted;
-  }).sort(function(a, b) {
-    return a.order - b.order;
-  }) : [];
-}
 function live() {
   return RC.on || RC.count;
 }
-function leftPanel(pv2) {
-  if (pw("audC")) return '<div class="pn l arail"><button class="pcol"' + A("audLc", "0") + ' aria-label="台本を開く" title="台本を開く">' + ic("chevR", 16) + '</button><span class="vt">台本</span></div>';
-  var sync2 = S.rmode !== "free";
-  var mini = pv2 ? "" : '<div class="amini mon"' + (sync2 ? "" : ' style="height:80px"') + ">" + (sync2 ? "<canvas data-prog " + canvasAttrs() + ' style="width:100%;height:auto;aspect-ratio:var(--ar,16/9);max-height:260px;object-fit:contain;display:block"></canvas><span class="tcx" data-time="edit">' + tc(S.t.edit) + "</span>" : '<span class="mu">映像なし</span>') + "</div>";
-  return '<div class="pn l" style="width:' + pwc("audL") + 'px;display:flex;flex-direction:column">' + splitter("audL", "l") + ph("台本", '<button class="pcol"' + A("audLc", "1") + ' aria-label="台本をたたむ" title="台本をたたむ">' + ic("chevL", 16) + "</button>") + mini + '<div class="scroll" style="flex:1">' + scriptList() + "</div>" + (P.script ? '<div style="padding:10px 12px;border-top:1px solid var(--dv)">' + btn("行を選ばずに録音", "recRow", "", "s" + (S.recRow ? "" : " on")) + "</div>" : "") + "</div>";
+function audioList() {
+  var L = P.media.filter(function(m) {
+    return m.k === "音声";
+  });
+  if (!L.length) return '<div class="mu" style="padding:16px">音声ファイルがありません</div>';
+  return L.map(function(m) {
+    var on = S.media === m.id;
+    return '<div class="li alst' + (on ? " selr" : "") + '" role="button" tabindex="0"' + A("audMedia", m.id) + ' title="' + h(m.f || m.n) + '"><span class="alst-n">' + h(m.n) + '</span><span class="mu">' + tc(m.d || 0) + '</span><span class="alst-w">' + waveOf(m, 0, m.d || 1, 200, "currentColor") + '</span><span class="row" style="gap:4px;justify-content:flex-end"><button class="ib" aria-label="' + h(m.n) + 'を試聴" title="試聴"' + A("mPlay", m.id) + ">" + ic("play", 12) + '</button><button class="ib" aria-label="' + h(m.n) + 'をタイムラインに配置" title="タイムラインに配置"' + A("addtl", m.id) + ">" + ic("plus", 12) + "</button></span></div>";
+  }).join("") + '<div style="padding:10px 12px">' + btn("＋ 読み込み", "imp", "", "s") + "</div>";
 }
-function topBar(pv2) {
+function leftPanel() {
+  var lt = S.audLt === "au" ? "au" : "sc", nm = lt === "au" ? "音声" : "台本";
+  if (pw("audC")) return '<div class="pn l arail"><button class="pcol"' + A("audLc", "0") + ' aria-label="' + nm + 'を開く" title="' + nm + 'を開く">' + ic("chevR", 16) + '</button><span class="vt">' + nm + "</span></div>";
+  var sync2 = S.rmode !== "free";
+  var mini = '<div class="amini mon"' + (sync2 ? "" : ' style="height:80px"') + ">" + (sync2 ? "<canvas data-prog " + canvasAttrs() + ' style="width:100%;height:auto;aspect-ratio:var(--ar,16/9);max-height:260px;object-fit:contain;display:block"></canvas><span class="tcx" data-time="edit">' + tc(S.t.edit) + "</span>" : '<span class="mu">映像なし</span>') + "</div>";
+  var tabs2 = '<div class="tabs" role="tablist" aria-label="左のパネル" style="flex:1">' + [["sc", "台本"], ["au", "音声"]].map(function(t) {
+    return '<button role="tab" aria-selected="' + (t[0] === lt) + '"' + A("audLt", t[0]) + ">" + t[1] + "</button>";
+  }).join("") + "</div>";
+  return '<div class="pn l" style="width:' + pwc("audL") + 'px;display:flex;flex-direction:column">' + splitter("audL", "l") + '<div class="row" style="align-items:stretch;border-bottom:1px solid var(--dv)">' + tabs2 + '<button class="pcol" style="margin:0 6px;align-self:center"' + A("audLc", "1") + ' aria-label="' + nm + 'をたたむ" title="' + nm + 'をたたむ">' + ic("chevL", 16) + "</button></div>" + mini + '<div class="scroll" style="flex:1">' + (lt === "au" ? audioList() : scriptList()) + "</div>" + (lt === "sc" && P.script ? '<div style="padding:10px 12px;border-top:1px solid var(--dv)">' + btn("行を選ばずに録音", "recRow", "", "s" + (S.recRow ? "" : " on")) + "</div>" : "") + "</div>";
+}
+function topBar() {
   var row2 = recRow(), nn = nums(), tr = armTrack();
   var st = RC.count ? '<span class="arec">カウントイン ' + RC.count + "</span>" : RC.on ? '<span class="arec">● 録音中 <span data-rec>' + tc(RC.t) + "</span></span>" : "";
   var dest = '<span class="mu">録音先：' + h(tr || "なし") + "・" + h(row2 ? nn[row2.id] || "台本行" : "台本行なし") + "</span>";
-  var v = S.audView || "tl", vw = '<span class="seg">' + [["tl", "タイムライン"], ["pv", "プレビュー"]].map(function(x) {
-    return btn(x[1], "audView", x[0], v === x[0] ? "on" : "");
-  }).join("") + "</span>";
-  return '<div class="abar"><span class="row" style="gap:12px;padding-left:12px;min-width:0">' + st + dest + vw + '</span><span class="grow"></span><span class="row" style="gap:10px;padding-right:12px">' + lufsBox() + "</span></div>";
-}
-function transport() {
-  var au = S.auto || "", lv = live(), sync2 = S.rmode !== "free";
-  var rec = '<button class="ib arecb' + (lv ? " on" : "") + '" aria-label="' + (lv ? "録音を止める" : "録音") + '" title="' + (lv ? "録音を止める" : "録音") + '"' + A("recGo") + ">" + ic(lv ? "stop" : "rec", 14) + "</button>";
-  return '<div class="tp"><span class="tc' + (RC.on ? " t-er" : "") + '" data-time="edit">' + tc(S.t.edit) + '</span><span class="mid">' + ibtn("inPt", "イン点を設定（I キー）", "pin") + ibtn("outPt", "アウト点を設定（O キー）", "pout") + '<span class="vsep"></span>' + ibtn("toStart", "先頭へ（Home）", "top") + ibtn("back", "1フレーム戻る（←）", "fb") + playBtn(E.playing) + rec + ibtn("fwd", "1フレーム進む（→）", "ff") + ibtn("nextCut", "最後へ（End）", "end") + '</span><span class="end row" style="justify-content:flex-end;gap:8px;width:auto"><span class="seg">' + btn("動画に合わせて", "rmode", "sync", sync2 ? "on" : "") + btn("自由に", "rmode", "free", sync2 ? "" : "on") + '</span><label class="row" style="gap:5px;white-space:nowrap"><input type="checkbox" data-in="countin"' + (S.countin ? " checked" : "") + (lv ? " disabled" : "") + ' style="margin:0">カウントイン</label><button class="b s' + (S.snap ? " on" : "") + '" aria-pressed="' + !!S.snap + '"' + A("snapT") + ' title="スナップ（N キー）">スナップ</button><select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + [["", "なし"], ["vol", "音量"], ["pan", "パン"]].map(function(x) {
-    return '<option value="' + x[0] + '"' + (x[0] === au ? " selected" : "") + ">オートメーション：" + x[1] + "</option>";
-  }).join("") + "</select></span></div>";
-}
-function bigPreview() {
-  var row2 = recRow(), L = rowsInOrder(), i = row2 ? L.indexOf(row2) : -1, nx = i >= 0 ? L[i + 1] : null, sync2 = S.rmode !== "free";
-  var o = '<div class="apv"><div class="mon apvm">' + (sync2 ? "<canvas data-prog " + canvasAttrs() + ' style="display:block;width:0;height:0"></canvas>' : "") + '<div class="apvo">' + (RC.count ? '<span class="apvc">' + RC.count + "</span>" : "") + (RC.on ? '<span class="apvr">● REC</span>' : "") + '<span class="apvt" data-time="edit">' + tc(S.t.edit) + "</span>" + (row2 ? '<div class="apvs"><b>' + h(excerpt(row2.body, 80)) + "</b>" + (nx ? "<span>" + h(excerpt(nx.body, 60)) + "</span>" : "") + "</div>" : "") + "</div></div>";
-  var tr = armTrack(), d = Math.max(progDur(), RC.on && RC.at != null ? RC.at + RC.t : 0, 1);
-  var cs = P.clips.filter(function(c) {
-    return c.tr === tr;
-  }).map(function(c) {
-    return '<i style="left:' + (c.start / d * 100).toFixed(3) + "%;width:" + ((c.out - c.in) / (c.spd || 1) / d * 100).toFixed(3) + '%"></i>';
-  }).join("");
-  var lv = RC.on && RC.at != null ? '<i class="r" data-reclive="0" data-dur="' + d + '" style="left:' + (RC.at / d * 100).toFixed(3) + "%;width:" + (RC.t / d * 100).toFixed(3) + '%"></i>' : "";
-  return o + '<div class="apvb" title="' + h(tr || "") + '">' + cs + lv + '<span class="apvh" data-bar="edit" style="width:' + Math.min(100, S.t.edit / d * 100).toFixed(3) + '%"></span></div></div>';
-}
-var RO = null;
-function fitBig() {
-  [].forEach.call(document.querySelectorAll(".apvm canvas[data-prog]"), function(c) {
-    var box = c.parentElement, cs = getComputedStyle(box), bw = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), bh = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    if (!(bw > 0 && bh > 0)) return;
-    var ar = c.width / Math.max(1, c.height), w = Math.min(bw, bh * ar);
-    c.style.width = Math.floor(w) + "px";
-    c.style.height = Math.floor(w / ar) + "px";
-  });
-}
-function watchBig() {
-  var m = document.querySelector(".apvm");
-  if (!m) return;
-  if (!RO && typeof ResizeObserver !== "undefined") RO = new ResizeObserver(fitBig);
-  if (RO) {
-    RO.disconnect();
-    RO.observe(m);
-  }
-  fitBig();
+  return '<div class="abar"><span class="row" style="gap:12px;padding-left:12px;min-width:0">' + st + dest + '</span><span class="grow"></span><span class="row" style="gap:10px;padding-right:12px">' + lufsBox() + "</span></div>";
 }
 function takeRows(L) {
   if (!L.length) return '<div class="mu" style="padding:12px 16px">テイクはまだありません</div>';
@@ -23639,12 +23587,8 @@ function rightPanel() {
 function init$7() {
   R.audio = function() {
     loadDevices();
-    setTimeout(function() {
-      startMeters();
-      watchBig();
-    }, 0);
-    var pv2 = S.audView === "pv";
-    return leftPanel(pv2) + '<div class="pc" style="display:flex;flex-direction:column;min-width:0">' + topBar() + (pv2 ? transport() + bigPreview() + '<div class="mxwrap">' + strips() + "</div>" : audioTl()) + "</div>" + rightPanel();
+    setTimeout(startMeters, 0);
+    return leftPanel() + '<div class="pc" style="display:flex;flex-direction:column;min-width:0">' + topBar() + audioTl() + "</div>" + rightPanel();
   };
 }
 function fitTa(t) {

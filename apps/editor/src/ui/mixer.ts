@@ -376,7 +376,8 @@ export function init() {
       mark(); var t = L[i]; L[i] = L[j]; L[j] = t; changed();
     },
     fxAiPrefs: function () { openPrefs('ai'); },
-    audView: function (v) { S.audView = v === 'pv' ? v : 'tl'; draw(); },
+    audLt: function (v) { S.audLt = v === 'au' ? 'au' : 'sc'; draw(); },
+    audMedia: function (v) { S.media = v; draw(); },
     audRt: function (v) { S.audRt = v === 'tk' || v === 'au' ? v : 'tr'; if (S.audRt !== 'tr') S.fxSel = null; draw(); },
     audLc: function (v) { setPw('audC', v === '1' ? 1 : 0); draw(); },
     tarm: function (id) { if (RC.on || RC.count) return; S.recTr = id; draw(); },

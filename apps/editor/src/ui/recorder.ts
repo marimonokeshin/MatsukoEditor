@@ -98,8 +98,8 @@ export function armTrack() {
   return na ? na.id : null;
 }
 /* 録音を始めたら、真ん中をプレビューにし、右のパネルをテイクにする。止めたら真ん中を元に戻す（テイクはそのまま見せる） */
-function viewRec() { if (RC.view == null) RC.view = S.audView || 'tl'; S.audView = 'pv'; S.audRt = 'tk'; }
-function viewBack() { if (RC.view == null) return; S.audView = RC.view; RC.view = null; }
+function viewRec() { S.audRt = 'tk'; }
+function viewBack() {}
 /** 今の台本行（台本がなければ null） */
 export function recRow() { var r = S.recRow && rowById(S.recRow); return r && !r.deleted ? r : null; }
 /** テイク（録った素材）。台本行を選んでいればその行のもの、なければ全部 */
@@ -113,7 +113,7 @@ function takeName(row) {
 /** パンチイン録音：オーディオページのタイムラインで範囲を選んでいれば、その範囲（トラックは録音するトラックか、範囲のはじめのトラック） */
 function punchSel() {
   var a = S.atl, s = a && a.sel;
-  if (S.page !== 'audio' || S.audView === 'pv' || !s || !(s.b - s.a >= 0.2)) return null;
+  if (S.page !== 'audio' || !s || !(s.b - s.a >= 0.2)) return null;
   var arm = armTrack(), tr = s.tr.indexOf(arm) >= 0 ? arm : s.tr[0], t = T(tr);
   if (!t || t.kind !== 'a' || t.lock) return null;
   return { a: s.a, b: s.b, tr: tr };

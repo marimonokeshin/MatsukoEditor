@@ -143,7 +143,7 @@ export function onSelField(k, v) {
 var NEED_SEL = { aDel: 'atlDel', aRdel: 'atlRdel', aSil: 'atlSil', aSplit: 'atlSplit', aKeep: 'atlKeep', aCut: 'atlCut', aCopy: 'atlCopy' };
 var ALWAYS = { aPlaySel: 'atlPlaySel', aSelAll: 'atlSelAll', aMark: 'atlMkAdd' };
 function onKey(e) {
-  if (S.page !== 'audio' || S.audView === 'pv') return;
+  if (S.page !== 'audio') return;
   var ae = document.activeElement; if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
   var dlg = document.getElementById('dlg'); if (dlg && !dlg.hidden) return;
   var s = sel(), stop = function () { e.preventDefault(); e.stopImmediatePropagation(); };

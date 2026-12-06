@@ -753,22 +753,12 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .arail .vt{writing-mode:vertical-rl;letter-spacing:2px;font-weight:600}
 .b.s.ic{width:24px;min-width:24px;padding:0;justify-content:center}
 .ph .b.s.ic{margin-left:auto;height:22px}
+.alst{display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:8px 10px;border-bottom:1px solid var(--dv);align-items:center}.alst-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.alst-w{height:22px;color:var(--ac);overflow:hidden;min-width:0}.alst-w svg{width:100%;height:22px;display:block}
 .amini{flex:none;margin:8px 10px 4px;border-radius:3px;background:#000;overflow:hidden}
 .amini .tcx{position:absolute;left:6px;bottom:3px;color:#9a9a9a;font-size:10px}
 .arec{color:var(--er);font-weight:600;white-space:nowrap}
 .ib.arecb{color:var(--er)}.ib.arecb.on{background:var(--er);color:#fff}
 .tp .tc.t-er{color:var(--er)}
-.apv{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--page)}
-.apvm{flex:1;min-height:0;padding:12px}
-.apvo{position:absolute;inset:12px;pointer-events:none}
-.apvt{position:absolute;left:10px;top:8px;color:#ddd;font-size:12px;text-shadow:0 1px 2px #000;font-variant-numeric:tabular-nums}
-.apvr{position:absolute;right:10px;top:8px;color:#fff;background:var(--er);border-radius:3px;padding:1px 8px;font-weight:600;font-size:12px}
-.apvc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:96px;font-weight:600;color:#fff;text-shadow:0 2px 8px #000}
-.apvs{position:absolute;left:5%;right:5%;bottom:6%;text-align:center;display:flex;flex-direction:column;gap:6px;text-shadow:0 1px 3px #000}
-.apvs b{color:#fff;font-size:clamp(16px,2.2vw,28px);font-weight:600}.apvs span{color:rgba(255,255,255,.55);font-size:clamp(12px,1.3vw,16px)}
-.apvb{height:34px;flex:none;position:relative;background:var(--bg1);border-top:1px solid var(--ln);overflow:hidden}
-.apvb i{position:absolute;top:9px;bottom:9px;border-radius:3px;background:#5d4f9a}.apvb i.r{background:var(--er);min-width:2px}
-.apvh{position:absolute;left:0;top:0;bottom:0;border-right:1px solid var(--er);pointer-events:none}
 .atk{display:grid;grid-template-columns:56px minmax(0,1fr) 48px 24px 24px;gap:6px;align-items:center;margin:0 10px 4px;padding:6px 8px;border-radius:4px;background:var(--bg2);cursor:pointer}
 .atk b{font-weight:500;white-space:nowrap}.atk .mw{height:22px;color:var(--mu);overflow:hidden}.atk .mw svg{width:100%;height:100%}
 .atk>.mu{text-align:right;font-size:11px}
