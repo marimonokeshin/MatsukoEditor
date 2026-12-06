@@ -985,6 +985,7 @@ const en = {
   "）へ付け替える": ") reassign to",
   "{0}　FFmpeg で書き出します": "{0}　Exported with FFmpeg",
   "{0}　このブラウザで書き出せます": "{0}　Can be exported in this browser",
+  "{0} サンプル（{1} ms）": "{0} samples ({1} ms)",
   "{0} のオートメーション": "{0} automation",
   "{0}　マスター {1}": "{0}　Master {1}",
   "{0} を削除しました": "Deleted {0}",
@@ -1325,6 +1326,7 @@ const en = {
   "サムネイルと波形を作成中": "Generating thumbnails and waveforms",
   "サンプリング周波数": "Sample Rate",
   "サンプル": "Sample",
+  "サンプル（": " samples (",
   "サンプルクリップ": "Sample Clip",
   "サンプルクリップ {0}件は、映像は色の画面、音声は無音で書き出されます": "{0} sample clips will be exported as color frames with silent audio",
   "サンプルプロジェクトを開く": "Open Sample Project",
@@ -15582,7 +15584,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.28.0（ブラウザ版）"], ["更新日時", "2026/12/06 18:37"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.28.0（ブラウザ版）"], ["更新日時", "2026/12/06 18:42"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -25396,7 +25398,7 @@ function plugChoices() {
   });
 }
 var PLST = { blocked: [], failed: {}, sig: "" };
-var PLP = { key: "", list: null, find: "" };
+var PLP = { key: "", list: null, find: "", lat: 0 };
 function plugRefresh(delay) {
   if (!HOST || !HOST.sys || !HOST.sys.plugStatus) return;
   setTimeout(function() {
@@ -25415,15 +25417,16 @@ function plugRefresh(delay) {
     var sel3 = S.fxSel, f = sel3 && fxOf(sel3.s, sel3.f);
     if (!f || f.k !== "plug") return;
     var key = sel3.s + "/" + sel3.f;
-    HOST.sys.plugParams(key).then(function(L) {
-      if (!L) {
+    HOST.sys.plugParams(key).then(function(r) {
+      if (!r) {
         if (delay !== 3e3) plugRefresh(3e3);
         return;
       }
       if (PLP.key !== key) PLP.find = "";
       PLP.key = key;
-      PLP.list = L;
-      PLC[key] = L;
+      PLP.list = r.list;
+      PLP.lat = r.latency;
+      PLC[key] = r.list;
       redraw2();
     }, function() {
     });
@@ -25464,6 +25467,7 @@ function plugInspector(sid, f) {
   if (PLST.blocked.indexOf(f.path) >= 0) return o + '<div class="mxnote"><span class="t-er">落ちたことがあるため止めています</span>' + btn("解除", "plugUnblock", f.path, "s") + "</div>";
   var e = PLST.failed[f.path + "#" + f.pid];
   if (e) return o + '<div class="mxnote"><span class="t-er">開けません：' + h(e) + "</span>" + btn("もう一度試す", "plugUnblock", f.path, "s") + "</div>";
+  if (PLP.key === sid + "/" + f.id && PLP.lat > 0) o += row("遅れ", "<span>" + PLP.lat + " サンプル（" + (PLP.lat / 48).toFixed(1) + " ms）</span>");
   return o + plugParams(sid, f);
 }
 function fxInspector(sid, f) {

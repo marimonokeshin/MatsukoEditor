@@ -21,6 +21,8 @@ pub const MAX_BLOCK: usize = 1024;
 pub struct Ctl {
     /// パラメーターの一覧（開いたときのもの）
     pub params: Vec<ParamInfo>,
+    /// 遅れ（サンプル。開いたときのもの）
+    pub latency: u32,
     /// 音のスレッドへ渡すパラメーターの変更
     queue: Mutex<Vec<(u32, f64)>>,
     /// 値と文字を読むもの（プラグインを閉じたら None）
@@ -171,6 +173,7 @@ pub fn open_fx(
     let p = res?;
     let ctl = Arc::new(Ctl {
         params: p.params(),
+        latency: p.latency(),
         queue: Mutex::new(vec![]),
         auto: Mutex::new(Arc::new(vec![])),
         peek: Mutex::new(Some(p.peek())),

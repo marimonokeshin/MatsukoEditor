@@ -113,7 +113,7 @@ pub fn attach_live(mix: &mut Mix) {
                     }
                     old.pa = r.pa.clone();
                 }
-                return Some(h.clone());
+                return Some((h.clone(), ctl.latency));
             }
         }
         if g.failed.contains_key(&fail_key(r)) {
@@ -121,10 +121,11 @@ pub fn attach_live(mix: &mut Mix) {
         }
         match open(r) {
             Ok((h, ctl)) => {
+                let lat = ctl.latency;
                 if let Some((_, old, _)) = g.on.insert(key, (r.clone(), h.clone(), ctl)) {
                     g.retired.push((Instant::now(), old));
                 }
-                Some(h)
+                Some((h, lat))
             }
             Err(e) => {
                 log::warn!("プラグインを開けません：{} {e}", r.path);
@@ -154,7 +155,7 @@ pub fn attach_fresh(mix: &mut Mix) -> Vec<String> {
     mix.attach(|_, s| {
         let r = s.plug.as_ref()?;
         match open(r) {
-            Ok((h, _)) => Some(h),
+            Ok((h, ctl)) => Some((h, ctl.latency)),
             Err(e) => {
                 errs.push(format!("{}：{e}", r.path));
                 None
@@ -207,12 +208,20 @@ pub struct Param {
     text: String,
 }
 
-/// 鳴らしているプラグインのパラメーター（key は "トラックの id/エフェクトの id"。まだ開いていなければ None）
+#[derive(Serialize)]
+pub struct Params {
+    list: Vec<Param>,
+    /// 遅れ（サンプル）
+    latency: u32,
+}
+
+/// 鳴らしているプラグインのパラメーターと遅れ（key は "トラックの id/エフェクトの id"。まだ開いていなければ None）
 #[tauri::command]
-pub fn plug_params(key: String) -> Option<Vec<Param>> {
+pub fn plug_params(key: String) -> Option<Params> {
     let c = ctl_of(&key)?;
-    Some(
-        c.params
+    Some(Params {
+        list: c
+            .params
             .iter()
             .map(|p| {
                 let v = c.value(p.id).unwrap_or(p.def);
@@ -223,7 +232,8 @@ pub fn plug_params(key: String) -> Option<Vec<Param>> {
                 }
             })
             .collect(),
-    )
+        latency: c.latency,
+    })
 }
 
 /// 値をプラグインの表し方の文字に

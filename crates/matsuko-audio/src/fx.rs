@@ -137,6 +137,8 @@ pub struct Spec {
     /// プラグイン（kind が plug のとき）と、差したもの（差すまでは None で、鳴らさない）
     pub plug: Option<PlugRef>,
     pub ext: Option<ExtHandle>,
+    /// 遅れ（サンプル。差したプラグインのもの）
+    pub lat: u32,
 }
 
 impl Spec {
@@ -153,6 +155,7 @@ impl Spec {
                 key: None,
                 plug: Some(PlugRef::from_model(f)?),
                 ext: None,
+                lat: 0,
             });
         }
         let d = defs().get(&f.k)?;
@@ -170,6 +173,7 @@ impl Spec {
             key: None,
             plug: None,
             ext: None,
+            lat: 0,
         })
     }
     pub fn get(&self, n: &str) -> f64 {

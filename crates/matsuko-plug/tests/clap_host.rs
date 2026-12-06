@@ -149,10 +149,10 @@ fn plays_in_the_mixer_with_saved_state() {
     let mut hs: Vec<ExtHandle> = vec![];
     mix.attach(|owner, s| {
         assert_eq!(owner, "A1");
-        let (h, _) =
+        let (h, ctl) =
             matsuko_plug::fx::open_fx(s.plug.as_ref().unwrap(), SR as f64, Some(&mark)).unwrap();
         hs.push(h.clone());
-        Some(h)
+        Some((h, ctl.latency))
     });
     // 開き終わったら、印は消えている
     assert!(!mark.exists());
@@ -161,9 +161,9 @@ fn plays_in_the_mixer_with_saved_state() {
     // 1 回の長さより長く渡しても、分けて処理する
     let mut out = vec![0.0; 3000 * 2];
     m.render(0, &mut out);
-    let lat = 32; // matsuko-testplug の LATENCY
-    assert_eq!(out[(lat - 1) * 2], 0.0);
-    assert!((out[lat * 2] - 0.5).abs() < 1e-3, "{}", out[lat * 2]);
+    // プラグインの遅れ（matsuko-testplug の LATENCY = 32）は補正され、タイムラインの 0 から鳴る
+    assert_eq!(m.mix().lat, 32);
+    assert!((out[0] - 0.5).abs() < 1e-3, "{}", out[0]);
     assert!((out[2999 * 2 + 1] - 0.5).abs() < 1e-3);
 }
 

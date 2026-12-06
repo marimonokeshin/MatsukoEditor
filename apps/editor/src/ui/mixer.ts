@@ -150,7 +150,7 @@ function plugChoices() {
 /** 止めているもの・開けなかったもの（Rust から） */
 var PLST = { blocked: [], failed: {}, sig: '' };
 /** 選んでいるプラグインのパラメーター（Rust から。key は "トラックの id/エフェクトの id"） */
-var PLP = { key: '', list: null, find: '' };
+var PLP = { key: '', list: null, find: '', lat: 0 };
 function plugRefresh(delay) {
   if (!HOST || !HOST.sys || !HOST.sys.plugStatus) return;
   setTimeout(function () {
@@ -162,10 +162,10 @@ function plugRefresh(delay) {
     var sel = S.fxSel, f = sel && fxOf(sel.s, sel.f);
     if (!f || f.k !== 'plug') return;
     var key = sel.s + '/' + sel.f;
-    HOST.sys.plugParams(key).then(function (L) {
-      if (!L) { if (delay !== 3000) plugRefresh(3000); return; }
+    HOST.sys.plugParams(key).then(function (r) {
+      if (!r) { if (delay !== 3000) plugRefresh(3000); return; }
       if (PLP.key !== key) PLP.find = '';
-      PLP.key = key; PLP.list = L; PLC[key] = L; redraw();
+      PLP.key = key; PLP.list = r.list; PLP.lat = r.latency; PLC[key] = r.list; redraw();
     }, function () {});
   }, delay || 0);
 }
@@ -199,6 +199,7 @@ function plugInspector(sid, f) {
   if (PLST.blocked.indexOf(f.path) >= 0) return o + '<div class="mxnote"><span class="t-er">落ちたことがあるため止めています</span>' + btn('解除', 'plugUnblock', f.path, 's') + '</div>';
   var e = PLST.failed[f.path + '#' + f.pid];
   if (e) return o + '<div class="mxnote"><span class="t-er">開けません：' + h(e) + '</span>' + btn('もう一度試す', 'plugUnblock', f.path, 's') + '</div>';
+  if (PLP.key === sid + '/' + f.id && PLP.lat > 0) o += row('遅れ', '<span>' + PLP.lat + ' サンプル（' + (PLP.lat / 48).toFixed(1) + ' ms）</span>');
   return o + plugParams(sid, f);
 }
 

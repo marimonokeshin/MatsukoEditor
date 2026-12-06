@@ -261,6 +261,8 @@ pub struct Strip {
     pub mute: bool,
     /// エフェクト（ノイズ除去は含めない）
     pub fx: Vec<Spec>,
+    /// 遅れの補正：エフェクトの後で遅らせるサンプル数（いちばん遅いトラックに合わせる）
+    pub delay: usize,
 }
 
 impl Strip {
@@ -294,6 +296,8 @@ pub struct Mix {
     /// マスターの音量（倍）とエフェクト
     pub master: f32,
     pub master_fx: Vec<Spec>,
+    /// 全体の遅れ（サンプル）。この分だけ先の音を混ぜて、出る音をタイムラインに合わせる
+    pub lat: usize,
 }
 
 impl Default for Mix {
@@ -304,6 +308,7 @@ impl Default for Mix {
             buses: vec![],
             master: 1.0,
             master_fx: vec![],
+            lat: 0,
         }
     }
 }
@@ -333,12 +338,15 @@ pub fn denoise_of(t: &matsuko_core::model::Track) -> Option<u8> {
 }
 
 impl Mix {
-    /// プラグインのエフェクトに、鳴らすもの（`ExtHandle`）を差す。
-    /// f は（トラック・バスの id か "master"、エフェクト）を受け取る。None なら、そのエフェクトは鳴らさない
-    pub fn attach(&mut self, mut f: impl FnMut(&str, &Spec) -> Option<ExtHandle>) {
+    /// プラグインのエフェクトに、鳴らすもの（`ExtHandle`）と、その遅れ（サンプル）を差す。
+    /// f は（トラック・バスの id か "master"、エフェクト）を受け取る。None なら、そのエフェクトは鳴らさない。
+    /// 差したあと、遅れの補正を決める（`delays`）
+    pub fn attach(&mut self, mut f: impl FnMut(&str, &Spec) -> Option<(ExtHandle, u32)>) {
         let mut put = |owner: &str, fx: &mut Vec<Spec>| {
             for s in fx.iter_mut().filter(|s| s.plug.is_some()) {
-                s.ext = f(owner, s);
+                let r = f(owner, s);
+                s.lat = r.as_ref().map_or(0, |x| x.1);
+                s.ext = r.map(|x| x.0);
             }
             fx.retain(|s| s.plug.is_none() || s.ext.is_some());
         };
@@ -346,6 +354,28 @@ impl Mix {
             put(&st.id, &mut st.fx);
         }
         put("master", &mut self.master_fx);
+        self.delays();
+    }
+    /// 遅れの補正：トラックの音が通る道（トラックのエフェクト → 出力先のバスのエフェクト）の遅れを、
+    /// いちばん遅いものに合わせる。全体の遅れはそれにマスターのエフェクトの遅れを足したもの。
+    /// センドで送ったバスの音は合わせない（出力先の道だけ）
+    pub fn delays(&mut self) {
+        let lat = |fx: &[Spec]| fx.iter().map(|s| s.lat as usize).sum::<usize>();
+        let path: Vec<usize> = self
+            .tracks
+            .iter()
+            .map(|t| {
+                lat(&t.fx)
+                    + t.out
+                        .and_then(|b| self.buses.get(b))
+                        .map_or(0, |b| lat(&b.fx))
+            })
+            .collect();
+        let most = path.iter().copied().max().unwrap_or(0);
+        for (t, p) in self.tracks.iter_mut().zip(&path) {
+            t.delay = most - p;
+        }
+        self.lat = most + lat(&self.master_fx);
     }
     /// 差したプラグイン（同じものは 1 つ）
     pub fn exts(&self) -> Vec<ExtHandle> {
@@ -403,6 +433,7 @@ impl Mix {
                         .collect(),
                     mute: !audible(p, t),
                     fx: specs(&t.fx),
+                    ..Default::default()
                 }
             })
             .collect();
@@ -512,6 +543,7 @@ impl Mix {
             buses,
             master,
             master_fx,
+            lat: 0,
         }
     }
 }
@@ -537,6 +569,8 @@ pub struct Mixer {
     bbuf: Vec<Vec<f32>>,
     /// トラックのフェーダーの後の音（ダッキングのきっかけ）
     tpost: Vec<Vec<f32>>,
+    /// 遅れの補正の輪（トラックごと。左右交互）と、書く位置
+    dl: Vec<(Vec<f32>, usize)>,
     post: Vec<f32>,
     peaks: Peaks,
     /// エフェクト（トラック・バスの id ごと）。マスター
@@ -607,6 +641,7 @@ impl Mixer {
             tbuf: vec![],
             bbuf: vec![],
             tpost: vec![],
+            dl: vec![],
             post: vec![],
             peaks: Peaks::default(),
             chains: HashMap::new(),
@@ -630,6 +665,17 @@ impl Mixer {
         };
         self.tbuf.resize(mix.tracks.len(), vec![]);
         self.tpost.resize(mix.tracks.len(), vec![]);
+        // 遅れの輪：長さが同じなら残す（再生中の編集で音が途切れないように）
+        let mut old_dl = std::mem::take(&mut self.dl);
+        self.dl = mix
+            .tracks
+            .iter()
+            .enumerate()
+            .map(|(i, t)| match old_dl.get_mut(i) {
+                Some(d) if d.0.len() == t.delay * 2 => std::mem::take(d),
+                _ => (vec![0.0; t.delay * 2], 0),
+            })
+            .collect();
         self.bbuf.resize(mix.buses.len(), vec![]);
         let mut old = std::mem::take(&mut self.chains);
         for s in mix.tracks.iter().chain(&mix.buses) {
@@ -674,6 +720,17 @@ impl Mixer {
 
     /// タイムラインの f0 フレーム目から、out（左右交互）の長さぶんを混ぜて書く
     pub fn render(&mut self, f0: i64, out: &mut [f32]) {
+        // 遅れの分だけ先を混ぜる（出る音がタイムラインの f0 に合う）。
+        // 位置が飛んだときは、遅れの分を先に混ぜて捨て、プラグインと遅れの輪を満たす
+        let lat = self.mix.lat as i64;
+        if lat > 0 && self.next != Some(f0 + lat) {
+            let mut pre = vec![0.0; lat as usize * 2];
+            self.render_at(f0, &mut pre);
+        }
+        self.render_at(f0 + lat, out);
+    }
+    /// f0（遅れを足したフレーム）から混ぜる
+    fn render_at(&mut self, f0: i64, out: &mut [f32]) {
         out.fill(0.0);
         let n = (out.len() / 2) as i64;
         let f1 = f0 + n;
@@ -684,6 +741,7 @@ impl Mixer {
         if self.next != Some(f0) {
             self.chains.values_mut().for_each(Chain::reset);
             self.mchain.reset();
+            self.dl.iter_mut().for_each(|d| d.0.fill(0.0));
         }
         self.next = Some(f1);
         let mut active = vec![false; mix.tracks.len()];
@@ -750,7 +808,8 @@ impl Mixer {
             let mut tp = std::mem::take(&mut self.tpost[ti]);
             tp.resize(len, 0.0);
             let chain = self.chains.get_mut(&st.id);
-            let tails = chain.as_ref().is_some_and(|c| c.tails());
+            // 遅らせているトラックは、遅れの輪に残った音も出す
+            let tails = chain.as_ref().is_some_and(|c| c.tails()) || st.delay > 0;
             if st.mute || (!active[ti] && !tails) {
                 tp.fill(0.0);
                 self.tpost[ti] = tp;
@@ -764,6 +823,12 @@ impl Mixer {
                 c.run(&mut self.tbuf[ti], t0, |k| {
                     tpost.get(k).map(|v| &v[..]).filter(|v| v.len() == len)
                 });
+            }
+            if let Some((ring, w)) = self.dl.get_mut(ti).filter(|d| !d.0.is_empty()) {
+                for v in self.tbuf[ti].iter_mut() {
+                    std::mem::swap(v, &mut ring[*w]);
+                    *w = (*w + 1) % ring.len();
+                }
             }
             apply(st, &self.tbuf[ti], &mut tp, t0, false, 1.0);
             peak(&tp, &mut self.peaks.tracks[ti].1);
@@ -1280,7 +1345,7 @@ mod tests {
         let mut seen = vec![];
         mix.attach(|owner, s| {
             seen.push((owner.to_string(), s.plug.clone().unwrap().pid));
-            Some(ExtHandle::new(Half(n.clone())))
+            Some((ExtHandle::new(Half(n.clone())), 0))
         });
         assert_eq!(seen, vec![("A1".to_string(), "jp.test".to_string())]);
         assert_eq!(mix.exts().len(), 1);
@@ -1292,5 +1357,57 @@ mod tests {
         p.tracks[1].fx[0].off = true;
         let mut mix = Mix::build(&p, |_, _| Some(ones(2.0)));
         mix.attach(|_, _| panic!("止めたものは呼ばない"));
+    }
+
+    /// 試験用の外のエフェクト：決まった数だけ遅らせる
+    struct Late(Vec<f32>, usize);
+    impl crate::fx::ExtFx for Late {
+        fn run(&mut self, buf: &mut [f32], _t: f64) {
+            for v in buf.iter_mut() {
+                std::mem::swap(v, &mut self.0[self.1]);
+                self.1 = (self.1 + 1) % self.0.len();
+            }
+        }
+        fn reset(&mut self) {
+            self.0.fill(0.0);
+        }
+    }
+
+    #[test]
+    fn latency_is_compensated() {
+        const LAT: usize = 100;
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.1, 0.0, 1.0));
+        p.clips.push(clip("b", "A2", 0.1, 0.0, 1.0));
+        let mut f = matsuko_core::model::Fx {
+            id: "f1".into(),
+            k: "plug".into(),
+            ..Default::default()
+        };
+        f.p.insert("path".into(), "/x/late.clap".into());
+        p.tracks[1].fx.push(f);
+        let mut mix = Mix::build(&p, |_, _| Some(ones(2.0)));
+        mix.attach(|_, _| Some((ExtHandle::new(Late(vec![0.0; LAT * 2], 0)), LAT as u32)));
+        assert_eq!(mix.lat, LAT);
+        assert_eq!(mix.tracks[0].delay, 0);
+        assert_eq!(mix.tracks[1].delay, LAT);
+        let mut m = Mixer::new(Arc::new(mix));
+        // 小さく分けて混ぜても、2 つのトラックがそろい、タイムラインの 0.1 秒から鳴る
+        let mut out = vec![];
+        let mut f0 = 0;
+        while f0 < (SR as i64) / 5 {
+            let mut b = vec![0.0; 256 * 2];
+            m.render(f0, &mut b);
+            out.extend_from_slice(&b);
+            f0 += 256;
+        }
+        let at = (0.1 * SR as f64) as usize;
+        assert_eq!(out[(at - 1) * 2], 0.0);
+        assert!((out[at * 2] - 2.0).abs() < 1e-6, "{}", out[at * 2]);
+        assert!((out[(at + 3000) * 2] - 2.0).abs() < 1e-6);
+        // 途中へ飛んでも、頭からそろって鳴る（遅れの分を先に混ぜて捨てる）
+        let mut b = vec![0.0; 64 * 2];
+        m.render(at as i64, &mut b);
+        assert!((b[0] - 2.0).abs() < 1e-6, "{}", b[0]);
     }
 }
