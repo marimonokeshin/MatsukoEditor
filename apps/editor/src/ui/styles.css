@@ -867,3 +867,6 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-pop{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--bg2,#2c2c2c);border:1px solid var(--bd);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 .atl-pop .inp{width:72px}
 .atl-sbn{margin-left:6px;font-size:11px}
+/* オーディオページの帯：選ぶ欄が縮んで文字が見切れないように */
+.atl-tb>*,.atl-tb .spk,.mxlu,.mxlu~.spk{flex-shrink:0}
+.atl-tb{flex-wrap:wrap;height:auto;min-height:42px;row-gap:6px;padding-top:5px;padding-bottom:5px}

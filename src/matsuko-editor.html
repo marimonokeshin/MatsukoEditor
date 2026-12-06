@@ -879,6 +879,9 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-pop{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--bg2,#2c2c2c);border:1px solid var(--bd);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 .atl-pop .inp{width:72px}
 .atl-sbn{margin-left:6px;font-size:11px}
+/* オーディオページの帯：選ぶ欄が縮んで文字が見切れないように */
+.atl-tb>*,.atl-tb .spk,.mxlu,.mxlu~.spk{flex-shrink:0}
+.atl-tb{flex-wrap:wrap;height:auto;min-height:42px;row-gap:6px;padding-top:5px;padding-bottom:5px}
 
 </style>
 <div id="app">
@@ -13582,7 +13585,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.26.0（ブラウザ版）"], ["更新日時", "2026/12/06 17:09"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.26.0（ブラウザ版）"], ["更新日時", "2026/12/06 17:21"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -19955,7 +19958,7 @@ function timeText(t) {
 }
 var ATOOLS = [["sel", "select", "選択（V）"], ["env", "env", "エンベロープ"], ["split", "split", "分割（C）"], ["sil", "mute2", "無音化"]];
 function toolbar() {
-  var lv = RC.on || RC.count, sync2 = S.rmode !== "free", au = S.auto || "";
+  var lv = RC.on || RC.count, au = S.auto || "";
   var rec = '<button class="ib arecb' + (lv ? " on" : "") + '" aria-label="' + (lv ? "録音を止める" : "録音") + '" title="' + (lv ? "録音を止める" : "録音") + '"' + A("recGo") + ">" + ic(lv ? "stop" : "rec", 14) + "</button>";
   return '<div class="atl-tb"><span class="atl-g">' + playBtn(E.playing) + ibtn("stop", "停止", "atlStop") + rec + ibtn("toStart", "先頭へ（Home）", "top") + ibtn("nextCut", "最後へ（End）", "end") + '<button class="ib' + (atl().loop ? " on" : "") + '" aria-pressed="' + !!atl().loop + '" aria-label="選択範囲をループ再生" title="選択範囲をループ再生"' + A("atlLoop") + ">" + ic("loop") + '</button></span><span class="atl-g">' + ATOOLS.map(function(t) {
     var on = (atl().tool || "sel") === t[0];
@@ -19964,7 +19967,7 @@ function toolbar() {
     return '<option value="' + x[0] + '"' + (x[0] === atl().snapTo ? " selected" : "") + ">" + x[1] + "</option>";
   }).join("") + '</select></span><select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + [["", "なし"], ["vol", "音量"], ["pan", "パン"]].map(function(x) {
     return '<option value="' + x[0] + '"' + (x[0] === au ? " selected" : "") + ">オートメーション：" + x[1] + "</option>";
-  }).join("") + '</select><span class="grow"></span><span class="seg">' + btn("動画に合わせて", "rmode", "sync", sync2 ? "on" : "") + btn("自由に", "rmode", "free", sync2 ? "" : "on") + '</span><label class="row" style="gap:5px;white-space:nowrap"><input type="checkbox" data-in="countin"' + (S.countin ? " checked" : "") + (lv ? " disabled" : "") + ' style="margin:0">カウントイン</label></div>';
+  }).join("") + '</select><span class="grow"></span><label class="row" style="gap:5px;white-space:nowrap"><input type="checkbox" data-in="countin"' + (S.countin ? " checked" : "") + (lv ? " disabled" : "") + ' style="margin:0">カウントイン</label></div>';
 }
 function slider(k, id, pos, label, val, vk) {
   return '<label class="atl-sl"><span>' + label + '</span><input type="range" class="rg" min="0" max="1000" step="1" value="' + pos + '" style="--p:' + pos / 10 + '%" data-in="' + k + '" data-id="' + h(id) + '" data-atl' + vk + '="' + h(id) + '" aria-label="' + h(id) + " " + label + '"><b data-' + (vk === "vol" ? "dbv" : "pv") + '="' + h(id) + '">' + val + "</b></label>";
