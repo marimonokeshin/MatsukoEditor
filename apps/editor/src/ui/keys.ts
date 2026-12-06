@@ -34,7 +34,7 @@ export function runKey(a,e){var pg=S.page;
   if(/^a[A-Z]/.test(a))return;
   if(KEY_GLOBAL[a]){e.preventDefault();KEY_GLOBAL[a]();return;}
   if(a==='undo'||a==='redo'){e.preventDefault();a==='undo'?undo():redo();return;}
-  if(a==='play'){if(['edit','export','cut','fx'].indexOf(pg)>=0){e.preventDefault();ACT.play();}else if(pg==='media'&&S.media){e.preventDefault();ACT.mKey(S.media);}return;}
+  if(a==='play'){if(['edit','export','cut','fx','audio'].indexOf(pg)>=0){e.preventDefault();ACT.play();}else if(pg==='media'&&S.media){e.preventDefault();ACT.mKey(S.media);}return;}
   if(pg==='cut'){var cm={pin:'setIn',pout:'setOut',fb:'sfb',ff:'sff'};if(cm[a]){e.preventDefault();ACT[cm[a]]();}
     else if((a==='delSel'||a==='rdel')&&primary()&&primary().tr==='V1'){e.preventDefault();ACT.rdel();}return;}
   /* エフェクトページ：タイムラインの拡大・縮小・全体表示 */
