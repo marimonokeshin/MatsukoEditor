@@ -64,16 +64,47 @@ export const FADER_TICKS = [12, 6, 0, -6, -12, -24, -40];
 
 /** 音量・パンを持つもの（トラック・バス） */
 export interface Strip {
+  id?: string;
   vol?: number;
   pan?: number;
   au?: { vol?: Kf[]; pan?: Kf[] };
+  /** エフェクト（プラグインのオートメーション pa を読む） */
+  fx?: { id: string; k: string; pa?: Record<string, Kf[]>; [p: string]: unknown }[];
 }
 export type AutoProp = 'vol' | 'pan';
 export const AUTO_DEF: Record<AutoProp, number> = { vol: 0, pan: 0 };
 export const AUTO_RANGE: Record<AutoProp, [number, number]> = { vol: [FADER_MIN, FADER_MAX], pan: [-100, 100] };
 
-export function autoList(s: Strip, p: AutoProp): Kf[] | null {
-  const l = s.au && s.au[p];
+/* オートメーションの対象：'vol'・'pan'、またはプラグインのパラメーター 'p:トラックの id:エフェクトの id:パラメーターの id'。
+   プラグインの値は、最小〜最大の割合（0〜1）で持つ（エフェクトの pa。Rust は crates/matsuko-audio/src/fx.rs の PlugRef） */
+export type AutoKey = AutoProp | string;
+export function plugAutoKey(track: string, fx: string, param: number | string): string {
+  return 'p:' + track + ':' + fx + ':' + param;
+}
+/** プラグインのパラメーターなら、その中身 */
+export function plugAutoOf(p: AutoKey): { track: string; fx: string; param: string } | null {
+  if (p === 'vol' || p === 'pan' || p.indexOf('p:') !== 0) return null;
+  const q = p.split(':');
+  return q.length === 4 ? { track: q[1], fx: q[2], param: q[3] } : null;
+}
+export function autoRange(p: AutoKey): [number, number] {
+  return p === 'vol' || p === 'pan' ? AUTO_RANGE[p] : [0, 1];
+}
+/** プラグインのパラメーターのとき、そのエフェクト（このトラックのものでなければ null） */
+export function autoFx(s: Strip, p: AutoKey) {
+  const q = plugAutoOf(p);
+  if (!q || (s.id != null && s.id !== q.track)) return null;
+  return (s.fx || []).find((f) => f.id === q.fx && f.k === 'plug') || null;
+}
+
+export function autoList(s: Strip, p: AutoKey): Kf[] | null {
+  const q = plugAutoOf(p);
+  if (q) {
+    const f = autoFx(s, p),
+      l = f && f.pa && f.pa[q.param];
+    return l && l.length ? l : null;
+  }
+  const l = s.au && s.au[p as AutoProp];
   return l && l.length ? l : null;
 }
 /** タイムラインの秒 t のときの値（オートメーションがあればそちら） */
@@ -89,13 +120,23 @@ export function stripGains(s: Strip, t: number): [number, number] {
 }
 
 /** オートメーションの点を置く（同じ時刻なら値を変える） */
-export function setAuto(s: Strip, p: AutoProp, t: number, v: number): void {
-  const [lo, hi] = AUTO_RANGE[p];
-  v = Math.round(Math.max(lo, Math.min(hi, v)) * 10) / 10;
+export function setAuto(s: Strip, p: AutoKey, t: number, v: number): void {
+  const [lo, hi] = autoRange(p),
+    q = plugAutoOf(p),
+    k = q ? 1000 : 10;
+  v = Math.round(Math.max(lo, Math.min(hi, v)) * k) / k;
   t = Math.max(0, Math.round(t * 1000) / 1000);
-  s.au = s.au || {};
-  const l = (s.au[p] = s.au[p] || []);
-  const i = l.findIndex((k) => Math.abs(k.t - t) < 0.004);
+  let l: Kf[];
+  if (q) {
+    const f = autoFx(s, p);
+    if (!f) return;
+    f.pa = f.pa || {};
+    l = f.pa[q.param] = f.pa[q.param] || [];
+  } else {
+    s.au = s.au || {};
+    l = s.au[p as AutoProp] = s.au[p as AutoProp] || [];
+  }
+  const i = l.findIndex((x) => Math.abs(x.t - t) < 0.004);
   if (i >= 0) l[i].v = v;
   else {
     l.push({ t, v });
@@ -103,11 +144,21 @@ export function setAuto(s: Strip, p: AutoProp, t: number, v: number): void {
   }
 }
 /** i 番目の点を消す。空になったらオートメーションごと消す */
-export function delAuto(s: Strip, p: AutoProp, i: number): void {
-  const l = s.au && s.au[p];
+export function delAuto(s: Strip, p: AutoKey, i: number): void {
+  const q = plugAutoOf(p);
+  if (q) {
+    const f = autoFx(s, p),
+      l = f && f.pa && f.pa[q.param];
+    if (!f || !l) return;
+    l.splice(i, 1);
+    if (!l.length) delete f.pa![q.param];
+    if (f.pa && !Object.keys(f.pa).length) delete f.pa;
+    return;
+  }
+  const l = s.au && s.au[p as AutoProp];
   if (!l) return;
   l.splice(i, 1);
-  if (!l.length) delete s.au![p];
+  if (!l.length) delete s.au![p as AutoProp];
   if (s.au && !s.au.vol && !s.au.pan) delete s.au;
 }
 

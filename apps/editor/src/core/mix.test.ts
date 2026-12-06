@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FADER_MIN, dbGain, delAuto, faderDb, faderPos, panGains, setAuto, stripGains, stripVal } from './mix';
+import { FADER_MIN, autoList, autoRange, dbGain, delAuto, faderDb, faderPos, panGains, plugAutoKey, plugAutoOf, setAuto, stripGains, stripVal } from './mix';
 
 describe('ミキサー', () => {
   it('dB と倍', () => {
@@ -32,6 +32,25 @@ describe('ミキサー', () => {
     expect(stripGains(tr, 9)[0]).toBeCloseTo(dbGain(-20) * 0.8, 6);
     delAuto(tr, 'vol', 0);
     delAuto(tr, 'vol', 0);
+    expect(tr.au).toBeUndefined();
+  });
+  it('プラグインのパラメーターのオートメーション（割合 0〜1。そのトラックのエフェクトにだけ）', () => {
+    const tr: Parameters<typeof setAuto>[0] = { id: 'A1', fx: [{ id: 'f1', k: 'plug' }] };
+    const p = plugAutoKey('A1', 'f1', 5);
+    expect(plugAutoOf(p)).toEqual({ track: 'A1', fx: 'f1', param: '5' });
+    expect(autoRange(p)).toEqual([0, 1]);
+    setAuto(tr, p, 1, 0.25);
+    setAuto(tr, p, 0.5, 1.4);
+    expect(tr.fx![0].pa).toEqual({ '5': [{ t: 0.5, v: 1 }, { t: 1, v: 0.25 }] });
+    expect(autoList(tr, p)!.length).toBe(2);
+    // ほかのトラックのものとしては読まない・書かない
+    const other = { id: 'A2', fx: [{ id: 'f1', k: 'plug' }] };
+    expect(autoList(other, p)).toBeNull();
+    setAuto(other, p, 1, 0.5);
+    expect((other.fx[0] as { pa?: unknown }).pa).toBeUndefined();
+    delAuto(tr, p, 0);
+    delAuto(tr, p, 0);
+    expect(tr.fx![0].pa).toBeUndefined();
     expect(tr.au).toBeUndefined();
   });
 });

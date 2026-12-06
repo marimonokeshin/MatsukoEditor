@@ -13,6 +13,5 @@ serde = { workspace = true }
 serde_json.workspace = true
 matsuko-audio = { path = "../matsuko-audio" }
 base64 = "0.22"
-
-[dev-dependencies]
 matsuko-core = { path = "../matsuko-core" }
+

@@ -46,8 +46,8 @@ pub fn defs() -> &'static Defs {
 
 /// 外から差すエフェクト（プラグイン）。音のスレッドから呼ぶ
 pub trait ExtFx: Send {
-    /// buf（左右交互）をその場で処理する
-    fn run(&mut self, buf: &mut [f32]);
+    /// buf（左右交互）をその場で処理する。t はその頭のタイムラインの秒（オートメーションに使う）
+    fn run(&mut self, buf: &mut [f32], t: f64);
     /// 再生の位置が飛んだとき
     fn reset(&mut self);
 }
@@ -83,6 +83,8 @@ pub struct PlugRef {
     pub st: String,
     /// 画面で変えたパラメーター（id の小さい順。状態を読み込んだあとに渡す）
     pub pv: Vec<(u32, f64)>,
+    /// パラメーターのオートメーション（id の小さい順。値は最小〜最大の割合 0〜1。あるものは pv より優先）
+    pub pa: Vec<(u32, Vec<matsuko_core::keyframes::Kf>)>,
 }
 impl PlugRef {
     fn from_model(f: &matsuko_core::model::Fx) -> Option<Self> {
@@ -97,12 +99,28 @@ impl PlugRef {
                 })
                 .unwrap_or_default();
         pv.sort_by_key(|x| x.0);
+        let mut pa: Vec<(u32, Vec<matsuko_core::keyframes::Kf>)> =
+            f.p.get("pa")
+                .and_then(Value::as_object)
+                .map(|o| {
+                    o.iter()
+                        .filter_map(|(k, v)| {
+                            let mut l: Vec<matsuko_core::keyframes::Kf> =
+                                serde_json::from_value(v.clone()).ok()?;
+                            l.sort_by(|a, b| a.t.total_cmp(&b.t));
+                            (!l.is_empty()).then_some((k.parse().ok()?, l))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+        pa.sort_by_key(|x| x.0);
         let r = Self {
             fmt: s("fmt"),
             path: s("path"),
             pid: s("pid"),
             st: s("st"),
             pv,
+            pa,
         };
         (!r.path.is_empty()).then_some(r)
     }
@@ -757,6 +775,10 @@ impl Fx {
     }
     /// buf（左右交互）を処理する。key はダッキングのきっかけの音
     pub fn run(&mut self, buf: &mut [f32], key: Option<&[f32]>) {
+        self.run_at(buf, key, 0.0)
+    }
+    /// t はその頭のタイムラインの秒（プラグインのオートメーションに使う）
+    pub fn run_at(&mut self, buf: &mut [f32], key: Option<&[f32]>, t: f64) {
         match &mut self.dsp {
             Dsp::Eq(d) => d.run(buf),
             Dsp::Comp(d) => d.run(buf),
@@ -769,7 +791,7 @@ impl Fx {
             // 画面の側がつかんでいる間は、そのまま通す（音のスレッドを待たせない）
             Dsp::Ext(h) => {
                 if let Ok(mut g) = h.0.try_lock() {
-                    g.run(buf);
+                    g.run(buf, t);
                 }
             }
         }
@@ -809,10 +831,11 @@ impl Chain {
     pub fn reset(&mut self) {
         self.fx.iter_mut().for_each(Fx::reset);
     }
-    pub fn run<'a>(&mut self, buf: &mut [f32], key: impl Fn(usize) -> Option<&'a [f32]>) {
+    /// t はその頭のタイムラインの秒
+    pub fn run<'a>(&mut self, buf: &mut [f32], t: f64, key: impl Fn(usize) -> Option<&'a [f32]>) {
         for f in &mut self.fx {
             let k = f.spec.key.and_then(&key);
-            f.run(buf, k);
+            f.run_at(buf, k, t);
         }
     }
     pub fn tails(&self) -> bool {
@@ -974,13 +997,13 @@ mod tests {
         c.update(std::slice::from_ref(&a));
         let mut x = vec![0.0; 2000];
         x[0] = 1.0;
-        c.run(&mut x, |_| None);
+        c.run(&mut x, 0.0, |_| None);
         let mut b = a.clone();
         b.p.insert("fb".into(), 0.0);
         c.update(&[b]);
         assert_eq!(c.fx.len(), 1);
         let mut y = vec![0.0; (SR as f64 * 0.31) as usize * 2];
-        c.run(&mut y, |_| None);
+        c.run(&mut y, 0.0, |_| None);
         assert!(peak(&y) > 0.9, "the echo from the first block survives");
     }
 }

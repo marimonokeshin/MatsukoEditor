@@ -105,6 +105,14 @@ pub fn attach_live(mix: &mut Mix) {
                     }
                     old.pv = r.pv.clone();
                 }
+                // オートメーション：差し替え、やめたものは pv（なければ初期値）に戻す
+                if old.pa != r.pa {
+                    ctl.set_auto(&r.pa);
+                    for (id, v) in matsuko_plug::fx::pa_released(ctl, &old.pa, &r.pa, &r.pv) {
+                        ctl.set(id, v);
+                    }
+                    old.pa = r.pa.clone();
+                }
                 return Some(h.clone());
             }
         }

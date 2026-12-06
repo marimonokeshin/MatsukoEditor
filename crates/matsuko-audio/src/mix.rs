@@ -761,7 +761,7 @@ impl Mixer {
             }
             if let Some(c) = chain {
                 let tpost = &self.tpost;
-                c.run(&mut self.tbuf[ti], |k| {
+                c.run(&mut self.tbuf[ti], t0, |k| {
                     tpost.get(k).map(|v| &v[..]).filter(|v| v.len() == len)
                 });
             }
@@ -799,7 +799,7 @@ impl Mixer {
                 self.bbuf[bi].fill(0.0);
             }
             if let Some(c) = chain {
-                c.run(&mut self.bbuf[bi], |_| None);
+                c.run(&mut self.bbuf[bi], t0, |_| None);
             }
             apply(st, &self.bbuf[bi], &mut post, t0, false, 1.0);
             peak(&post, &mut self.peaks.buses[bi].1);
@@ -813,7 +813,7 @@ impl Mixer {
             }
         }
         if !self.mchain.is_empty() {
-            self.mchain.run(out, |_| None);
+            self.mchain.run(out, t0, |_| None);
         }
         peak(out, &mut self.peaks.master);
         self.post = post;
@@ -1250,7 +1250,7 @@ mod tests {
     /// 試験用の外のエフェクト：半分にする
     struct Half(std::sync::Arc<std::sync::atomic::AtomicUsize>);
     impl crate::fx::ExtFx for Half {
-        fn run(&mut self, buf: &mut [f32]) {
+        fn run(&mut self, buf: &mut [f32], _t: f64) {
             self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             buf.iter_mut().for_each(|v| *v *= 0.5);
         }

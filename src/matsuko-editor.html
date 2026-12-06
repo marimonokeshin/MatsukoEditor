@@ -742,6 +742,7 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .mxeq .gd path{stroke:var(--dv);fill:none}.mxeq .fl{fill:var(--ac);fill-opacity:.12}.mxeq .ln{fill:none;stroke:var(--ac);stroke-width:2}
 .mxeq .pt circle{fill:var(--wt);stroke:var(--ac);stroke-width:2}.mxeq .lb text{fill:var(--mu);font-size:9px}
 .mxf.mxp{grid-template-columns:96px 1fr 64px;gap:6px}.mxp .v{text-align:right;color:var(--ac);font-variant-numeric:tabular-nums;font-size:11px}
+.mxf.mxp.plp{grid-template-columns:96px 1fr 56px 22px;gap:4px}.plp .ib.plau{width:22px;height:22px;opacity:.55}.plp .ib.plau.has{opacity:1;color:#f0a43b}.plp .ib.plau.on{opacity:1}
 .mxnote{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px}
 .mxfoot{gap:6px;padding:10px 16px;border-top:1px solid var(--dv);flex:none}
 .b.dis{opacity:.4;pointer-events:none}
@@ -984,6 +985,7 @@ const en = {
   "）へ付け替える": ") reassign to",
   "{0}　FFmpeg で書き出します": "{0}　Exported with FFmpeg",
   "{0}　このブラウザで書き出せます": "{0}　Can be exported in this browser",
+  "{0} のオートメーション": "{0} automation",
   "{0}　マスター {1}": "{0}　Master {1}",
   "{0} を削除しました": "Deleted {0}",
   "{0}（目標 8:00）": "{0} (target 8:00)",
@@ -1506,6 +1508,7 @@ const en = {
   "に録音しました（パンチイン）": " recorded (Punch-in)",
   "の": " of ",
   "ノイズ除去に失敗しました：": "Noise reduction failed: ",
+  'のオートメーション"': ' automation"',
   "ノーマライズ": "Normalize",
   "ノーマライズしました（": "Normalized (",
   'のキーフレーム" aria-pressed="': ' keyframe" aria-pressed="',
@@ -1531,6 +1534,7 @@ const en = {
   "バッファサイズ": "Buffer Size",
   "パネルの幅": "Panel Width",
   "パラメーター": "Parameters",
+  "パラメーター {0}": "Parameter {0}",
   "パラメーターを探す": "Search parameters",
   "パン": "Pan",
   'パン" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="': 'Pan" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="',
@@ -4598,7 +4602,28 @@ function faderDb(pos) {
 const FADER_TICKS = [12, 6, 0, -6, -12, -24, -40];
 const AUTO_DEF = { vol: 0, pan: 0 };
 const AUTO_RANGE = { vol: [FADER_MIN, FADER_MAX], pan: [-100, 100] };
+function plugAutoKey(track, fx, param) {
+  return "p:" + track + ":" + fx + ":" + param;
+}
+function plugAutoOf(p) {
+  if (p === "vol" || p === "pan" || p.indexOf("p:") !== 0) return null;
+  const q = p.split(":");
+  return q.length === 4 ? { track: q[1], fx: q[2], param: q[3] } : null;
+}
+function autoRange(p) {
+  return p === "vol" || p === "pan" ? AUTO_RANGE[p] : [0, 1];
+}
+function autoFx(s, p) {
+  const q = plugAutoOf(p);
+  if (!q || s.id != null && s.id !== q.track) return null;
+  return (s.fx || []).find((f) => f.id === q.fx && f.k === "plug") || null;
+}
 function autoList(s, p) {
+  const q = plugAutoOf(p);
+  if (q) {
+    const f = autoFx(s, p), l2 = f && f.pa && f.pa[q.param];
+    return l2 && l2.length ? l2 : null;
+  }
   const l = s.au && s.au[p];
   return l && l.length ? l : null;
 }
@@ -4611,12 +4636,20 @@ function stripGains(s, t) {
   return [g * l, g * r];
 }
 function setAuto(s, p, t, v) {
-  const [lo, hi] = AUTO_RANGE[p];
-  v = Math.round(Math.max(lo, Math.min(hi, v)) * 10) / 10;
+  const [lo, hi] = autoRange(p), q = plugAutoOf(p), k = q ? 1e3 : 10;
+  v = Math.round(Math.max(lo, Math.min(hi, v)) * k) / k;
   t = Math.max(0, Math.round(t * 1e3) / 1e3);
-  s.au = s.au || {};
-  const l = s.au[p] = s.au[p] || [];
-  const i = l.findIndex((k) => Math.abs(k.t - t) < 4e-3);
+  let l;
+  if (q) {
+    const f = autoFx(s, p);
+    if (!f) return;
+    f.pa = f.pa || {};
+    l = f.pa[q.param] = f.pa[q.param] || [];
+  } else {
+    s.au = s.au || {};
+    l = s.au[p] = s.au[p] || [];
+  }
+  const i = l.findIndex((x) => Math.abs(x.t - t) < 4e-3);
   if (i >= 0) l[i].v = v;
   else {
     l.push({ t, v });
@@ -4624,6 +4657,15 @@ function setAuto(s, p, t, v) {
   }
 }
 function delAuto(s, p, i) {
+  const q = plugAutoOf(p);
+  if (q) {
+    const f = autoFx(s, p), l2 = f && f.pa && f.pa[q.param];
+    if (!f || !l2) return;
+    l2.splice(i, 1);
+    if (!l2.length) delete f.pa[q.param];
+    if (f.pa && !Object.keys(f.pa).length) delete f.pa;
+    return;
+  }
   const l = s.au && s.au[p];
   if (!l) return;
   l.splice(i, 1);
@@ -10423,9 +10465,9 @@ function xFmt() {
   for (var i = 0; i < L.length; i++) if (L[i][0] === S.x.fmt) return L[i];
   return L[0] || null;
 }
-var num = numberIn;
+var num$1 = numberIn;
 function xBits() {
-  return { v: S.x.audio ? 0 : num(S.x.br) * 1e6, a: num(S.x.au) * 1e3 };
+  return { v: S.x.audio ? 0 : num$1(S.x.br) * 1e6, a: num$1(S.x.au) * 1e3 };
 }
 var X;
 function xNext() {
@@ -11453,7 +11495,7 @@ function newJob() {
     toast("タイムラインにクリップがありません");
     return null;
   }
-  var x = S.x, b = xBits(), j = { id: uid("j"), n: (x.file || "書き出し").replace(/[\\/:*?"<>|]/g, "_") + "." + f[2], st: "wait", p: 0, set: { from: rg[0], to: rg[1], audio: x.audio, res: x.res, fps: num(x.fps) || 30, v: b.v, a: b.a, mime: f[1], lufs: HOST ? lufsOf$1(x.lufs) : null } };
+  var x = S.x, b = xBits(), j = { id: uid("j"), n: (x.file || "書き出し").replace(/[\\/:*?"<>|]/g, "_") + "." + f[2], st: "wait", p: 0, set: { from: rg[0], to: rg[1], audio: x.audio, res: x.res, fps: num$1(x.fps) || 30, v: b.v, a: b.a, mime: f[1], lufs: HOST ? lufsOf$1(x.lufs) : null } };
   if (!HOST) S.queue.push(j);
   return j;
 }
@@ -15540,7 +15582,7 @@ function init$n() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.28.0（ブラウザ版）"], ["更新日時", "2026/12/06 18:32"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.28.0（ブラウザ版）"], ["更新日時", "2026/12/06 18:37"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -17384,7 +17426,7 @@ function ms1(s) {
 }
 function detectSilence(m) {
   if (!m.peaks || !m.d) return null;
-  return detectSilence$1(m.peaks, m.d, { thresholdDb: num(S.sil.thr), minLength: num(S.sil.min) });
+  return detectSilence$1(m.peaks, m.d, { thresholdDb: num$1(S.sil.thr), minLength: num$1(S.sil.min) });
 }
 function keepSegs(m, a, b) {
   return keepSegments(m.marks, a, b);
@@ -21786,6 +21828,40 @@ function paintSpec(g, m, ma, mb2, x0, x1, y, hh, rev2) {
   }
   g.restore();
 }
+var PLC = {};
+function plugParam(track, fx, id) {
+  var L = PLC[track + "/" + fx];
+  if (!L) return null;
+  for (var i = 0; i < L.length; i++) if (L[i].id === +id) return L[i];
+  return null;
+}
+function num(v) {
+  return String(+(+v).toFixed(3));
+}
+function plugAutoName(key) {
+  var q = plugAutoOf(key);
+  if (!q) return "";
+  var tr = T(q.track), f = tr && (tr.fx || []).filter(function(x) {
+    return x.id === q.fx;
+  })[0], p = plugParam(q.track, q.fx, q.param);
+  return (f ? (f.n || "プラグイン") + " " : "") + (p ? p.name : "パラメーター " + q.param);
+}
+function plugAutoText(key, v) {
+  var q = plugAutoOf(key), p = q && plugParam(q.track, q.fx, q.param);
+  if (!p) return Math.round(v * 100) + "%";
+  var x = p.min + v * (p.max - p.min);
+  if (p.stepped) x = Math.round(x);
+  return num(x);
+}
+function plugAutoBase(key) {
+  var q = plugAutoOf(key), p = q && plugParam(q.track, q.fx, q.param);
+  if (!p || p.max <= p.min) return 0.5;
+  var tr = T(q.track), f = tr && (tr.fx || []).filter(function(x) {
+    return x.id === q.fx;
+  })[0];
+  var v = f && f.pv && f.pv[p.id] != null ? f.pv[p.id] : p.v;
+  return (v - p.min) / (p.max - p.min);
+}
 const TIME_FMTS = [
   ["hms", "時・分・秒"],
   ["tc", "タイムコード"],
@@ -21912,6 +21988,24 @@ function timeText(t) {
   return fmtTime(t, atl().fmt, fps, 48e3);
 }
 var ATOOLS = [["sel", "select", "選択（V）"], ["env", "env", "エンベロープ"], ["split", "split", "分割（C）"], ["sil", "mute2", "無音化"]];
+function autoChoices() {
+  var o = [["", "なし"], ["vol", "音量"], ["pan", "パン"]];
+  if (!HOST) return o;
+  var add = function(k) {
+    if (o.every(function(x) {
+      return x[0] !== k;
+    })) o.push([k, plugAutoName(k)]);
+  };
+  aTracks$2().forEach(function(tr) {
+    (tr.fx || []).forEach(function(f) {
+      if (f.k === "plug" && f.pa) Object.keys(f.pa).forEach(function(id) {
+        add("p:" + tr.id + ":" + f.id + ":" + id);
+      });
+    });
+  });
+  if (S.auto && plugAutoOf(S.auto)) add(S.auto);
+  return o;
+}
 function toolbar() {
   var lv = RC.on || RC.count, au = S.auto || "";
   var rec = '<button class="ib arecb' + (lv ? " on" : "") + '" aria-label="' + (lv ? "録音を止める" : "録音") + '" title="' + (lv ? "録音を止める" : "録音") + '"' + A("recGo") + ">" + ic(lv ? "stop" : "rec", 14) + "</button>";
@@ -21920,7 +22014,7 @@ function toolbar() {
     return '<button class="ib' + (on ? " on" : "") + '" aria-pressed="' + on + '" aria-label="' + t[2] + '" title="' + t[2] + '"' + A("atlTool", t[0]) + ">" + ic(t[1]) + "</button>";
   }).join("") + '</span><span class="atl-g">' + ibtn("zin", "拡大", "atlZin") + ibtn("zout", "縮小", "atlZout") + ibtn("zfit", "全体を表示", "atlZfit") + '</span><button class="atl-time" aria-label="時間の表示の形式" title="時間の表示の形式"' + A("atlFmt") + "><span data-atlt>" + timeText(S.t.edit) + '</span><small>▾</small></button><button class="b s" aria-label="波形の表示" title="波形の表示"' + A("atlVmenu") + ">" + (atl().wdb ? "dB" : "直線") + (atl().vz > 1 ? " ×" + atl().vz : "") + ' <small>▾</small></button><span class="row" style="gap:4px"><button class="b s' + (S.snap ? " on" : "") + '" aria-pressed="' + !!S.snap + '"' + A("snapT") + ' title="スナップ（N キー）">スナップ</button><select class="inp atl-snapto" data-in="atlSnapTo" aria-label="スナップの対象">' + SNAPS.map(function(x) {
     return '<option value="' + x[0] + '"' + (x[0] === atl().snapTo ? " selected" : "") + ">" + x[1] + "</option>";
-  }).join("") + '</select></span><select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + [["", "なし"], ["vol", "音量"], ["pan", "パン"]].map(function(x) {
+  }).join("") + '</select></span><select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + autoChoices().map(function(x) {
     return '<option value="' + x[0] + '"' + (x[0] === au ? " selected" : "") + ">オートメーション：" + x[1] + "</option>";
   }).join("") + '</select><span class="grow"></span><label class="row" style="gap:5px;white-space:nowrap"><input type="checkbox" data-in="countin"' + (S.countin ? " checked" : "") + (lv ? " disabled" : "") + ' style="margin:0">カウントイン</label></div>';
 }
@@ -22280,12 +22374,17 @@ function paintMarks(g, c, s0, s1, L, top, wh) {
   }
 }
 function autoY(v, p, H) {
-  var lo = AUTO_RANGE[p][0], hi = AUTO_RANGE[p][1], f = p === "vol" ? faderPos(v) : (v - lo) / (hi - lo);
+  var r = autoRange(p), lo = r[0], hi = r[1], f = p === "vol" ? faderPos(v) : (v - lo) / (hi - lo);
   return 3 + (1 - f) * (H - 6);
 }
 function autoLane(tr, W2, H) {
   var p = S.auto;
   if (!p) return "";
+  var plug = !!plugAutoOf(p);
+  if (plug && !autoFx(tr, p)) return "";
+  var vt = function(v) {
+    return plug ? plugAutoText(p, v) : p === "vol" ? dbText(v) + " dB" : panText(v);
+  };
   atl();
   var l = autoList(tr, p), pts, dots = "";
   if (l) {
@@ -22296,10 +22395,10 @@ function autoLane(tr, W2, H) {
       var x = xOf(k.t);
       if (x < -6 || x > W2 + 6) return "";
       var on = S.apSel && S.apSel.tr === tr.id && S.apSel.p === p && S.apSel.i === i;
-      return '<span class="apt' + (on ? " on" : "") + '" data-apt="' + h(tr.id) + "|" + i + '" style="left:' + x.toFixed(1) + "px;top:" + autoY(k.v, p, H).toFixed(1) + 'px" title="' + timeText(k.t) + "　" + (p === "vol" ? dbText(k.v) + " dB" : panText(k.v)) + '"></span>';
+      return '<span class="apt' + (on ? " on" : "") + '" data-apt="' + h(tr.id) + "|" + i + '" style="left:' + x.toFixed(1) + "px;top:" + autoY(k.v, p, H).toFixed(1) + 'px" title="' + timeText(k.t) + "　" + vt(k.v) + '"></span>';
     }).join("");
   } else {
-    var y = autoY(tr[p] || 0, p, H).toFixed(1);
+    var y = autoY(plug ? plugAutoBase(p) : tr[p] || 0, p, H).toFixed(1);
     pts = "0," + y + " " + W2 + "," + y;
   }
   return '<div class="alane' + (audible(tr) ? "" : " off") + '" data-alane="' + h(tr.id) + '" style="top:0;height:' + H + "px;width:" + W2 + 'px"><svg width="' + W2 + '" height="' + H + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="#f0a43b" stroke-width="2"' + (l ? "" : ' stroke-dasharray="5 4" opacity=".7"') + "/></svg>" + dots + "</div>";
@@ -25324,6 +25423,7 @@ function plugRefresh(delay) {
       if (PLP.key !== key) PLP.find = "";
       PLP.key = key;
       PLP.list = L;
+      PLC[key] = L;
       redraw2();
     }, function() {
     });
@@ -25336,7 +25436,7 @@ function plugPos(p, v) {
 function plugParams(sid, f) {
   var key = sid + "/" + f.id;
   if (PLP.key !== key || !PLP.list) return "";
-  var pv2 = f.pv || {}, q = PLP.find.toLowerCase();
+  var pv2 = f.pv || {}, q = PLP.find.toLowerCase(), track = !!T(sid);
   var L = PLP.list.filter(function(p) {
     return !q || (p.name + " " + p.module).toLowerCase().indexOf(q) >= 0;
   });
@@ -25349,7 +25449,9 @@ function plugParams(sid, f) {
       if (mod) o += '<div class="mxl" style="padding:8px 16px 0">' + h(mod) + "</div>";
     }
     var v = pv2[p.id] != null ? pv2[p.id] : p.v, step = p.stepped ? 1 : (p.max - p.min) / 1e3 || 1e-3;
-    o += '<div class="mxf mxp"><span title="' + h(p.name) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(p.name) + "</span>" + (p.readonly ? "<span></span>" : '<input type="range" class="rg" min="' + p.min + '" max="' + p.max + '" step="' + step + '" value="' + v + '" style="--p:' + plugPos(p, v) + '%" data-in="plugP" data-s="' + h(sid) + '" data-f="' + h(f.id) + '" data-id="' + p.id + '" aria-label="' + h(p.name) + '">') + '<span class="v" data-plt="' + p.id + '" data-noi18n>' + h(pv2[p.id] != null && pv2[p.id] !== p.v ? String(+(+v).toFixed(3)) : p.text || String(+(+v).toFixed(3))) + "</span></div>";
+    var ak = plugAutoKey(sid, f.id, p.id), auto = !!(f.pa && f.pa[p.id] && f.pa[p.id].length), aon = S.auto === ak;
+    var ab = track && p.automatable && !p.readonly ? '<button class="ib plau' + (aon ? " on" : "") + (auto ? " has" : "") + '" aria-pressed="' + aon + '" aria-label="' + h(p.name) + ' のオートメーション" title="オートメーション"' + A("plugAuto", ak) + ">" + ic("env", 14) + "</button>" : "";
+    o += '<div class="mxf mxp plp"><span title="' + h(p.name) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(p.name) + "</span>" + (p.readonly ? "<span></span>" : '<input type="range" class="rg" min="' + p.min + '" max="' + p.max + '" step="' + step + '" value="' + v + '" style="--p:' + plugPos(p, v) + '%" data-in="plugP" data-s="' + h(sid) + '" data-f="' + h(f.id) + '" data-id="' + p.id + '" aria-label="' + h(p.name) + '"' + (auto ? " disabled" : "") + ">") + '<span class="v" data-plt="' + p.id + '" data-noi18n>' + (auto ? "自動" : h(pv2[p.id] != null && pv2[p.id] !== p.v ? String(+(+v).toFixed(3)) : p.text || String(+(+v).toFixed(3)))) + "</span>" + ab + "</div>";
   });
   if (L.length > PLMAX) o += '<div class="mxnote mu">' + PLMAX + " / " + L.length + "</div>";
   if (Object.keys(pv2).length) o += '<div class="row" style="padding:6px 16px">' + btn("すべて初期値に戻す", "plugReset", sid + "|" + f.id, "s") + "</div>";
@@ -25532,7 +25634,7 @@ function shiftProp(s, p, nv) {
   }
 }
 function autoValAt(q, p) {
-  var lo = AUTO_RANGE[p][0], hi = AUTO_RANGE[p][1], f = 1 - (q.y - 3) / Math.max(1, q.h - 6);
+  var r = autoRange(p), lo = r[0], hi = r[1], f = 1 - (q.y - 3) / Math.max(1, q.h - 6);
   f = Math.max(0, Math.min(1, f));
   return p === "vol" ? faderDb(f) : lo + f * (hi - lo);
 }
@@ -25621,8 +25723,8 @@ function onMove$1(e) {
     var i = S.apSel.i, t0 = tAt(e);
     var t = S.snap ? snapT(t0) : Math.max(0, t0), a = i > 0 ? L[i - 1].t + 0.01 : 0, b = i < L.length - 1 ? L[i + 1].t - 0.01 : 1e9;
     L[i].t = Math.round(Math.max(a, Math.min(b, t)) * 1e3) / 1e3;
-    var lo = AUTO_RANGE[p][0], hi = AUTO_RANGE[p][1];
-    L[i].v = Math.round(Math.max(lo, Math.min(hi, autoValAt(yAt(e, tr.id), p))) * 10) / 10;
+    var rg = autoRange(p), lo = rg[0], hi = rg[1], k = plugAutoOf(p) ? 1e3 : 10;
+    L[i].v = Math.round(Math.max(lo, Math.min(hi, autoValAt(yAt(e, tr.id), p))) * k) / k;
     paintTrack(tr.id);
   }
 }
@@ -25869,6 +25971,17 @@ function init$8() {
       S.audRt = "tr";
       changed();
       plugRefresh(1500);
+    },
+    plugAuto: function(k) {
+      var q = plugAutoOf(k);
+      if (!q) return;
+      S.auto = S.auto === k ? null : k;
+      S.apSel = null;
+      if (S.auto) {
+        S.mxSel = q.track;
+        S.fxSel = { s: q.track, f: q.fx };
+      }
+      draw();
     },
     plugReset: function(v) {
       var q = v.split("|"), f = fxOf(q[0], q[1]);

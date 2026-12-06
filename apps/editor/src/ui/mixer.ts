@@ -29,7 +29,8 @@ import { paintTrack, tAt, viewSel, yAt } from './audioTl';
 import { atlActs, initAtl } from './audioTlInput';
 import { opsActs } from './audioTlOps';
 import { autoActs, initAuto } from './autoMix';
-import { AUTO_RANGE, FADER_MAX, FADER_MIN, FADER_TICKS, LUFS_TARGETS, autoList, delAuto, faderDb, faderPos, setAuto, stripVal } from '../core/mix';
+import { AUTO_RANGE, FADER_MAX, FADER_MIN, FADER_TICKS, LUFS_TARGETS, autoList, autoRange, delAuto, faderDb, faderPos, plugAutoKey, plugAutoOf, setAuto, stripVal } from '../core/mix';
+import { PLC } from './plugState';
 
 var MD = null; // ドラッグ中のもの
 
@@ -164,7 +165,7 @@ function plugRefresh(delay) {
     HOST.sys.plugParams(key).then(function (L) {
       if (!L) { if (delay !== 3000) plugRefresh(3000); return; }
       if (PLP.key !== key) PLP.find = '';
-      PLP.key = key; PLP.list = L; redraw();
+      PLP.key = key; PLP.list = L; PLC[key] = L; redraw();
     }, function () {});
   }, delay || 0);
 }
@@ -173,7 +174,7 @@ function plugPos(p, v) { return p.max > p.min ? Math.max(0, Math.min(100, (v - p
 function plugParams(sid, f) {
   var key = sid + '/' + f.id;
   if (PLP.key !== key || !PLP.list) return '';
-  var pv = f.pv || {}, q = PLP.find.toLowerCase();
+  var pv = f.pv || {}, q = PLP.find.toLowerCase(), track = !!T(sid);
   var L = PLP.list.filter(function (p) { return !q || (p.name + ' ' + p.module).toLowerCase().indexOf(q) >= 0; });
   var o = '<div class="mxl" style="padding:10px 16px 2px">パラメーター <span class="mu">' + PLP.list.length + '</span></div>';
   if (PLP.list.length > 12) o += '<div style="padding:4px 16px"><input class="inp" data-in="plugFind" value="' + h(PLP.find) + '" placeholder="パラメーターを探す" aria-label="パラメーターを探す" style="width:100%;box-sizing:border-box"></div>';
@@ -181,9 +182,11 @@ function plugParams(sid, f) {
   L.slice(0, PLMAX).forEach(function (p) {
     if (p.module !== mod) { mod = p.module; if (mod) o += '<div class="mxl" style="padding:8px 16px 0">' + h(mod) + '</div>'; }
     var v = pv[p.id] != null ? pv[p.id] : p.v, step = p.stepped ? 1 : (p.max - p.min) / 1000 || 0.001;
-    o += '<div class="mxf mxp"><span title="' + h(p.name) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(p.name) + '</span>' +
-      (p.readonly ? '<span></span>' : '<input type="range" class="rg" min="' + p.min + '" max="' + p.max + '" step="' + step + '" value="' + v + '" style="--p:' + plugPos(p, v) + '%" data-in="plugP" data-s="' + h(sid) + '" data-f="' + h(f.id) + '" data-id="' + p.id + '" aria-label="' + h(p.name) + '">') +
-      '<span class="v" data-plt="' + p.id + '" data-noi18n>' + h(pv[p.id] != null && pv[p.id] !== p.v ? String(+(+v).toFixed(3)) : p.text || String(+(+v).toFixed(3))) + '</span></div>';
+    var ak = plugAutoKey(sid, f.id, p.id), auto = !!(f.pa && f.pa[p.id] && f.pa[p.id].length), aon = S.auto === ak;
+    var ab = track && p.automatable && !p.readonly ? '<button class="ib plau' + (aon ? ' on' : '') + (auto ? ' has' : '') + '" aria-pressed="' + aon + '" aria-label="' + h(p.name) + ' のオートメーション" title="オートメーション"' + A('plugAuto', ak) + '>' + ic('env', 14) + '</button>' : '';
+    o += '<div class="mxf mxp plp"><span title="' + h(p.name) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(p.name) + '</span>' +
+      (p.readonly ? '<span></span>' : '<input type="range" class="rg" min="' + p.min + '" max="' + p.max + '" step="' + step + '" value="' + v + '" style="--p:' + plugPos(p, v) + '%" data-in="plugP" data-s="' + h(sid) + '" data-f="' + h(f.id) + '" data-id="' + p.id + '" aria-label="' + h(p.name) + '"' + (auto ? ' disabled' : '') + '>') +
+      '<span class="v" data-plt="' + p.id + '" data-noi18n>' + (auto ? '自動' : h(pv[p.id] != null && pv[p.id] !== p.v ? String(+(+v).toFixed(3)) : p.text || String(+(+v).toFixed(3)))) + '</span>' + ab + '</div>';
   });
   if (L.length > PLMAX) o += '<div class="mxnote mu">' + PLMAX + ' / ' + L.length + '</div>';
   if (Object.keys(pv).length) o += '<div class="row" style="padding:6px 16px">' + btn('すべて初期値に戻す', 'plugReset', sid + '|' + f.id, 's') + '</div>';
@@ -302,7 +305,7 @@ export function shiftProp(s, p, nv) {
 }
 /* 音声タイムラインのレーンの中の y（yAt の結果）→ 値 */
 function autoValAt(q, p) {
-  var lo = AUTO_RANGE[p][0], hi = AUTO_RANGE[p][1], f = 1 - (q.y - 3) / Math.max(1, q.h - 6); f = Math.max(0, Math.min(1, f));
+  var r = autoRange(p), lo = r[0], hi = r[1], f = 1 - (q.y - 3) / Math.max(1, q.h - 6); f = Math.max(0, Math.min(1, f));
   return p === 'vol' ? faderDb(f) : lo + f * (hi - lo);
 }
 function snapT(t) { var f = frameSec() || 1 / 30; return Math.max(0, Math.round(t / f) * f); }
@@ -338,8 +341,8 @@ function onMove(e) {
     var i = S.apSel.i, t0 = tAt(e);
     var t = S.snap ? snapT(t0) : Math.max(0, t0), a = i > 0 ? L[i - 1].t + 0.01 : 0, b = i < L.length - 1 ? L[i + 1].t - 0.01 : 1e9;
     L[i].t = Math.round(Math.max(a, Math.min(b, t)) * 1000) / 1000;
-    var lo = AUTO_RANGE[p][0], hi = AUTO_RANGE[p][1];
-    L[i].v = Math.round(Math.max(lo, Math.min(hi, autoValAt(yAt(e, tr.id), p))) * 10) / 10;
+    var rg = autoRange(p), lo = rg[0], hi = rg[1], k = plugAutoOf(p) ? 1000 : 10;
+    L[i].v = Math.round(Math.max(lo, Math.min(hi, autoValAt(yAt(e, tr.id), p))) * k) / k;
     paintTrack(tr.id);
   }
 }
@@ -451,6 +454,12 @@ export function init() {
       var f = newFx('plug', s.fx); f.fmt = String(p.f).toLowerCase(); f.path = p.path; f.pid = p.id; f.n = p.n; if (p.v) f.v = p.v;
       s.fx.push(f);
       S.mxSel = sid; S.fxSel = { s: sid, f: f.id }; S.audRt = 'tr'; changed(); plugRefresh(1500);
+    },
+    plugAuto: function (k) {
+      var q = plugAutoOf(k); if (!q) return;
+      S.auto = S.auto === k ? null : k; S.apSel = null;
+      if (S.auto) { S.mxSel = q.track; S.fxSel = { s: q.track, f: q.fx }; }
+      draw();
     },
     plugReset: function (v) { var q = v.split('|'), f = fxOf(q[0], q[1]); if (!f || !f.pv) return; mark(); delete f.pv; changed(); plugRefresh(800); },
     plugUnblock: function (path) { if (!HOST) return; HOST.sys.plugUnblock(path).then(function () { NA.sig = ''; naSync(); plugRefresh(1500); }); },

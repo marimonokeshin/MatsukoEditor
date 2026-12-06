@@ -730,6 +730,7 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .mxeq .gd path{stroke:var(--dv);fill:none}.mxeq .fl{fill:var(--ac);fill-opacity:.12}.mxeq .ln{fill:none;stroke:var(--ac);stroke-width:2}
 .mxeq .pt circle{fill:var(--wt);stroke:var(--ac);stroke-width:2}.mxeq .lb text{fill:var(--mu);font-size:9px}
 .mxf.mxp{grid-template-columns:96px 1fr 64px;gap:6px}.mxp .v{text-align:right;color:var(--ac);font-variant-numeric:tabular-nums;font-size:11px}
+.mxf.mxp.plp{grid-template-columns:96px 1fr 56px 22px;gap:4px}.plp .ib.plau{width:22px;height:22px;opacity:.55}.plp .ib.plau.has{opacity:1;color:#f0a43b}.plp .ib.plau.on{opacity:1}
 .mxnote{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px}
 .mxfoot{gap:6px;padding:10px 16px;border-top:1px solid var(--dv);flex:none}
 .b.dis{opacity:.4;pointer-events:none}

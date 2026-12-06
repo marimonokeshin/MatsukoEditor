@@ -190,6 +190,7 @@ fn params_from_model_and_live_changes() {
         pid: ID.into(),
         st: String::new(),
         pv: vec![(1, -20.0 * 2f64.log10())],
+        pa: vec![],
     };
     let (h, ctl) = matsuko_plug::fx::open_fx(&r, 48_000.0, None).unwrap();
     assert_eq!(ctl.params.len(), 1);
@@ -198,13 +199,13 @@ fn params_from_model_and_live_changes() {
     assert_eq!(ctl.text(1, -6.0).as_deref(), Some("-6.0 dB"));
     let lat = 32;
     let mut buf = vec![1.0f32; 256 * 2];
-    h.0.lock().unwrap().run(&mut buf);
+    h.0.lock().unwrap().run(&mut buf, 0.0);
     assert!((buf[lat * 2] - 0.5).abs() < 1e-3);
     // 画面で 0 dB に
     ctl.set(1, 0.0);
     assert_eq!(ctl.value(1), Some(0.0));
     let mut buf = vec![1.0f32; 256 * 2];
-    h.0.lock().unwrap().run(&mut buf);
+    h.0.lock().unwrap().run(&mut buf, 0.0);
     assert!((buf[255 * 2] - 1.0).abs() < 1e-3);
     // pv の違い：なくなったものは初期値へ
     let ch = matsuko_plug::fx::pv_changes(&ctl, &[(1, -6.0)], &[]);
@@ -212,4 +213,38 @@ fn params_from_model_and_live_changes() {
     // 閉じたあとは読めない
     drop(h);
     assert_eq!(ctl.text(1, 0.0), None);
+}
+
+/// オートメーション：区間の頭の秒の値を渡す（割合 0〜1 → 最小〜最大）。やめたら pv（なければ初期値）に戻す
+#[test]
+fn automation_moves_the_parameter() {
+    use matsuko_core::keyframes::Kf;
+    let kf = |t: f64, v: f64| Kf {
+        t,
+        v,
+        ..Default::default()
+    };
+    // Gain は −60〜+12 dB。0 秒で 60/72（0 dB）、1 秒で 54/72（−6 dB）
+    let pa = vec![(1u32, vec![kf(0.0, 60.0 / 72.0), kf(1.0, 54.0 / 72.0)])];
+    let r = matsuko_audio::fx::PlugRef {
+        fmt: "clap".into(),
+        path: plugin().to_string_lossy().into(),
+        pid: ID.into(),
+        pa: pa.clone(),
+        ..Default::default()
+    };
+    let (h, ctl) = matsuko_plug::fx::open_fx(&r, 48_000.0, None).unwrap();
+    let lat = 32;
+    let mut buf = vec![1.0f32; 256 * 2];
+    h.0.lock().unwrap().run(&mut buf, 0.0);
+    assert!((buf[lat * 2] - 1.0).abs() < 1e-3, "{}", buf[lat * 2]);
+    let mut buf = vec![1.0f32; 256 * 2];
+    h.0.lock().unwrap().run(&mut buf, 1.0);
+    let half_ish = 10f32.powf(-6.0 / 20.0);
+    assert!((buf[255 * 2] - half_ish).abs() < 1e-3, "{}", buf[255 * 2]);
+    // やめると pv の値へ
+    let back = matsuko_plug::fx::pa_released(&ctl, &pa, &[], &[(1, -12.0)]);
+    assert_eq!(back, vec![(1, -12.0)]);
+    let back = matsuko_plug::fx::pa_released(&ctl, &pa, &[], &[]);
+    assert_eq!(back, vec![(1, 0.0)]);
 }

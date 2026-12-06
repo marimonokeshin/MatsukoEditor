@@ -3,12 +3,14 @@
 //! - `open_fx`：model の中身（`PlugRef`）から作り、状態を読み込み、画面で変えたパラメーター（pv）を渡して、
 //!   `ExtHandle`（音のスレッドで鳴らすもの）と `Ctl`（主なスレッドから操作するもの）にする
 //! - パラメーターの変更は `Ctl::set` で列に積み、音のスレッドが次の処理の前に受け取る（音のスレッドを待たせない）
+//! - オートメーション（pa）は `Ctl::set_auto` で差し替え、音のスレッドが区間の頭の値を渡す
 //! - 開いている間は「開いている印」のファイルを置く。開く途中でアプリが落ちたら印が残るので、
 //!   次に起動したときに `take_crashed` で見つけ、そのプラグインを止める
 use crate::clap::{Peek, Plugin};
 use crate::ParamInfo;
 use base64::Engine;
 use matsuko_audio::fx::{ExtFx, ExtHandle, PlugRef};
+use matsuko_core::keyframes::{interp, Kf};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -23,7 +25,12 @@ pub struct Ctl {
     queue: Mutex<Vec<(u32, f64)>>,
     /// 値と文字を読むもの（プラグインを閉じたら None）
     peek: Mutex<Option<Peek>>,
+    /// オートメーション（音のスレッドは、変わったときだけ受け取る）
+    auto: Mutex<Arc<Auto>>,
 }
+
+/// パラメーターのオートメーション：(id, 最小, 最大, とびとび, 点の列。値は割合 0〜1)
+type Auto = Vec<(u32, f64, f64, bool, Vec<Kf>)>;
 
 impl Ctl {
     /// パラメーターを変える（次の処理で渡す）
@@ -46,6 +53,17 @@ impl Ctl {
     pub fn text(&self, id: u32, v: f64) -> Option<String> {
         self.peek.lock().unwrap().as_ref()?.text(id, v)
     }
+    /// オートメーションを差し替える（PlugRef の pa）
+    pub fn set_auto(&self, pa: &[(u32, Vec<Kf>)]) {
+        let a: Auto = pa
+            .iter()
+            .filter_map(|(id, l)| {
+                let p = self.params.iter().find(|p| p.id == *id)?;
+                Some((*id, p.min, p.max, p.stepped, l.clone()))
+            })
+            .collect();
+        *self.auto.lock().unwrap() = Arc::new(a);
+    }
     /// 初期値
     pub fn default_of(&self, id: u32) -> Option<f64> {
         self.params.iter().find(|p| p.id == id).map(|p| p.def)
@@ -60,6 +78,9 @@ pub struct PlugFx {
     r: Vec<f32>,
     /// 処理に失敗したら、そのあとは通すだけ
     broken: bool,
+    /// いま使っているオートメーションと、最後に渡した値
+    auto: Arc<Auto>,
+    sent: Vec<(u32, f64)>,
 }
 
 impl Drop for PlugFx {
@@ -70,7 +91,7 @@ impl Drop for PlugFx {
 }
 
 impl ExtFx for PlugFx {
-    fn run(&mut self, buf: &mut [f32]) {
+    fn run(&mut self, buf: &mut [f32], t: f64) {
         if self.broken {
             return;
         }
@@ -78,6 +99,25 @@ impl ExtFx for PlugFx {
             for (id, v) in q.drain(..) {
                 self.p.set_param(id, v);
             }
+        }
+        if let Ok(a) = self.ctl.auto.try_lock() {
+            if !Arc::ptr_eq(&a, &self.auto) {
+                self.auto = a.clone();
+                self.sent.clear();
+            }
+        }
+        // オートメーション：この区間の頭の値を渡す（変わったときだけ）
+        for (id, lo, hi, stepped, l) in self.auto.iter() {
+            let mut v = lo + interp(l, t).clamp(0.0, 1.0) * (hi - lo);
+            if *stepped {
+                v = v.round();
+            }
+            match self.sent.iter_mut().find(|x| x.0 == *id) {
+                Some(x) if (x.1 - v).abs() < 1e-9 => continue,
+                Some(x) => x.1 = v,
+                None => self.sent.push((*id, v)),
+            }
+            self.p.set_param(*id, v);
         }
         let n = buf.len() / 2;
         self.l.resize(n, 0.0);
@@ -132,6 +172,7 @@ pub fn open_fx(
     let ctl = Arc::new(Ctl {
         params: p.params(),
         queue: Mutex::new(vec![]),
+        auto: Mutex::new(Arc::new(vec![])),
         peek: Mutex::new(Some(p.peek())),
     });
     let h = ExtHandle::new(PlugFx {
@@ -140,7 +181,10 @@ pub fn open_fx(
         l: Vec::with_capacity(MAX_BLOCK),
         r: Vec::with_capacity(MAX_BLOCK),
         broken: false,
+        auto: Arc::new(vec![]),
+        sent: vec![],
     });
+    ctl.set_auto(&r.pa);
     Ok((h, ctl))
 }
 
@@ -155,6 +199,22 @@ pub fn pv_changes(ctl: &Ctl, old: &[(u32, f64)], new: &[(u32, f64)]) -> Vec<(u32
         }
     }
     out
+}
+
+/// オートメーションをやめたパラメーターを、pv の値（なければ初期値）に戻す変更の列
+pub fn pa_released(
+    ctl: &Ctl,
+    old: &[(u32, Vec<Kf>)],
+    new: &[(u32, Vec<Kf>)],
+    pv: &[(u32, f64)],
+) -> Vec<(u32, f64)> {
+    old.iter()
+        .filter(|(id, _)| !new.iter().any(|x| x.0 == *id))
+        .filter_map(|(id, _)| {
+            let v = pv.iter().find(|x| x.0 == *id).map(|x| x.1);
+            Some((*id, v.or_else(|| ctl.default_of(*id))?))
+        })
+        .collect()
 }
 
 /// 状態を base64 にする

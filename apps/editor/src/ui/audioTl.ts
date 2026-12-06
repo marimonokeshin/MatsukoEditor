@@ -19,7 +19,9 @@ import { clipLin, xfMap } from './clipEdit';
 import { fineCols, onViewReady, paintSpec } from './audioTlView';
 import { mediaAt } from '../core/speed';
 import { envDb } from '../core/clipAudio';
-import { AUTO_RANGE, autoList, faderPos, stripVal } from '../core/mix';
+import { autoFx, autoList, autoRange, faderPos, plugAutoOf, stripVal } from '../core/mix';
+import { plugAutoBase, plugAutoName, plugAutoText } from './plugState';
+import { HOST } from './desktop';
 import { fmtTime, rulerStep, rulerText } from '../core/timefmt';
 
 export var HDW = 176, DEF_AH = 72, HB = 18, MIN_AH = 40, MAX_AH = 400, MAX_PPS = 100000, MIX_H = 390;
@@ -64,6 +66,15 @@ export function timeText(t) { var fps = 1 / (frameSec() || 1 / 30); return fmtTi
 
 /* ---------------- 組み立て（draw のとき） ---------------- */
 var ATOOLS = [['sel', 'select', '選択（V）'], ['env', 'env', 'エンベロープ'], ['split', 'split', '分割（C）'], ['sil', 'mute2', '無音化']];
+/** オートメーションの対象：音量・パンと、デスクトップ版では選んでいるトラックのプラグインのうち、線のあるもの・いま選んでいるもの */
+function autoChoices() {
+  var o = [['', 'なし'], ['vol', '音量'], ['pan', 'パン']];
+  if (!HOST) return o;
+  var add = function (k) { if (o.every(function (x) { return x[0] !== k; })) o.push([k, plugAutoName(k)]); };
+  aTracks().forEach(function (tr) { (tr.fx || []).forEach(function (f) { if (f.k === 'plug' && f.pa) Object.keys(f.pa).forEach(function (id) { add('p:' + tr.id + ':' + f.id + ':' + id); }); }); });
+  if (S.auto && plugAutoOf(S.auto)) add(S.auto);
+  return o;
+}
 function toolbar() {
   var lv = RC.on || RC.count, au = S.auto || '';
   var rec = '<button class="ib arecb' + (lv ? ' on' : '') + '" aria-label="' + (lv ? '録音を止める' : '録音') + '" title="' + (lv ? '録音を止める' : '録音') + '"' + A('recGo') + '>' + ic(lv ? 'stop' : 'rec', 14) + '</button>';
@@ -76,7 +87,7 @@ function toolbar() {
     '<button class="b s" aria-label="波形の表示" title="波形の表示"' + A('atlVmenu') + '>' + (atl().wdb ? 'dB' : '直線') + (atl().vz > 1 ? ' ×' + atl().vz : '') + ' <small>▾</small></button>' +
     '<span class="row" style="gap:4px"><button class="b s' + (S.snap ? ' on' : '') + '" aria-pressed="' + !!S.snap + '"' + A('snapT') + ' title="スナップ（N キー）">スナップ</button>' +
     '<select class="inp atl-snapto" data-in="atlSnapTo" aria-label="スナップの対象">' + SNAPS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === atl().snapTo ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></span>' +
-    '<select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + [['', 'なし'], ['vol', '音量'], ['pan', 'パン']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === au ? ' selected' : '') + '>オートメーション：' + x[1] + '</option>'; }).join('') + '</select>' +
+    '<select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + autoChoices().map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === au ? ' selected' : '') + '>オートメーション：' + x[1] + '</option>'; }).join('') + '</select>' +
     '<span class="grow"></span>' +
     '<label class="row" style="gap:5px;white-space:nowrap"><input type="checkbox" data-in="countin"' + (S.countin ? ' checked' : '') + (lv ? ' disabled' : '') + ' style="margin:0">カウントイン</label></div>';
 }
@@ -312,14 +323,16 @@ function paintMarks(g, c, s0, s1, L, top, wh) {
 
 /* ---- オートメーションの線（S.auto が vol・pan のとき。点の編集は mixer.ts） ---- */
 /** レーンの中の y（px） → 0〜1 */
-export function autoY(v, p, H) { var lo = AUTO_RANGE[p][0], hi = AUTO_RANGE[p][1], f = p === 'vol' ? faderPos(v) : (v - lo) / (hi - lo); return 3 + (1 - f) * (H - 6); }
+export function autoY(v, p, H) { var r = autoRange(p), lo = r[0], hi = r[1], f = p === 'vol' ? faderPos(v) : (v - lo) / (hi - lo); return 3 + (1 - f) * (H - 6); }
 function autoLane(tr, W, H) {
   var p = S.auto; if (!p) return '';
+  var plug = !!plugAutoOf(p); if (plug && !autoFx(tr, p)) return '';
+  var vt = function (v) { return plug ? plugAutoText(p, v) : p === 'vol' ? dbText(v) + ' dB' : panText(v); };
   var a = atl(), l = autoList(tr, p), pts, dots = '';
   if (l) {
     pts = '0,' + autoY(l[0].v, p, H).toFixed(1) + ' ' + l.map(function (k) { return xOf(k.t).toFixed(1) + ',' + autoY(k.v, p, H).toFixed(1); }).join(' ') + ' ' + W + ',' + autoY(l[l.length - 1].v, p, H).toFixed(1);
-    dots = l.map(function (k, i) { var x = xOf(k.t); if (x < -6 || x > W + 6) return ''; var on = S.apSel && S.apSel.tr === tr.id && S.apSel.p === p && S.apSel.i === i; return '<span class="apt' + (on ? ' on' : '') + '" data-apt="' + h(tr.id) + '|' + i + '" style="left:' + x.toFixed(1) + 'px;top:' + autoY(k.v, p, H).toFixed(1) + 'px" title="' + timeText(k.t) + '　' + (p === 'vol' ? dbText(k.v) + ' dB' : panText(k.v)) + '"></span>'; }).join('');
-  } else { var y = autoY(tr[p] || 0, p, H).toFixed(1); pts = '0,' + y + ' ' + W + ',' + y; }
+    dots = l.map(function (k, i) { var x = xOf(k.t); if (x < -6 || x > W + 6) return ''; var on = S.apSel && S.apSel.tr === tr.id && S.apSel.p === p && S.apSel.i === i; return '<span class="apt' + (on ? ' on' : '') + '" data-apt="' + h(tr.id) + '|' + i + '" style="left:' + x.toFixed(1) + 'px;top:' + autoY(k.v, p, H).toFixed(1) + 'px" title="' + timeText(k.t) + '　' + vt(k.v) + '"></span>'; }).join('');
+  } else { var y = autoY(plug ? plugAutoBase(p) : tr[p] || 0, p, H).toFixed(1); pts = '0,' + y + ' ' + W + ',' + y; }
   return '<div class="alane' + (audible(tr) ? '' : ' off') + '" data-alane="' + h(tr.id) + '" style="top:0;height:' + H + 'px;width:' + W + 'px"><svg width="' + W + '" height="' + H + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="#f0a43b" stroke-width="2"' + (l ? '' : ' stroke-dasharray="5 4" opacity=".7"') + '/></svg>' + dots + '</div>';
 }
 /** マウスの位置 → タイムラインの秒（画面の縮小を考える） */
