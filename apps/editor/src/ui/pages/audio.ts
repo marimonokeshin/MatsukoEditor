@@ -40,7 +40,7 @@ function audioList() {
   if (!L.length) return '<div class="mu" style="padding:16px">音声ファイルがありません</div>';
   return L.map(function (m) {
     var on = S.media === m.id, pl = RC.playId === m.id;
-    return '<div class="li alst' + (on ? ' selr' : '') + '" role="button" tabindex="0"' + A('audMedia', m.id) + ' title="' + h(m.f || m.n) + '">' +
+    return '<div class="li alst' + (on ? ' selr' : '') + '" role="button" tabindex="0" data-am="' + h(m.id) + '"' + A('audMedia', m.id) + ' title="' + h(m.f || m.n) + '">' +
       '<span class="alst-n">' + h(m.n) + '</span><span class="mu">' + tc(m.d || 0) + '</span>' +
       '<span class="alst-w">' + waveOf(m, 0, m.d || 1, 200, 'currentColor') + '</span>' +
       '<span class="row" style="gap:4px;justify-content:flex-end">' +

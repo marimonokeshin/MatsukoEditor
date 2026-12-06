@@ -32,6 +32,7 @@ import { SCALE } from './fit';
 import { colorPreset } from './colorUI';
 import { RC } from './recorder';
 import { hostById } from './deco';
+import { atl, tAt, trackAtY, snapBy as atlSnap } from './audioTl';
 
 /* 画面の中のドラッグ（仮編集の並べ替え・素材をタイムラインへ）はマウス操作だけで行う。
    デスクトップ版（Windows）では OS からのファイルのドロップを受けると HTML のドラッグ＆ドロップが使えなくなるため。
@@ -43,6 +44,14 @@ export function ghostAt(e){var g=document.querySelector('[data-ghost]'),i=dropIn
   var sb=snapBy([t,t+len],snapPts(sk));if(sb)t+=sb.d;S.dropT=t;g.hidden=false;g.style.cssText='left:'+(t*(S.pps||10))+'px;top:'+i.row.y+'px;width:'+Math.max(4,len*(S.pps||10))+'px;height:'+i.row.h+'px';}
 export function dropMedia(e){var m=M(S.dragMedia),i=dropInfo(e),g=document.querySelector('[data-ghost]');if(g)g.hidden=true;if(!m||!i.row)return;if(m.loading)return toast('読み込みが完了するまでお待ちください');
   var a=m.k==='画像'?0:(m.inP||0),b=m.k==='画像'?5:(m.outP!=null?m.outP:m.d);mark();var made=placeMedia(m,i.row.id,S.dropT!=null?S.dropT:i.t,a,b,e.ctrlKey||e.metaKey);if(!made.length){HIST.pop();return;}changed();}
+/* オーディオページ：素材を音声トラックのレーンに置く */
+export function atlGhostOff(){[].forEach.call(document.querySelectorAll('.atl-ghost'),function(x){x.remove();});}
+export function atlDropInfo(e){var m=M(S.dragMedia),id=trackAtY(e.clientY),tr=id&&T(id);if(!m||!tr)return null;
+  var len=(m.outP!=null?m.outP:m.d)-(m.inP||0),t=Math.max(0,tAt(e)),sb=atlSnap([t,t+len],null);t=Math.max(0,t+sb);return {m:m,tr:tr,t:t,len:len};}
+export function atlGhost(e){atlGhostOff();var i=atlDropInfo(e);if(!i)return;var ln=document.querySelector('[data-atlln="'+i.tr.id+'"]');if(!ln)return;
+  var a=atl(),g=document.createElement('div');g.className='atl-ghost';g.style.cssText='left:'+((i.t-a.t0)*a.pps)+'px;width:'+Math.max(4,i.len*a.pps)+'px';ln.appendChild(g);}
+export function atlDrop(e){atlGhostOff();var i=atlDropInfo(e);if(!i)return;if(i.m.loading)return toast('読み込みが完了するまでお待ちください');if(i.tr.lock)return toast('ロックされたトラックです');
+  mark();var made=placeMedia(i.m,i.tr.id,i.t,i.m.inP||0,i.m.outP!=null?i.m.outP:i.m.d,e.ctrlKey||e.metaKey);if(!made.length){HIST.pop();return;}changed();}
 /* テロップのスタイル：映像のトラックに、4 秒のテロップとして置く */
 export function ghostTitle(e){var g=document.querySelector('[data-ghost]'),i=dropInfo(e);if(!g)return;if(!i.row||i.row.kind!=='v'){g.hidden=true;S.dropT=null;return;}
   var t=i.t,sb=snapBy([t,t+4],snapPts({}));if(sb)t=Math.max(0,t+sb.d);S.dropT=t;S.dropRow=i.row.id;g.hidden=false;g.style.cssText='left:'+(t*(S.pps||10))+'px;top:'+i.row.y+'px;width:'+Math.max(4,4*(S.pps||10))+'px;height:'+i.row.h+'px';}
@@ -70,8 +79,9 @@ export function pdEnd(e,ok){var d=PD;PD=null;if(!d||!d.on)return;var f=document.
   [].forEach.call(document.querySelectorAll('.bin.dropon'),function(x){x.classList.remove('dropon');});
   if(ok&&d.kind==='tobin'){var bt=pdUnder(e,'[data-binid]');if(bt)moveToBin(d.id,bt.dataset.binid);}
   else if(ok&&d.kind==='cut'){var t=pdUnder(e,'[data-rc]');if(t&&t.dataset.rc!==d.id){var rc=t.getBoundingClientRect();reorderV1(d.id,t.dataset.rc,e.clientX>rc.left+rc.width/2);}}
+  else if(ok&&d.kind==='media'&&pdUnder(e,'[data-atltrs]'))atlDrop(e);
   else if(ok&&pdUnder(e,'[data-body]')){if(d.kind==='title')dropTitle(e,d.id);else if(d.kind==='mytpl')dropMyTpl(e,d.id);else if(d.kind==='shape')dropShape(e,d.id);else if(d.kind==='trans')dropTrans(e,d.id);else dropMedia(e);}
-  var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;S.dropT=null;S.dropCut=null;S.dragMedia=null;}
+  var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;S.dropT=null;S.dropCut=null;S.dragMedia=null;atlGhostOff();}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
@@ -100,6 +110,7 @@ document.addEventListener('pointermove',function(e){if(!PD)return;
   e.preventDefault();var ar=document.getElementById('app').getBoundingClientRect(),f=document.getElementById('dragf');if(f){f.style.left=((e.clientX-ar.left)/SCALE+12)+'px';f.style.top=((e.clientY-ar.top)/SCALE+12)+'px';}
   if(PD.kind==='tobin'){[].forEach.call(document.querySelectorAll('.bin.dropon'),function(x){x.classList.remove('dropon');});var bt=pdUnder(e,'[data-binid]');if(bt)bt.classList.add('dropon');return;}
   if(PD.kind==='cut'){pdMarks();var t=pdUnder(e,'[data-rc]');if(t&&t.dataset.rc!==PD.id){var rc=t.getBoundingClientRect();t.classList.add(e.clientX>rc.left+rc.width/2?'dragr':'dragl');}return;}
+  if(PD.kind==='media'&&pdUnder(e,'[data-atltrs]')){atlGhost(e);return;}atlGhostOff();
   if(pdUnder(e,'[data-body]')){if(PD.kind==='title'||PD.kind==='shape'||PD.kind==='mytpl')ghostTitle(e);else if(PD.kind==='trans')ghostTrans(e);else ghostAt(e);}else{var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;S.dropT=null;S.dropCut=null;}});
 document.addEventListener('pointerup',function(e){pdEnd(e,true);});
 document.addEventListener('pointercancel',function(e){pdEnd(e,false);});
@@ -107,7 +118,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&PD&&PD.on){
 document.addEventListener('dragover',function(e){if(dtHas(e,'Files')){e.preventDefault();if(!HOST)document.getElementById('drop').hidden=false;}});
 document.addEventListener('dragleave',function(e){if(!e.relatedTarget)document.getElementById('drop').hidden=true;});
 document.addEventListener('drop',function(e){if(!dtHas(e,'Files'))return;e.preventDefault();document.getElementById('drop').hidden=true;if(HOST)return;
-  if(e.dataTransfer.files&&e.dataTransfer.files.length){importFiles(e.dataTransfer.files);if(S.page!=='media'&&S.page!=='edit'&&S.page!=='cut')go('media');}});
+  if(e.dataTransfer.files&&e.dataTransfer.files.length){importFiles(e.dataTransfer.files);if(S.page!=='media'&&S.page!=='edit'&&S.page!=='cut'&&S.page!=='audio')go('media');}});
 document.addEventListener('click',function(e){
   var m=e.target.closest('[data-menu]');if(m){mbOpen===m.dataset.menu?closeMenu():openMenu(m);return;}
   var it=e.target.closest('.it');if(it){if(!it.disabled)menuAct(it.dataset.m);return;}

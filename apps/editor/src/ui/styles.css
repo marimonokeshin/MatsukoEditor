@@ -802,6 +802,7 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-hd.atl-cur{box-shadow:inset 3px 0 var(--ac)}
 .atl-ln{flex:1;min-width:0;position:relative;overflow:hidden;background:#1e1e1e}
 .atl-ln.off canvas{opacity:.45}
+.atl-ghost{position:absolute;top:2px;bottom:2px;border:2px dashed #7fb3ff;background:rgba(80,140,255,.18);border-radius:3px;pointer-events:none;z-index:5}
 .atl-ln canvas{position:absolute;left:0;top:0;pointer-events:none}
 .atl-rul{height:26px}
 .atl-rul .atl-ln{background:var(--bg1);cursor:pointer}

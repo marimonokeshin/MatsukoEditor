@@ -135,7 +135,7 @@ if(HOST){HOST.media.onJob(onJob);
     else if(e.type==='leave')dropHide();
     else{dropAt=Date.now();dropHide();var ps=e.paths||[];
       /* 読み込みは、知らせを受け終わってから始める */
-      setTimeout(function(){importPaths(ps);if(ps.length&&S.page!=='media'&&S.page!=='edit'&&S.page!=='cut')go('media');},0);}});
+      setTimeout(function(){importPaths(ps);if(ps.length&&S.page!=='media'&&S.page!=='edit'&&S.page!=='cut'&&S.page!=='audio')go('media');},0);}});
   addEventListener('pagehide',function(){saveNow();});}
 else queryLocalFontsIfGranted().then(function(ok){if(ok&&S.page==='edit')draw();});
 }

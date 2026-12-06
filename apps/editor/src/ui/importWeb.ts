@@ -57,7 +57,7 @@ function wfFrom(m,ab){{
     var ch=chs[0],N=Math.min(12000,Math.max(50,Math.round(ab.duration*10))),step=Math.floor(ch.length/N),pk=[],mx=0;
     for(var i=0;i<N;i++){var v=0;for(var j=i*step;j<(i+1)*step;j+=4){for(var c=0;c<nc;c++){var a=Math.abs(chs[c][j]);if(a>v)v=a;}}pk.push(v);if(v>mx)mx=v;}
     m.peaks=pk.map(function(v){return Math.round(v/(mx||1)*1000)/1000;});saveP();draw();}}
-export function openPicker(){if(HOST){HOST.media.pick(true).then(function(p){importPaths(p);if(p&&p.length&&S.page!=='media'&&S.page!=='edit'&&S.page!=='cut')go('media');}).catch(function(e){toast(String(e));});return;}var i=document.getElementById('fileIn');i.value='';i.click();}
+export function openPicker(){if(HOST){HOST.media.pick(true).then(function(p){importPaths(p);if(p&&p.length&&S.page!=='media'&&S.page!=='edit'&&S.page!=='cut'&&S.page!=='audio')go('media');}).catch(function(e){toast(String(e));});return;}var i=document.getElementById('fileIn');i.value='';i.click();}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
