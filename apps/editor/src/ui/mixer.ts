@@ -11,7 +11,6 @@ import { changed, mark, HIST } from './store';
 import { draw } from './render';
 import { E, audible } from './engine';
 import { ACT } from './actions';
-import { ROWS, drawTL, tlInner } from './pages/edit';
 import { SCALE } from './fit';
 import { frameSec } from './projectSettings';
 import { NA, naMeters, naOn, naSync } from './nativeAudio';
@@ -24,7 +23,9 @@ import { aiHas, aiRefresh } from './aiParts';
 import { openCx } from './menus';
 import { openPrefs } from './prefs';
 import { setPw } from './panels';
-import { initWave, weActs } from './waveEdit';
+import { clipActs, clipSection, initClip } from './clipPanel';
+import { paintTrack, tAt, yAt } from './audioTl';
+import { atlActs, initAtl } from './audioTlInput';
 import { autoActs, initAuto } from './autoMix';
 import { AUTO_RANGE, FADER_MAX, FADER_MIN, FADER_TICKS, LUFS_TARGETS, autoList, delAuto, faderDb, faderPos, setAuto, stripVal } from '../core/mix';
 
@@ -43,8 +44,8 @@ function selId() {
   if (s && (s === 'master' || stripOf(s))) return s;
   var a = aTracks()[0]; return a ? a.id : 'master';
 }
-function dbText(v) { return v <= FADER_MIN ? '−∞' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1); }
-function panText(p) { p = Math.round(p || 0); return p === 0 ? 'C' : p < 0 ? 'L' + -p : 'R' + p; }
+export function dbText(v) { return v <= FADER_MIN ? '−∞' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1); }
+export function panText(p) { p = Math.round(p || 0); return p === 0 ? 'C' : p < 0 ? 'L' + -p : 'R' + p; }
 function nowVal(s, p) { return stripVal(s, p, S.t.edit); }
 
 /* ---------------- チャンネル ---------------- */
@@ -176,7 +177,7 @@ export function inspector() {
     });
   }
   if (kind === 'bus') o += '<div style="padding:12px 16px">' + btn('バスを削除', 'busDel', id, 's') + '</div>';
-  return '<div class="ph"><span class="t">' + title + '</span><span class="x">' + sub + '</span></div><div class="scroll" style="flex:1;padding-top:6px">' + o + '</div>';
+  return '<div class="ph"><span class="t">' + title + '</span><span class="x">' + sub + '</span></div><div class="scroll" style="flex:1;padding-top:6px">' + o + clipSection() + '</div>';
 }
 
 /* ---------------- 上の帯・タイムライン ---------------- */
@@ -185,29 +186,6 @@ export function lufsBox() {
   return '<span class="mxlu">マスター <b data-lufs title="ショートターム">— LUFS</b><span class="mu" data-lufsi></span></span>' +
     '<select class="inp" data-in="mxLufs" aria-label="ラウドネスの目標" style="width:auto">' + LUFS_TARGETS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === tg ? ' selected' : '') + '>目標 ' + h(x[1]) + '</option>'; }).join('') + '</select>';
 }
-/** タイムラインに重ねるオートメーションの線（音声トラックごと。S.auto が vol / pan のとき） */
-export function autoHtml(W, pps) {
-  if (S.page !== 'audio') return '';
-  var p = S.auto, live = recLive(pps); if (!p) return live;
-  var lo = AUTO_RANGE[p][0], hi = AUTO_RANGE[p][1];
-  return ROWS.filter(function (r) { return r.kind === 'a'; }).map(function (r) {
-    var tr = T(r.id); if (!tr) return '';
-    var hh = r.h - 6, yOf = function (v) { var f = p === 'vol' ? faderPos(v) : (v - lo) / (hi - lo); return (3 + (1 - f) * hh).toFixed(1); };
-    var l = autoList(tr, p), pts, dots = '';
-    if (l) {
-      pts = '0,' + yOf(l[0].v) + ' ' + l.map(function (k) { return (k.t * pps).toFixed(1) + ',' + yOf(k.v); }).join(' ') + ' ' + W + ',' + yOf(l[l.length - 1].v);
-      dots = l.map(function (k, i) { var on = S.apSel && S.apSel.tr === r.id && S.apSel.p === p && S.apSel.i === i; return '<span class="apt' + (on ? ' on' : '') + '" data-apt="' + h(r.id) + '|' + i + '" style="left:' + (k.t * pps).toFixed(1) + 'px;top:' + yOf(k.v) + 'px" title="' + tc(k.t) + '　' + (p === 'vol' ? dbText(k.v) + ' dB' : panText(k.v)) + '"></span>'; }).join('');
-    } else { var y = yOf(tr[p] || 0); pts = '0,' + y + ' ' + W + ',' + y; }
-    return '<div class="alane' + (audible(tr) ? '' : ' off') + '" data-alane="' + h(r.id) + '" style="top:' + r.y + 'px;height:' + r.h + 'px;width:' + W + 'px"><svg width="' + W + '" height="' + r.h + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="#f0a43b" stroke-width="2"' + (l ? '' : ' stroke-dasharray="5 4" opacity=".7"') + '/></svg>' + dots + '</div>';
-  }).join('') + live;
-}
-/** 録音中の帯（動画に合わせて録音しているとき、録音するトラックの、録り始めた位置から） */
-function recLive(pps) {
-  if (!RC.on || RC.at == null) return '';
-  var r = ROWS.filter(function (x) { return x.id === armTrack(); })[0]; if (!r) return '';
-  return '<div class="reclive" data-reclive="' + pps + '" style="left:' + (RC.at * pps).toFixed(1) + 'px;top:' + (r.y + 1) + 'px;height:' + (r.h - 2) + 'px;width:' + Math.max(2, RC.t * pps).toFixed(1) + 'px"><span>● ' + h(RC.name ? RC.name.name : '録音中') + '</span></div>';
-}
-
 /* ---------------- メーター ---------------- */
 var MT = { raf: 0, busy: false, hold: {}, last: 0 };
 function meterPos(g) { if (!(g > 0)) return 0; var db = 20 * Math.log10(g); return Math.max(0, Math.min(1, (db + 60) / 66)); }
@@ -241,23 +219,25 @@ function meterLoop() {
 export function startMeters() { if (!MT.raf) MT.raf = requestAnimationFrame(meterLoop); }
 
 /* ---------------- ドラッグ（フェーダー・つまみ・オートメーションの点） ---------------- */
-function moveFader(id, v) {
+export function moveFader(id, v) {
+  var sl = document.querySelector('[data-atlvol="' + id + '"]'); if (sl && !sl.matches(':active')) { var q = Math.round(faderPos(v) * 1000); sl.value = q; sl.style.setProperty('--p', q / 10 + '%'); }
   var f = document.querySelector('[data-fader="' + id + '"]'); if (f) { f.firstChild.style.top = ((1 - faderPos(v)) * 100).toFixed(2) + '%'; f.setAttribute('aria-valuenow', v.toFixed(1)); }
   var d = document.querySelector('[data-dbv="' + id + '"]'); if (d) d.textContent = dbText(v) + ' dB';
 }
-function moveKnob(id, p) {
+export function moveKnob(id, p) {
+  var sl = document.querySelector('[data-atlpan="' + id + '"]'); if (sl && !sl.matches(':active')) { var q = Math.round((p + 100) * 5); sl.value = q; sl.style.setProperty('--p', q / 10 + '%'); }
   var k = document.querySelector('[data-knob="' + id + '"]'); if (k) { k.firstChild.style.transform = 'rotate(' + ((p / 100) * 135).toFixed(1) + 'deg)'; k.setAttribute('aria-valuenow', Math.round(p)); }
   var t = document.querySelector('[data-pv="' + id + '"]'); if (t) t.textContent = panText(p);
 }
 /* オートメーションがあるときは、線全体を同じだけ動かす */
-function shiftProp(s, p, nv) {
+export function shiftProp(s, p, nv) {
   var l = autoList(s, p), lo = AUTO_RANGE[p][0], hi = AUTO_RANGE[p][1];
   if (l) { var d = nv - nowVal(s, p); l.forEach(function (k) { k.v = Math.round(Math.max(lo, Math.min(hi, k.v + d)) * 10) / 10; }); }
   else { nv = Math.round(nv * 10) / 10; if (Math.abs(nv) < 0.05) delete s[p]; else s[p] = nv; }
 }
-function tlPos(e) { var b = document.querySelector('[data-body]'), r = b.getBoundingClientRect(); return { x: (e.clientX - r.left) / SCALE + b.scrollLeft, y: (e.clientY - r.top) / SCALE + b.scrollTop }; }
-function autoValAt(r, y, p) {
-  var lo = AUTO_RANGE[p][0], hi = AUTO_RANGE[p][1], f = 1 - (y - r.y - 3) / Math.max(1, r.h - 6); f = Math.max(0, Math.min(1, f));
+/* 音声タイムラインのレーンの中の y（yAt の結果）→ 値 */
+function autoValAt(q, p) {
+  var lo = AUTO_RANGE[p][0], hi = AUTO_RANGE[p][1], f = 1 - (q.y - 3) / Math.max(1, q.h - 6); f = Math.max(0, Math.min(1, f));
   return p === 'vol' ? faderDb(f) : lo + f * (hi - lo);
 }
 function snapT(t) { var f = frameSec() || 1 / 30; return Math.max(0, Math.round(t / f) * f); }
@@ -270,32 +250,32 @@ function onDown(e) {
   mark();
   if (fd) { var id = fd.dataset.fader, s = stripOf(id); S.mxSel = id; MD = { k: 'fader', id: id, y0: e.clientY, p0: faderPos(nowVal(s, 'vol')), h: fd.getBoundingClientRect().height / SCALE, moved: false }; if (e.detail === 2) { shiftProp(s, 'vol', 0); moveFader(id, nowVal(s, 'vol')); MD.moved = true; } return; }
   if (kn) { var id2 = kn.dataset.knob, s2 = stripOf(id2); S.mxSel = id2; MD = { k: 'knob', id: id2, y0: e.clientY, v0: nowVal(s2, 'pan'), moved: false }; if (e.detail === 2) { shiftProp(s2, 'pan', 0); moveKnob(id2, 0); MD.moved = true; } return; }
-  var p = S.auto, pos = tlPos(e), pps = S.pps || 10;
+  var p = S.auto;
   if (ap) {
     var q = ap.dataset.apt.split('|'), tr = T(q[0]), i = +q[1];
-    if (e.detail === 2) { delAuto(tr, p, i); S.apSel = null; MD = { k: 'apt', moved: true }; drawTL(); return; }
-    S.apSel = { tr: q[0], p: p, i: i }; MD = { k: 'apt', tr: q[0], x0: pos.x, y0: pos.y, moved: false }; drawTL(); return;
+    if (e.detail === 2) { delAuto(tr, p, i); S.apSel = null; MD = { k: 'apt', moved: true }; paintTrack(q[0]); return; }
+    S.apSel = { tr: q[0], p: p, i: i }; MD = { k: 'apt', tr: q[0], x0: e.clientX, y0: e.clientY, moved: false }; paintTrack(q[0]); return;
   }
-  var r = ROWS.filter(function (x) { return x.id === al.dataset.alane; })[0], t2 = T(al.dataset.alane); if (!r || !t2) return;
-  var t = S.snap ? snapT(pos.x / pps) : Math.max(0, pos.x / pps);
-  setAuto(t2, p, t, autoValAt(r, pos.y, p));
+  var t2 = T(al.dataset.alane); if (!t2) return;
+  var t = S.snap ? snapT(tAt(e)) : Math.max(0, tAt(e));
+  setAuto(t2, p, t, autoValAt(yAt(e, t2.id), p));
   var L = autoList(t2, p), idx = L.findIndex(function (k) { return Math.abs(k.t - Math.round(t * 1000) / 1000) < 0.004; });
-  S.apSel = { tr: t2.id, p: p, i: idx }; MD = { k: 'apt', tr: t2.id, x0: pos.x, y0: pos.y, moved: true };
-  drawTL();
+  S.apSel = { tr: t2.id, p: p, i: idx }; MD = { k: 'apt', tr: t2.id, x0: e.clientX, y0: e.clientY, moved: true };
+  paintTrack(t2.id);
 }
 function onMove(e) {
   if (!MD) return;
   if (MD.k === 'fader') { var s = stripOf(MD.id), fine = e.shiftKey ? 0.2 : 1, pos = MD.p0 - (e.clientY - MD.y0) / SCALE / Math.max(40, MD.h) * fine; if (!MD.moved && Math.abs(e.clientY - MD.y0) < 2) return; MD.moved = true; shiftProp(s, 'vol', faderDb(Math.max(0, Math.min(1, pos)))); moveFader(MD.id, nowVal(s, 'vol')); return; }
   if (MD.k === 'knob') { var s2 = stripOf(MD.id), v = MD.v0 - (e.clientY - MD.y0) / SCALE * (e.shiftKey ? 0.2 : 1); if (!MD.moved && Math.abs(e.clientY - MD.y0) < 2) return; MD.moved = true; shiftProp(s2, 'pan', Math.max(-100, Math.min(100, Math.round(v)))); moveKnob(MD.id, nowVal(s2, 'pan')); return; }
   if (MD.k === 'apt' && S.apSel) {
-    var pos2 = tlPos(e); if (!MD.moved && Math.abs(pos2.x - MD.x0) + Math.abs(pos2.y - MD.y0) < 2) return; MD.moved = true;
+    if (!MD.moved && Math.abs(e.clientX - MD.x0) + Math.abs(e.clientY - MD.y0) < 2) return; MD.moved = true;
     var tr = T(S.apSel.tr), p = S.apSel.p, L = autoList(tr, p); if (!L || !L[S.apSel.i]) return;
-    var r = ROWS.filter(function (x) { return x.id === tr.id; })[0], pps = S.pps || 10, i = S.apSel.i;
-    var t = S.snap ? snapT(pos2.x / pps) : Math.max(0, pos2.x / pps), a = i > 0 ? L[i - 1].t + 0.01 : 0, b = i < L.length - 1 ? L[i + 1].t - 0.01 : 1e9;
+    var i = S.apSel.i, t0 = tAt(e);
+    var t = S.snap ? snapT(t0) : Math.max(0, t0), a = i > 0 ? L[i - 1].t + 0.01 : 0, b = i < L.length - 1 ? L[i + 1].t - 0.01 : 1e9;
     L[i].t = Math.round(Math.max(a, Math.min(b, t)) * 1000) / 1000;
     var lo = AUTO_RANGE[p][0], hi = AUTO_RANGE[p][1];
-    L[i].v = Math.round(Math.max(lo, Math.min(hi, autoValAt(r, pos2.y, p))) * 10) / 10;
-    drawTL();
+    L[i].v = Math.round(Math.max(lo, Math.min(hi, autoValAt(yAt(e, tr.id), p))) * 10) / 10;
+    paintTrack(tr.id);
   }
 }
 function onUp() {
@@ -366,8 +346,8 @@ export function init() {
   if (HOST) aiRefresh();
   /* ノイズ除去のモデルをインストールしたら、エンジンに渡し直して処理を始める */
   if (HOST && HOST.ai && HOST.ai.onJob) HOST.ai.onJob(function (e) { if (e && e.id === 'dfn' && e.state === 'done') { NA.sig = ''; setTimeout(function () { aiRefresh().then(function () { naSync(); if (S.page === 'audio') draw(); }); }, 300); } });
-  initWave(); initAuto();
-  Object.assign(ACT, weActs(), autoActs(), {
+  initClip(); initAuto(); initAtl();
+  Object.assign(ACT, clipActs(), autoActs(), atlActs(), {
     mxSel: function (v) { if (S.mxSel === v && !S.fxSel && S.audRt !== 'tk') return; S.mxSel = v; S.fxSel = null; S.audRt = 'tr'; draw(); },
     fxSel: function (v) { var q = v.split('|'); S.mxSel = q[0]; S.fxSel = { s: q[0], f: q[1] }; S.audRt = 'tr'; draw(); },
     fxAddMenu: function (id) {
@@ -394,7 +374,7 @@ export function init() {
       mark(); var t = L[i]; L[i] = L[j]; L[j] = t; changed();
     },
     fxAiPrefs: function () { openPrefs('ai'); },
-    audView: function (v) { S.audView = v === 'pv' || v === 'wv' ? v : 'tl'; draw(); },
+    audView: function (v) { S.audView = v === 'pv' ? v : 'tl'; draw(); },
     audRt: function (v) { S.audRt = v === 'tk' || v === 'au' ? v : 'tr'; if (S.audRt !== 'tr') S.fxSel = null; draw(); },
     audLc: function (v) { setPw('audC', v === '1' ? 1 : 0); draw(); },
     tarm: function (id) { if (RC.on || RC.count) return; S.recTr = id; draw(); },

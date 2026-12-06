@@ -38,11 +38,7 @@ var WCACHE={},WKEYS=[];
 export function waveOf(m,a,b,n,fill,opt){opt=opt||{};n=Math.max(2,Math.min(2000,Math.round(n)));var g=opt.gain==null?1:opt.gain,sp=!!opt.split;
   var key=(m?m.id:'')+'|'+(m&&m.wf?m.wf.d.length+':'+m.wf.n:m&&m.peaks?'p'+m.peaks.length:'s')+'|'+a.toFixed(3)+'|'+b.toFixed(3)+'|'+n+'|'+g.toFixed(4)+'|'+sp+'|'+(fill||'')+'|'+(opt.fades?opt.fades.map(function(v){return v.toFixed(3);}).join(','):'')+'|'+(opt.gk||'')+'|'+(opt.rev?1:0)+(opt.ch||'');
   if(WCACHE[key])return WCACHE[key];
-  var cols;
-  if(m&&m.wf&&m.wf.d)cols=waveColumns(m.wf,a,b,n,g);
-  else if(m&&m.peaks&&m.d)cols=peakCols(m,a,b,n,g);
-  else if(m&&m.file)return '';
-  else cols=fakeCols(m,a,b,n,g);
+  var cols=waveCols(m,a,b,n,g);if(!cols)return '';
   /* フェード：クリップの頭と終わりで、波形も小さくする（直線） */
   var fd=opt.fades;if(fd&&(fd[0]>0||fd[1]>0)){var L=b-a;for(var x=0;x<cols.n;x++){var lt=(x+.5)/cols.n*L,k=1;if(fd[0]>0&&lt<fd[0])k=lt/fd[0];if(fd[1]>0&&lt>L-fd[1])k=Math.min(k,(L-lt)/fd[1]);if(k<1)for(var c=0;c<cols.ch;c++){var j=x*cols.ch+c;cols.max[j]*=k;cols.min[j]*=k;cols.rms[j]*=k;}}}
   /* 段階 4：音量の変化（opt.gf：0〜1 の位置 → 倍。キャッシュの見分けに opt.gk）、チャンネル（opt.ch）、逆再生（opt.rev） */
@@ -52,10 +48,16 @@ export function waveOf(m,a,b,n,fill,opt){opt=opt||{};n=Math.max(2,Math.min(2000,
   var out=waveSvgReal(cols,fill||'#a9d6f5',sp);
   WCACHE[key]=out;WKEYS.push(key);if(WKEYS.length>600){delete WCACHE[WKEYS.shift()];}
   return out;}
-function chCols(cols,mode){['max','min','rms'].forEach(function(f){var a=cols[f];for(var x=0;x<cols.n;x++){var l=a[x*2],r=a[x*2+1],o;
+/** 波形の列（素材の a〜b 秒を n 列）。m.wf・前の形式のピーク・見本の素材（乱数）の順に使う。音のファイルの波形がまだなければ null */
+export function waveCols(m,a,b,n,g){g=g==null?1:g;
+  if(m&&m.wf&&m.wf.d)return waveColumns(m.wf,a,b,n,g);
+  if(m&&m.peaks&&m.d)return peakCols(m,a,b,n,g);
+  if(m&&m.file)return null;
+  return fakeCols(m,a,b,n,g);}
+export function chCols(cols,mode){['max','min','rms'].forEach(function(f){var a=cols[f];for(var x=0;x<cols.n;x++){var l=a[x*2],r=a[x*2+1],o;
   if(mode==='mono')o=f==='rms'?[Math.sqrt((l*l+r*r)/2),0]:[(l+r)/2,0];else if(mode==='swap')o=[r,l];else if(mode==='l')o=[l,l];else if(mode==='r')o=[r,r];else continue;
   if(mode==='mono')o[1]=o[0];a[x*2]=o[0];a[x*2+1]=o[1];}});}
-function revCols(cols){var ch=cols.ch,n=cols.n;['max','min','rms'].forEach(function(f){var a=cols[f];for(var x=0;x<n/2|0;x++)for(var c=0;c<ch;c++){var i=x*ch+c,j=(n-1-x)*ch+c,t=a[i];a[i]=a[j];a[j]=t;}});}
+export function revCols(cols){var ch=cols.ch,n=cols.n;['max','min','rms'].forEach(function(f){var a=cols[f];for(var x=0;x<n/2|0;x++)for(var c=0;c<ch;c++){var i=x*ch+c,j=(n-1-x)*ch+c,t=a[i];a[i]=a[j];a[j]=t;}});}
 /* 前の形式（10 個/秒の、いちばん大きい音を 1 にそろえたピーク）から列を作る */
 function peakCols(m,a,b,n,g){var pk=m.peaks,N=pk.length,mx=new Float32Array(n),mn=new Float32Array(n),rm=new Float32Array(n);
   for(var x=0;x<n;x++){var i0=Math.floor((a+(b-a)*x/n)/m.d*N),i1=Math.max(i0+1,Math.ceil((a+(b-a)*(x+1)/n)/m.d*N)),v=0;for(var i=Math.max(0,i0);i<Math.min(N,i1);i++)v=Math.max(v,pk[i]);mx[x]=v*g;mn[x]=-v*g;rm[x]=v*.5*g;}
@@ -107,6 +109,8 @@ export function playing(){return S.page==='cut'?SRC.playing:E.playing;}
 export function init(){
 I={
   ezLin:'<path d="M4 20 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',ezBez:'<path d="M4 20C14 20 10 4 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',ezHold:'<path d="M4 20h9V4h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',ezIn:'<path d="M4 20C15 20 20 12 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',ezOut:'<path d="M4 20C4 12 9 4 20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  zin:'<path d="M10 3a7 7 0 015.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10zm-1 2h2v2h2v2h-2v2H9v-2H7V9h2z"/>',zout:'<path d="M10 3a7 7 0 015.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10zM7 9h6v2H7z"/>',zfit:'<path d="M3 3h6v2H5v4H3zm12 0h6v6h-2V5h-4zM3 15h2v4h4v2H3zm16 0h2v6h-6v-2h4z"/>',
+  chevD:'<path d="M7.4 8.6 6 10l6 6 6-6-1.4-1.4-4.6 4.6z"/>',
   chevL:'<path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/>',chevR:'<path d="M8.6 7.4 10 6l6 6-6 6-1.4-1.4 4.6-4.6z"/>',
   list:'<path d="M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 16h2v2H4zm4 0h12v2H8z"/>',grid:'<path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/>',gridL:'<path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/>',
   play:'<path d="M8 5v14l11-7z"/>',pause:'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>',stop:'<rect x="6" y="6" width="12" height="12"/>',rec:'<circle cx="12" cy="12" r="7"/>',

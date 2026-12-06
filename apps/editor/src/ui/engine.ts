@@ -386,6 +386,7 @@ export function heads(follow){var t=S.t.edit,d=progDur()||1,pps=S.pps||10;
   [].forEach.call(document.querySelectorAll('[data-bar="edit"]'),function(e){e.style.width=(t/d*100)+'%';});
   [].forEach.call(document.querySelectorAll('[data-time="edit"],[data-time="fx"]'),function(e){e.textContent=tc(t);});
   if(E.onHead&&(S.page==='edit'||S.page==='fx'))E.onHead(t);
+  if(E.onAtl&&S.page==='audio')E.onAtl(t,follow);
   /* エフェクトページのクリップの長さのタイムライン */
   [].forEach.call(document.querySelectorAll('[data-fxhead]'),function(e){var a=+e.dataset.a,b=+e.dataset.b,q=(t-a)/Math.max(0.01,b-a)*100;e.style.left=q+'%';e.style.display=q<-0.01||q>100.01?'none':'';});
   if(follow&&PREF.follow){var b=document.querySelector('[data-body]');if(b){var x=t*pps;if(x>b.scrollLeft+b.clientWidth-30||x<b.scrollLeft)b.scrollLeft=Math.max(0,x-60);}}}

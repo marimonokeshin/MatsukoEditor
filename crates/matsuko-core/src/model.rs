@@ -184,6 +184,12 @@ pub struct Track {
     /// エフェクト（上から順にかける。docs/audio-plan.md の段階 3）
     #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
     pub fx: Vec<Fx>,
+    /// 自動調整の役割：v 声・m BGM・s 効果音・x 対象外（なしで自動）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    /// オーディオページの音声タイムラインでの高さ（px）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ah: Option<f64>,
 }
 
 /// 素材
@@ -662,5 +668,13 @@ mod null_tests {
         let p = Project::from_json(r#"{"v":2,"media":[{"id":"m1","n":"a","k":"映像","d":3,"r":"ok","marks":null,"col":null,"inP":null,"outP":null}],"tracks":[{"id":"V1","kind":"v","h":null}],"clips":[{"id":"c1","tr":"V1","type":"title","start":0,"in":0,"out":2,"kf":{"x":null,"y":[{"t":0,"v":1}]},"label":null}]}"#).unwrap();
         assert!(p.media[0].marks.is_empty());
         assert_eq!(p.clips[0].kf.as_ref().unwrap().len(), 1);
+    }
+    #[test]
+    fn track_role_and_height_round_trip() {
+        let p = Project::from_json(r#"{"v":2,"media":[],"tracks":[{"id":"A1","kind":"a","h":40,"role":"v","ah":96}],"clips":[]}"#).unwrap();
+        assert_eq!(p.tracks[0].role.as_deref(), Some("v"));
+        assert_eq!(p.tracks[0].ah, Some(96.0));
+        let j = serde_json::to_string(&p.tracks[0]).unwrap();
+        assert!(j.contains("\"role\":\"v\"") && j.contains("\"ah\":96"));
     }
 }
