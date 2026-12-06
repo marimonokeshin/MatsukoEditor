@@ -5,14 +5,17 @@
 //! - 書き出し：毎回新しく作る（プレビューのものと取り合わない）
 //! - 開く途中で落ちたら「開いている印」が残る。次に起動したとき、そのプラグインを止める（環境設定で解除できる）
 //! - 開けなかったものは覚えておき、同じものを何度も開き直さない
+//! - パラメーター（段階 5-4）：画面は plug_params で一覧と値を読む。変えた値はプロジェクトの pv に入り、
+//!   作り直さずに違いだけを渡す
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use matsuko_audio::fx::{ExtHandle, PlugRef};
 use matsuko_audio::{Mix, SR};
+use matsuko_plug::fx::Ctl;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
@@ -64,7 +67,7 @@ fn same(a: &PlugRef, b: &PlugRef) -> bool {
 #[derive(Default)]
 struct Live {
     /// "トラックの id/エフェクトの id" → 作ったもの
-    on: HashMap<String, (PlugRef, ExtHandle)>,
+    on: HashMap<String, (PlugRef, ExtHandle, Arc<Ctl>)>,
     /// 開けなかったもの（場所#id → 理由）
     failed: HashMap<String, String>,
     /// 使わなくなったもの（少し置いてから閉じる）
@@ -78,7 +81,7 @@ fn fail_key(r: &PlugRef) -> String {
     format!("{}#{}", r.path, r.pid)
 }
 
-fn open(r: &PlugRef) -> Result<ExtHandle, String> {
+fn open(r: &PlugRef) -> Result<(ExtHandle, Arc<Ctl>), String> {
     if blocked().contains(&r.path) {
         return Err("落ちたことがあるため止めています".into());
     }
@@ -93,8 +96,15 @@ pub fn attach_live(mix: &mut Mix) {
         let r = s.plug.as_ref()?;
         let key = format!("{owner}/{}", s.id);
         used.insert(key.clone());
-        if let Some((old, h)) = g.on.get(&key) {
+        if let Some((old, h, ctl)) = g.on.get_mut(&key) {
             if same(old, r) {
+                // 画面で変えたパラメーターだけを渡す
+                if old.pv != r.pv {
+                    for (id, v) in matsuko_plug::fx::pv_changes(ctl, &old.pv, &r.pv) {
+                        ctl.set(id, v);
+                    }
+                    old.pv = r.pv.clone();
+                }
                 return Some(h.clone());
             }
         }
@@ -102,8 +112,8 @@ pub fn attach_live(mix: &mut Mix) {
             return None;
         }
         match open(r) {
-            Ok(h) => {
-                if let Some((_, old)) = g.on.insert(key, (r.clone(), h.clone())) {
+            Ok((h, ctl)) => {
+                if let Some((_, old, _)) = g.on.insert(key, (r.clone(), h.clone(), ctl)) {
                     g.retired.push((Instant::now(), old));
                 }
                 Some(h)
@@ -121,7 +131,7 @@ pub fn attach_live(mix: &mut Mix) {
             .cloned()
             .collect();
     for k in gone {
-        if let Some((_, h)) = g.on.remove(&k) {
+        if let Some((_, h, _)) = g.on.remove(&k) {
             g.retired.push((Instant::now(), h));
         }
     }
@@ -136,7 +146,7 @@ pub fn attach_fresh(mix: &mut Mix) -> Vec<String> {
     mix.attach(|_, s| {
         let r = s.plug.as_ref()?;
         match open(r) {
-            Ok(h) => Some(h),
+            Ok((h, _)) => Some(h),
             Err(e) => {
                 errs.push(format!("{}：{e}", r.path));
                 None
@@ -174,4 +184,42 @@ pub fn plug_unblock(path: String) {
         .unwrap()
         .failed
         .retain(|k, _| !k.starts_with(&format!("{path}#")));
+}
+
+fn ctl_of(key: &str) -> Option<Arc<Ctl>> {
+    live().lock().unwrap().on.get(key).map(|x| x.2.clone())
+}
+
+#[derive(Serialize)]
+pub struct Param {
+    #[serde(flatten)]
+    info: matsuko_plug::ParamInfo,
+    /// 今の値と、その文字
+    v: f64,
+    text: String,
+}
+
+/// 鳴らしているプラグインのパラメーター（key は "トラックの id/エフェクトの id"。まだ開いていなければ None）
+#[tauri::command]
+pub fn plug_params(key: String) -> Option<Vec<Param>> {
+    let c = ctl_of(&key)?;
+    Some(
+        c.params
+            .iter()
+            .map(|p| {
+                let v = c.value(p.id).unwrap_or(p.def);
+                Param {
+                    text: c.text(p.id, v).unwrap_or_default(),
+                    info: p.clone(),
+                    v,
+                }
+            })
+            .collect(),
+    )
+}
+
+/// 値をプラグインの表し方の文字に
+#[tauri::command]
+pub fn plug_text(key: String, id: u32, v: f64) -> Option<String> {
+    ctl_of(&key)?.text(id, v)
 }

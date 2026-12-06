@@ -151,6 +151,8 @@ pub fn run() {
             settings::plugin_scan,
             plug::plug_status,
             plug::plug_unblock,
+            plug::plug_params,
+            plug::plug_text,
             settings::cache_info,
             settings::cache_clear,
             audio::audio_play,

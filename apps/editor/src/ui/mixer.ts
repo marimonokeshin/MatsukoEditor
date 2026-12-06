@@ -148,29 +148,60 @@ function plugChoices() {
 }
 /** 止めているもの・開けなかったもの（Rust から） */
 var PLST = { blocked: [], failed: {}, sig: '' };
+/** 選んでいるプラグインのパラメーター（Rust から。key は "トラックの id/エフェクトの id"） */
+var PLP = { key: '', list: null, find: '' };
 function plugRefresh(delay) {
   if (!HOST || !HOST.sys || !HOST.sys.plugStatus) return;
   setTimeout(function () {
+    var redraw = function () { if (S.page === 'audio' && S.fxSel) draw(); };
     HOST.sys.plugStatus().then(function (r) {
       var sig = JSON.stringify(r || {}); if (sig === PLST.sig) return;
-      PLST.blocked = (r && r.blocked) || []; PLST.failed = (r && r.failed) || {}; PLST.sig = sig;
-      if (S.page === 'audio' && S.fxSel) draw();
+      PLST.blocked = (r && r.blocked) || []; PLST.failed = (r && r.failed) || {}; PLST.sig = sig; redraw();
+    }, function () {});
+    var sel = S.fxSel, f = sel && fxOf(sel.s, sel.f);
+    if (!f || f.k !== 'plug') return;
+    var key = sel.s + '/' + sel.f;
+    HOST.sys.plugParams(key).then(function (L) {
+      if (!L) { if (delay !== 3000) plugRefresh(3000); return; }
+      if (PLP.key !== key) PLP.find = '';
+      PLP.key = key; PLP.list = L; redraw();
     }, function () {});
   }, delay || 0);
 }
-function plugInspector(f) {
+var PLMAX = 200;
+function plugPos(p, v) { return p.max > p.min ? Math.max(0, Math.min(100, (v - p.min) / (p.max - p.min) * 100)) : 0; }
+function plugParams(sid, f) {
+  var key = sid + '/' + f.id;
+  if (PLP.key !== key || !PLP.list) return '';
+  var pv = f.pv || {}, q = PLP.find.toLowerCase();
+  var L = PLP.list.filter(function (p) { return !q || (p.name + ' ' + p.module).toLowerCase().indexOf(q) >= 0; });
+  var o = '<div class="mxl" style="padding:10px 16px 2px">パラメーター <span class="mu">' + PLP.list.length + '</span></div>';
+  if (PLP.list.length > 12) o += '<div style="padding:4px 16px"><input class="inp" data-in="plugFind" value="' + h(PLP.find) + '" placeholder="パラメーターを探す" aria-label="パラメーターを探す" style="width:100%;box-sizing:border-box"></div>';
+  var mod = null;
+  L.slice(0, PLMAX).forEach(function (p) {
+    if (p.module !== mod) { mod = p.module; if (mod) o += '<div class="mxl" style="padding:8px 16px 0">' + h(mod) + '</div>'; }
+    var v = pv[p.id] != null ? pv[p.id] : p.v, step = p.stepped ? 1 : (p.max - p.min) / 1000 || 0.001;
+    o += '<div class="mxf mxp"><span title="' + h(p.name) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(p.name) + '</span>' +
+      (p.readonly ? '<span></span>' : '<input type="range" class="rg" min="' + p.min + '" max="' + p.max + '" step="' + step + '" value="' + v + '" style="--p:' + plugPos(p, v) + '%" data-in="plugP" data-s="' + h(sid) + '" data-f="' + h(f.id) + '" data-id="' + p.id + '" aria-label="' + h(p.name) + '">') +
+      '<span class="v" data-plt="' + p.id + '" data-noi18n>' + h(pv[p.id] != null && pv[p.id] !== p.v ? String(+(+v).toFixed(3)) : p.text || String(+(+v).toFixed(3))) + '</span></div>';
+  });
+  if (L.length > PLMAX) o += '<div class="mxnote mu">' + PLMAX + ' / ' + L.length + '</div>';
+  if (Object.keys(pv).length) o += '<div class="row" style="padding:6px 16px">' + btn('すべて初期値に戻す', 'plugReset', sid + '|' + f.id, 's') + '</div>';
+  return o;
+}
+function plugInspector(sid, f) {
   var o = row('名前', '<span>' + h(f.n || '—') + '</span>') + row('作った人', '<span>' + h(f.v || '—') + '</span>') + row('形式', '<span>' + h(String(f.fmt || '').toUpperCase()) + '</span>');
   o += row('場所', '<span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="' + h(f.path || '') + '">' + h(String(f.path || '').split(/[\\/]/).pop()) + '</span>');
   if (!HOST) return o + '<div class="mxnote t-wn">ブラウザ版では鳴りません</div>';
   if (PLST.blocked.indexOf(f.path) >= 0) return o + '<div class="mxnote"><span class="t-er">落ちたことがあるため止めています</span>' + btn('解除', 'plugUnblock', f.path, 's') + '</div>';
   var e = PLST.failed[f.path + '#' + f.pid];
   if (e) return o + '<div class="mxnote"><span class="t-er">開けません：' + h(e) + '</span>' + btn('もう一度試す', 'plugUnblock', f.path, 's') + '</div>';
-  return o;
+  return o + plugParams(sid, f);
 }
 
 function fxInspector(sid, f) {
   var k = f.k, o = '';
-  if (k === 'plug') o += plugInspector(f);
+  if (k === 'plug') o += plugInspector(sid, f);
   if (k === 'eq') o += '<div style="padding:10px 16px 4px">' + eqCurve(f) + '</div>';
   if (k === 'dn') o += dnStatus();
   if (k === 'duck') {
@@ -341,9 +372,27 @@ function onFxInput(e) {
   if (f.k === 'eq') { var sv = document.querySelector('.mxeq'); if (sv) sv.outerHTML = eqCurve(f); }
   if (naOn()) naSync(); else mixAt(S.t.edit, E.playing);
 }
+/* プラグインのパラメーター：動かしている間は pv を変えてエンジンに渡し、離したら確定 */
+var PLT = 0;
+function onPlugInput(e) {
+  var d = e.target.dataset; if (!d) return;
+  if (d.in === 'plugFind') { PLP.find = e.target.value; var c = e.target.selectionStart; draw(); var n = document.querySelector('[data-in="plugFind"]'); if (n) { n.focus(); n.setSelectionRange(c, c); } return; }
+  if (d.in !== 'plugP') return;
+  var f = fxOf(d.s, d.f); if (!f) return;
+  if (!FXD) { mark(); FXD = true; }
+  var id = +d.id, v = +e.target.value, p = (PLP.list || []).filter(function (x) { return x.id === id; })[0];
+  f.pv = f.pv || {};
+  if (p && Math.abs(v - p.def) < 1e-9) delete f.pv[id]; else f.pv[id] = v;
+  if (!Object.keys(f.pv).length) delete f.pv;
+  if (p) e.target.style.setProperty('--p', plugPos(p, v) + '%');
+  var t = e.target.parentNode.querySelector('[data-plt]'), my = ++PLT;
+  if (t) t.textContent = String(+v.toFixed(3));
+  if (HOST && HOST.sys.plugText) HOST.sys.plugText(d.s + '/' + d.f, id, v).then(function (x) { if (x && t && my === PLT) t.textContent = x; }, function () {});
+  if (naOn()) naSync();
+}
 function onChange(e) {
   var d = e.target.dataset, k = d && d.in;
-  if (k === 'fxp') { if (FXD) { FXD = null; changed(); } return; }
+  if (k === 'fxp' || k === 'plugP') { if (FXD) { FXD = null; changed(); if (k === 'plugP') plugRefresh(600); } return; }
   if (k === 'fxKey') { var f = fxOf(d.s, d.f); if (!f) return; mark(); if (e.target.value) f.key = e.target.value; else delete f.key; changed(); return; }
   if (!k || k.indexOf('mx') !== 0) return;
   var id = d.id, s = id ? stripOf(id) : null, v = e.target.value;
@@ -371,6 +420,7 @@ export function init() {
   document.addEventListener('keydown', onKey, true);
   document.addEventListener('change', onChange);
   document.addEventListener('input', onFxInput);
+  document.addEventListener('input', onPlugInput);
   if (HOST && HOST.audio && HOST.audio.onPrep) HOST.audio.onPrep(function (e) {
     if (e.error) { DN.err = 'ノイズ除去に失敗しました：' + e.error; DN.p = null; }
     else if (e.dn != null) { DN.p = e.dn; DN.err = ''; }
@@ -402,6 +452,7 @@ export function init() {
       s.fx.push(f);
       S.mxSel = sid; S.fxSel = { s: sid, f: f.id }; S.audRt = 'tr'; changed(); plugRefresh(1500);
     },
+    plugReset: function (v) { var q = v.split('|'), f = fxOf(q[0], q[1]); if (!f || !f.pv) return; mark(); delete f.pv; changed(); plugRefresh(800); },
     plugUnblock: function (path) { if (!HOST) return; HOST.sys.plugUnblock(path).then(function () { NA.sig = ''; naSync(); plugRefresh(1500); }); },
     fxAdd: function (v) {
       var q = v.split('|'), s = stripOf(q[0]); if (!s) return; mark(); s.fx = s.fx || [];

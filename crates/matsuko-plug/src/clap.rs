@@ -210,7 +210,36 @@ pub struct Plugin {
 // 主なスレッドと音のスレッドで使い分ける（同時には呼ばない）
 unsafe impl Send for Plugin {}
 
+/// 音のスレッドが処理している間に、主なスレッドからパラメーターの値と文字を読むためのもの。
+/// CLAP では、params の get_value・value_to_text は主なスレッドから呼んでよい（process と同時でもよい）。
+/// プラグインを閉じる前に必ず捨てる（`fx::PlugFx` が受け持つ）
+pub struct Peek {
+    p: *const clap_plugin,
+    params: *const clap_plugin_params,
+}
+unsafe impl Send for Peek {}
+impl Peek {
+    pub fn value(&self, id: u32) -> Option<f64> {
+        let pp = unsafe { self.params.as_ref() }?;
+        let mut v = 0.0;
+        unsafe { pp.get_value?(self.p, id, &mut v) }.then_some(v)
+    }
+    pub fn text(&self, id: u32, v: f64) -> Option<String> {
+        let pp = unsafe { self.params.as_ref() }?;
+        let mut buf = [0 as c_char; 128];
+        unsafe { pp.value_to_text?(self.p, id, v, buf.as_mut_ptr(), buf.len() as u32) }
+            .then(|| unsafe { cstr(buf.as_ptr()) })
+    }
+}
+
 impl Plugin {
+    /// 主なスレッドから値を読むためのもの（プラグインより先に捨てること）
+    pub fn peek(&self) -> Peek {
+        Peek {
+            p: self.p,
+            params: self.params,
+        }
+    }
     /// 開いて、有効にする（rate：サンプルの速さ、max：1 回に処理するいちばん長いフレーム数）
     pub fn open(path: &Path, id: &str, rate: f64, max: usize) -> Result<Plugin, String> {
         let lib = open_lib(path)?;

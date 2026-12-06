@@ -149,7 +149,7 @@ fn plays_in_the_mixer_with_saved_state() {
     let mut hs: Vec<ExtHandle> = vec![];
     mix.attach(|owner, s| {
         assert_eq!(owner, "A1");
-        let h =
+        let (h, _) =
             matsuko_plug::fx::open_fx(s.plug.as_ref().unwrap(), SR as f64, Some(&mark)).unwrap();
         hs.push(h.clone());
         Some(h)
@@ -178,4 +178,38 @@ fn crash_marker_is_found_once() {
         Some("/x/bad.clap")
     );
     assert_eq!(matsuko_plug::fx::take_crashed(&m), None);
+}
+
+/// パラメーター：pv を開くときに渡し、Ctl で変えると次の処理から効く。値の文字はプラグインの表し方
+#[test]
+fn params_from_model_and_live_changes() {
+    use matsuko_audio::fx::PlugRef;
+    let r = PlugRef {
+        fmt: "clap".into(),
+        path: plugin().to_string_lossy().into(),
+        pid: ID.into(),
+        st: String::new(),
+        pv: vec![(1, -20.0 * 2f64.log10())],
+    };
+    let (h, ctl) = matsuko_plug::fx::open_fx(&r, 48_000.0, None).unwrap();
+    assert_eq!(ctl.params.len(), 1);
+    assert_eq!(ctl.params[0].name, "Gain");
+    assert!((ctl.value(1).unwrap() + 6.0206).abs() < 1e-3);
+    assert_eq!(ctl.text(1, -6.0).as_deref(), Some("-6.0 dB"));
+    let lat = 32;
+    let mut buf = vec![1.0f32; 256 * 2];
+    h.0.lock().unwrap().run(&mut buf);
+    assert!((buf[lat * 2] - 0.5).abs() < 1e-3);
+    // 画面で 0 dB に
+    ctl.set(1, 0.0);
+    assert_eq!(ctl.value(1), Some(0.0));
+    let mut buf = vec![1.0f32; 256 * 2];
+    h.0.lock().unwrap().run(&mut buf);
+    assert!((buf[255 * 2] - 1.0).abs() < 1e-3);
+    // pv の違い：なくなったものは初期値へ
+    let ch = matsuko_plug::fx::pv_changes(&ctl, &[(1, -6.0)], &[]);
+    assert_eq!(ch, vec![(1, 0.0)]);
+    // 閉じたあとは読めない
+    drop(h);
+    assert_eq!(ctl.text(1, 0.0), None);
 }

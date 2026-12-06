@@ -81,15 +81,28 @@ pub struct PlugRef {
     pub pid: String,
     /// 状態（base64）
     pub st: String,
+    /// 画面で変えたパラメーター（id の小さい順。状態を読み込んだあとに渡す）
+    pub pv: Vec<(u32, f64)>,
 }
 impl PlugRef {
     fn from_model(f: &matsuko_core::model::Fx) -> Option<Self> {
         let s = |n: &str| f.p.get(n).and_then(Value::as_str).unwrap_or("").to_string();
+        let mut pv: Vec<(u32, f64)> =
+            f.p.get("pv")
+                .and_then(Value::as_object)
+                .map(|o| {
+                    o.iter()
+                        .filter_map(|(k, v)| Some((k.parse().ok()?, v.as_f64()?)))
+                        .collect()
+                })
+                .unwrap_or_default();
+        pv.sort_by_key(|x| x.0);
         let r = Self {
             fmt: s("fmt"),
             path: s("path"),
             pid: s("pid"),
             st: s("st"),
+            pv,
         };
         (!r.path.is_empty()).then_some(r)
     }

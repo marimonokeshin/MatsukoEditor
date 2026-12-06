@@ -200,6 +200,11 @@ export interface Host {
     plugStatus(): Promise<{ blocked: string[]; failed: Record<string, string> }>;
     /** 止めているものを解除する（開けなかったものも、もう一度試す） */
     plugUnblock(path: string): Promise<void>;
+    /** 鳴らしているプラグインのパラメーター（key は "トラックの id/エフェクトの id"。まだ開いていなければ null） */
+    plugParams(key: string): Promise<
+      { id: number; name: string; module: string; min: number; max: number; def: number; stepped: boolean; automatable: boolean; readonly: boolean; v: number; text: string }[] | null
+    >;
+    plugText(key: string, id: number, v: number): Promise<string | null>;
   };
   /** トラッキング（M6）：素材の中の四角を追う。結果は onJob（data.pts：[素材の秒, 中心の横, 縦（割合）]、data.lost） */
   track: {
@@ -353,6 +358,8 @@ const host: Host = {
     cacheClear: (k) => invoke('cache_clear', { k }),
     plugStatus: () => invoke('plug_status'),
     plugUnblock: (path) => invoke('plug_unblock', { path }),
+    plugParams: (key) => invoke('plug_params', { key }),
+    plugText: (key, id, v) => invoke('plug_text', { key, id, v }),
   },
   track: {
     start: (req) => invoke('track_start', { req }),
