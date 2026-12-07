@@ -117,6 +117,10 @@ fn exe_dir() -> Option<PathBuf> {
 
 /// 3 つが別々のアプリとして入っているか（Windows で、インストール先に Scenario Writer.exe などがある）
 pub fn separate() -> bool {
+    // 開発版だけ：MATSUKO_SEPARATE=1 で、Windows 以外でも別々のアプリとして試せる
+    if cfg!(debug_assertions) && std::env::var_os("MATSUKO_SEPARATE").is_some() {
+        return true;
+    }
     cfg!(windows)
         && exe_dir().is_some_and(|d| {
             d.join("Scenario Writer.exe").is_file() || d.join("Yahibo Portal.exe").is_file()
@@ -190,6 +194,11 @@ pub fn start(app: &AppHandle, kind: Kind) -> Result<(), String> {
 /// - `--remove-app`：Windows の「アプリ」の一覧から、このアプリを削除する
 /// - もう動いている：その窓を前に出す
 pub fn already_running(kind: Kind) -> bool {
+    // Windows のタスクバー・スタートメニューで、3 つのアプリを別々に扱ってもらう（アプリ ID）
+    #[cfg(windows)]
+    if separate() {
+        win::set_app_id(kind);
+    }
     if shares_process(kind) {
         return false;
     }
@@ -325,6 +334,10 @@ mod win {
         fn CreateMutexW(attr: *const c_void, own: i32, name: *const u16) -> *mut c_void;
         fn GetLastError() -> u32;
     }
+    #[link(name = "shell32")]
+    extern "system" {
+        fn SetCurrentProcessExplicitAppUserModelID(id: *const u16) -> i32;
+    }
     #[link(name = "user32")]
     extern "system" {
         fn FindWindowW(class: *const u16, name: *const u16) -> *mut c_void;
@@ -340,10 +353,19 @@ mod win {
         s.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
+    /// アプリ ID（Matsuko Editor はインストーラーがショートカットに付けるものと同じ）
     fn id(kind: Kind) -> &'static str {
         match kind {
+            Kind::Editor => "jp.yahibo.matsuko-editor",
             Kind::Scenario => "jp.yahibo.scenario-writer",
-            _ => "jp.yahibo.portal",
+            Kind::Portal => "jp.yahibo.portal",
+        }
+    }
+
+    pub fn set_app_id(kind: Kind) {
+        let w = wide(id(kind));
+        unsafe {
+            SetCurrentProcessExplicitAppUserModelID(w.as_ptr());
         }
     }
 

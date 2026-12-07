@@ -3,14 +3,43 @@
 ; The file class name must match bundle.fileAssociations[0].name ("Matsuko Editor Project").
 !define SUITE_DIR "Matsuko Editor"
 
+; Give a shortcut an app ID, the same one the app sets for itself (apps.rs), so the taskbar keeps the 3 apps apart.
+; Same as SetLnkAppUserModelId in the Tauri installer, with the ID as an argument. Uses $0-$5.
+!macro SUITE_LNK_ID LNK ID
+  !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
+  ${If} $0 P<> 0
+    ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
+    ${If} $1 P<> 0
+      ${IPersistFile::Load} $1 '("${LNK}", ${STGM_READWRITE})'
+      ${IUnknown::QueryInterface} $0 '("${IID_IPropertyStore}",.r2)'
+      ${If} $2 P<> 0
+        System::Call 'Oleaut32::SysAllocString(w "${ID}") i.r3'
+        System::Call '*${SYSSTRUCT_PROPERTYKEY}(${PKEY_AppUserModel_ID})p.r4'
+        System::Call '*${SYSSTRUCT_PROPVARIANT}(${VT_BSTR},,&i4 $3)p.r5'
+        ${IPropertyStore::SetValue} $2 '($4,$5)'
+        System::Call 'Oleaut32::SysFreeString($3)'
+        System::Free $4
+        System::Free $5
+        ${IPropertyStore::Commit} $2 ""
+        ${IUnknown::Release} $2 ""
+        ${IPersistFile::Save} $1 '("${LNK}",1)'
+      ${EndIf}
+      ${IUnknown::Release} $1 ""
+    ${EndIf}
+    ${IUnknown::Release} $0 ""
+  ${EndIf}
+!macroend
+
 ; One separate app: its program, shortcuts and entry in Windows "Apps"
-; $0 = "1" when the desktop shortcuts were made before (people may have deleted them)
+; $R8 = "1" when the desktop shortcuts were made before (people may have deleted them)
 !macro SUITE_APP NAME ICON ID
   CopyFiles /SILENT "$INSTDIR\${MAINBINARYNAME}.exe" "$INSTDIR\${NAME}.exe"
   CreateShortcut "$SMPROGRAMS\${SUITE_DIR}\${NAME}.lnk" "$INSTDIR\${NAME}.exe" "" "$INSTDIR\icons\${ICON}.ico" 0
-  ${If} $0 != "1"
+  !insertmacro SUITE_LNK_ID "$SMPROGRAMS\${SUITE_DIR}\${NAME}.lnk" "${ID}"
+  ${If} $R8 != "1"
   ${OrIf} ${FileExists} "$DESKTOP\${NAME}.lnk"
     CreateShortcut "$DESKTOP\${NAME}.lnk" "$INSTDIR\${NAME}.exe" "" "$INSTDIR\icons\${ICON}.ico" 0
+    !insertmacro SUITE_LNK_ID "$DESKTOP\${NAME}.lnk" "${ID}"
   ${EndIf}
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ID}" "DisplayName" "${NAME}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ID}" "DisplayIcon" "$\"$INSTDIR\icons\${ICON}.ico$\""
@@ -44,14 +73,18 @@
   ${If} ${FileExists} "$SMPROGRAMS\${PRODUCTNAME}.lnk"
     Delete "$SMPROGRAMS\${PRODUCTNAME}.lnk"
   ${EndIf}
-  CreateShortcut "$SMPROGRAMS\${SUITE_DIR}\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "" "$INSTDIR\${MAINBINARYNAME}.exe" 0
-  ReadRegStr $0 HKCU "${MANUPRODUCTKEY}" "SuiteShortcuts"
-  ReadRegStr $1 HKCU "Software\Yahibo\Suite" "NoScenario"
-  ${If} $1 != "1"
+  ; The installer makes this one with its app ID; make it only when it is missing
+  ${IfNot} ${FileExists} "$SMPROGRAMS\${SUITE_DIR}\${PRODUCTNAME}.lnk"
+    CreateShortcut "$SMPROGRAMS\${SUITE_DIR}\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "" "$INSTDIR\${MAINBINARYNAME}.exe" 0
+    !insertmacro SetLnkAppUserModelId "$SMPROGRAMS\${SUITE_DIR}\${PRODUCTNAME}.lnk"
+  ${EndIf}
+  ReadRegStr $R8 HKCU "${MANUPRODUCTKEY}" "SuiteShortcuts"
+  ReadRegStr $R9 HKCU "Software\Yahibo\Suite" "NoScenario"
+  ${If} $R9 != "1"
     !insertmacro SUITE_APP "Scenario Writer" "scenario" "jp.yahibo.scenario-writer"
   ${EndIf}
-  ReadRegStr $1 HKCU "Software\Yahibo\Suite" "NoPortal"
-  ${If} $1 != "1"
+  ReadRegStr $R9 HKCU "Software\Yahibo\Suite" "NoPortal"
+  ${If} $R9 != "1"
     !insertmacro SUITE_APP "Yahibo Portal" "portal" "jp.yahibo.portal"
   ${EndIf}
   WriteRegStr HKCU "${MANUPRODUCTKEY}" "SuiteShortcuts" "1"
