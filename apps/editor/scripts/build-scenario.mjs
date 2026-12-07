@@ -18,9 +18,12 @@ const swap = (from, to) => {
 swap('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', 'sw/jszip.min.js');
 swap('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'sw/pdf.min.js');
 swap('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js', 'sw/pdf.worker.min.js');
-s = s.replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*>\n?/, '');
+s = s.replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*>\r?\n?/, '');
 if (/https:\/\/(cdnjs|fonts\.g)/.test(s)) throw new Error('外の読み込みが残っています');
-swap('<script>\n(function(){if(window.claude)return;', '<script src="sw/desktop.js"></script>\n<script>\n(function(){if(window.claude)return;');
+// Windows の CI では改行が CRLF になるので、どちらでも見つかるようにする
+const mark = /<script>(\r?\n)\(function\(\)\{if\(window\.claude\)return;/;
+if (!mark.test(s)) throw new Error('テストモードの script が見つかりません');
+s = s.replace(mark, (m, nl) => '<script src="sw/desktop.js"></script>' + nl + m);
 
 mkdirSync(join(out, 'sw'), { recursive: true });
 writeFileSync(join(out, 'scenario.html'), s);
