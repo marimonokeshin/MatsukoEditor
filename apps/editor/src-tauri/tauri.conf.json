@@ -59,6 +59,7 @@
       },
       "nsis": {
         "installMode": "currentUser",
+        "startMenuFolder": "Matsuko Editor",
         "languages": [
           "Japanese"
         ],
