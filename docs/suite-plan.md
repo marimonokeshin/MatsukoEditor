@@ -74,13 +74,22 @@ Matsuko Editor のインストーラーで、次の 3 つを一度にインス�
 
 | 段階 | 内容 | 確かめ方 |
 |---|---|---|
-| S1 | 1 つのプログラムで 3 つのアプリ：`--app` の引数、窓の名前・アイコン、二重起動のとき前に出す。Scenario Writer の HTML を同梱し、手元だけで動く | Linux の CI ・ブラウザでの確認、Windows・Mac の実機 |
+| S1（済） | 1 つのプログラムで 3 つのアプリ：`--app` の引数、窓の名前・アイコン、二重起動のとき前に出す。Scenario Writer の HTML を同梱し、手元だけで動く | Linux の CI ・ブラウザでの確認、Windows・Mac の実機 |
 | S2 | インストーラー：Windows のショートカット、Mac の起動用アプリ、Linux の .desktop。削除のときに消す | Release のファイルを実機でインストール・削除 |
 | S3 | Portal のホームと更新 | 更新の知らせ（古い版から新しい版へ） |
 | S4 | サーバー：複数のプロジェクト、CORS、今のデータの引き継ぎ | wrangler と D1 で、ローカルで試す |
 | S5 | Portal のチームとプロジェクトの管理 | 2 つの端末で、作成・招待・役割の変更 |
 | S6 | Scenario Writer のデスクトップ版の共有と、手元への保存（つながらないとき） | ネットを切って変更し、つないで届くこと |
 | S7 | Matsuko Editor の台本ページから、Scenario Writer のプロジェクトを取り込む | 台本の取り込みと更新の知らせ |
+
+## 段階 S1 でしたこと
+
+- `src-tauri/src/apps.rs`：引数（`--app=scenario` / `--app=portal`）で開く窓を決める。2 回目の起動は tauri-plugin-single-instance で動いているほうに渡し、その窓を前に出す（.matsuko が渡されたら Matsuko Editor で開く）。命令 `app_open`・`app_version`
+- `tauri.conf.json`：窓 "main" は自動では作らず（`create: false`）、apps.rs が作る
+- Portal：`portal.html`・`src/portal/`（ホームと版の表示だけ。S3 で広げる）
+- Scenario Writer：`scripts/build-scenario.mjs` が、リポジトリ直下の `src/yahibo-scenario-writer.html` から `dist/scenario.html` を作る。JSZip・pdf.js は同梱し（`dist/sw/`）、Google Fonts の読み込みは削除する。`src/scenario/desktop.js` が、この PC の中だけで動く `window.claude` を作る（保存は WebView の localStorage、ファイルの保存は `save_pick`・`save_write`）
+- 窓の権限：`capabilities/apps.json`（scenario・portal は core:default だけ）
+- まだのこと：アプリごとのアイコン（タスクバー）、Mac のメニュー（Matsuko Editor のメニューがほかの窓でも出る）
 
 ## まだ決めていないこと
 

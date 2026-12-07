@@ -23,6 +23,7 @@ matsuko-audio = { path = "../../../crates/matsuko-audio" }
 # プラグインのホスト（CLAP。段階 5）
 matsuko-plug = { path = "../../../crates/matsuko-plug" }
 tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
 base64 = "0.22"
 flate2 = "1"
 tar = "0.4"

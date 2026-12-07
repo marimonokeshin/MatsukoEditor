@@ -30,5 +30,7 @@ export default defineConfig({
     minify: !process.env.TAURI_ENV_DEBUG ? 'esbuild' : false,
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
     chunkSizeWarningLimit: 1500,
+    // Matsuko Editor と Yahibo Portal（Scenario Writer は scripts/build-scenario.mjs が作る）
+    rollupOptions: { input: { main: 'index.html', portal: 'portal.html' } },
   },
 });

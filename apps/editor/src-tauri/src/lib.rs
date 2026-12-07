@@ -10,6 +10,7 @@
 
 mod ai;
 mod aicache;
+mod apps;
 mod asr;
 mod audio;
 mod color;
@@ -54,6 +55,10 @@ pub fn run() {
         prev(info);
     }));
     let app = tauri::Builder::default()
+        // 2 回目の起動は、動いているほうに引数を渡して終わる（いちばん先に入れる）
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            apps::second_launch(app, args)
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(update::log_plugin())
         .plugin(
@@ -70,6 +75,8 @@ pub fn run() {
         .setup(|app| {
             // ファイルのダブルクリックで起動したとき（Windows・Linux）：開く .matsuko を覚えておく
             package::take_args();
+            // 引数で開くアプリを決める（Matsuko Editor・Scenario Writer・Yahibo Portal）
+            apps::open(app.handle(), apps::from_args(std::env::args_os().skip(1)))?;
             // 開発版だけ：MATSUKO_DEVTOOLS=1 で開発者ツールを開く（画面の不具合を調べるため）
             #[cfg(debug_assertions)]
             if std::env::var_os("MATSUKO_DEVTOOLS").is_some() {
@@ -105,6 +112,8 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            apps::app_open,
+            apps::app_version,
             commands::env_info,
             commands::media_base,
             commands::system_fonts,
