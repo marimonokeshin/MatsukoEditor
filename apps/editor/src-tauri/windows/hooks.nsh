@@ -7,4 +7,25 @@
   ; Refresh the Windows icon cache so the taskbar, Start menu and shortcuts show the current app icon after an update
   IfFileExists "$SYSDIR\ie4uinit.exe" 0 +2
     nsExec::Exec '"$SYSDIR\ie4uinit.exe" -show'
+  ; Scenario Writer and Yahibo Portal run from the same exe with --app (docs/suite-plan.md, stage S2).
+  ; Make their Start menu and desktop shortcuts once, also for people who get this version through the auto-updater.
+  ReadRegStr $0 HKCU "${MANUPRODUCTKEY}" "SuiteShortcuts"
+  ${If} $0 != "1"
+    CreateShortcut "$SMPROGRAMS\Scenario Writer.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "--app=scenario" "$INSTDIR\${MAINBINARYNAME}.exe" 0
+    CreateShortcut "$SMPROGRAMS\Yahibo Portal.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "--app=portal" "$INSTDIR\${MAINBINARYNAME}.exe" 0
+    CreateShortcut "$DESKTOP\Scenario Writer.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "--app=scenario" "$INSTDIR\${MAINBINARYNAME}.exe" 0
+    CreateShortcut "$DESKTOP\Yahibo Portal.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "--app=portal" "$INSTDIR\${MAINBINARYNAME}.exe" 0
+    WriteRegStr HKCU "${MANUPRODUCTKEY}" "SuiteShortcuts" "1"
+  ${EndIf}
+!macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  ; Remove the Scenario Writer and Yahibo Portal shortcuts (not when updating)
+  ${If} $UpdateMode <> 1
+    Delete "$SMPROGRAMS\Scenario Writer.lnk"
+    Delete "$SMPROGRAMS\Yahibo Portal.lnk"
+    Delete "$DESKTOP\Scenario Writer.lnk"
+    Delete "$DESKTOP\Yahibo Portal.lnk"
+    DeleteRegValue HKCU "${MANUPRODUCTKEY}" "SuiteShortcuts"
+  ${EndIf}
 !macroend

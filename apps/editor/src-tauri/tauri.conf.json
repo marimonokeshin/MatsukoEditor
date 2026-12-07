@@ -91,6 +91,10 @@
     },
     "linux": {
       "deb": {
+        "files": {
+          "/usr/share/applications/matsuko-scenario.desktop": "linux/matsuko-scenario.desktop",
+          "/usr/share/applications/matsuko-portal.desktop": "linux/matsuko-portal.desktop"
+        },
         "depends": [
           "gstreamer1.0-plugins-good",
           "gstreamer1.0-libav"

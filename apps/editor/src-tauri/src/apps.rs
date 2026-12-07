@@ -53,6 +53,25 @@ pub fn from_args<I: IntoIterator<Item = S>, S: Into<OsString>>(args: I) -> Kind 
     Kind::Editor
 }
 
+/// 起動したときに開くアプリ。Linux の AppImage は 1 つのファイルでショートカットがないので、
+/// 引数（--app・.matsuko）がなければ Yahibo Portal を開き、そこからほかのアプリを開く
+pub fn at_start() -> Kind {
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let k = from_args(args.iter().cloned());
+    let bare = !args.iter().any(|a| {
+        let s = a.to_string_lossy();
+        s.starts_with("--app") || crate::package::is_package(std::path::Path::new(a))
+    });
+    if k == Kind::Editor
+        && bare
+        && cfg!(target_os = "linux")
+        && std::env::var_os("APPIMAGE").is_some()
+    {
+        return Kind::Portal;
+    }
+    k
+}
+
 /// そのアプリの窓を開く。開いていれば前に出す
 pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(kind.label()) {

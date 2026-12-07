@@ -76,7 +76,7 @@ pub fn run() {
             // ファイルのダブルクリックで起動したとき（Windows・Linux）：開く .matsuko を覚えておく
             package::take_args();
             // 引数で開くアプリを決める（Matsuko Editor・Scenario Writer・Yahibo Portal）
-            apps::open(app.handle(), apps::from_args(std::env::args_os().skip(1)))?;
+            apps::open(app.handle(), apps::at_start())?;
             // 開発版だけ：MATSUKO_DEVTOOLS=1 で開発者ツールを開く（画面の不具合を調べるため）
             #[cfg(debug_assertions)]
             if std::env::var_os("MATSUKO_DEVTOOLS").is_some() {

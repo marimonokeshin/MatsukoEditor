@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Yahibo Portal
+Comment=アプリの起動と更新、チームの管理
+Exec=matsuko-editor --app=portal
+Icon=matsuko-editor
+Terminal=false
+Categories=Utility;

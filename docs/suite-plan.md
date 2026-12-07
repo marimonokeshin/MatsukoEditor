@@ -75,7 +75,7 @@ Matsuko Editor のインストーラーで、次の 3 つを一度にインス�
 | 段階 | 内容 | 確かめ方 |
 |---|---|---|
 | S1（済） | 1 つのプログラムで 3 つのアプリ：`--app` の引数、窓の名前・アイコン、二重起動のとき前に出す。Scenario Writer の HTML を同梱し、手元だけで動く | Linux の CI ・ブラウザでの確認、Windows・Mac の実機 |
-| S2 | インストーラー：Windows のショートカット、Mac の起動用アプリ、Linux の .desktop。削除のときに消す | Release のファイルを実機でインストール・削除 |
+| S2（済） | インストーラー：Windows のショートカット、Mac の起動用アプリ、Linux の .desktop。削除のときに消す | Release のファイルを実機でインストール・削除 |
 | S3 | Portal のホームと更新 | 更新の知らせ（古い版から新しい版へ） |
 | S4 | サーバー：複数のプロジェクト、CORS、今のデータの引き継ぎ | wrangler と D1 で、ローカルで試す |
 | S5 | Portal のチームとプロジェクトの管理 | 2 つの端末で、作成・招待・役割の変更 |
@@ -90,6 +90,14 @@ Matsuko Editor のインストーラーで、次の 3 つを一度にインス�
 - Scenario Writer：`scripts/build-scenario.mjs` が、リポジトリ直下の `src/yahibo-scenario-writer.html` から `dist/scenario.html` を作る。JSZip・pdf.js は同梱し（`dist/sw/`）、Google Fonts の読み込みは削除する。`src/scenario/desktop.js` が、この PC の中だけで動く `window.claude` を作る（保存は WebView の localStorage、ファイルの保存は `save_pick`・`save_write`）
 - 窓の権限：`capabilities/apps.json`（scenario・portal は core:default だけ）
 - まだのこと：アプリごとのアイコン（タスクバー）、Mac のメニュー（Matsuko Editor のメニューがほかの窓でも出る）
+
+## 段階 S2 でしたこと
+
+- Windows（`src-tauri/windows/hooks.nsh`）：スタートメニューとデスクトップに「Scenario Writer」「Yahibo Portal」のショートカット（`--app=…` 付き）を作る。自動更新で入れた人にも 1 回だけ作る（レジストリの `SuiteShortcuts` で覚える）。削除のときは消す。最後の画面で選ぶ形は、まだ作っていない（いつも作る）
+- Mac（`scripts/mac-suite.sh`、CI で tauri build のあと）：起動用の `Scenario Writer.app`・`Yahibo Portal.app`（中身は `src-tauri/macos/launcher.sh`）を作り、3 つを入れた dmg を create-dmg で作り直す。背景は `installer/dmg-background-suite.png`。起動用のアプリは、同じフォルダーの Matsuko Editor.app を `--app=…` で起動する。自動更新は Matsuko Editor.app だけを新しくする（起動用のアプリは変わらない）
+- Linux（deb）：`src-tauri/linux/matsuko-*.desktop` を `/usr/share/applications/` に入れる
+- Linux（AppImage）：引数がなければ Yahibo Portal を開く（`apps::at_start`）
+- アイコンは、まだ 3 つとも Matsuko Editor のもの
 
 ## まだ決めていないこと
 

@@ -273,6 +273,12 @@ jobs:
           fi
           npx tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config "$RUNNER_TEMP/tauri-overlay.json"
 
+      # Mac：Scenario Writer.app・Yahibo Portal.app を足して dmg を作り直す（docs/suite-plan.md の段階 S2）
+      - name: Mac の dmg に 3 つのアプリを入れる
+        if: runner.os == 'macOS'
+        working-directory: apps/editor
+        run: scripts/mac-suite.sh ${{ matrix.target }}
+
       # Rust 側（Tauri）の単体テスト。画面のビルド（dist）が要るので、アプリのビルドの後に Linux だけで行う
       - name: デスクトップ側のテスト
         if: runner.os == 'Linux'
