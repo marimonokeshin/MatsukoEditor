@@ -13,12 +13,12 @@ work="$(mktemp -d)"
 src="$work/src"; mkdir -p "$src"
 cp -R "$main" "$src/"
 
-make_app() { # 名前 引数 id
+make_app() { # 名前 引数 id（アイコンは icons/引数/icon.icns）
   local a="$src/$1.app"
   mkdir -p "$a/Contents/MacOS" "$a/Contents/Resources"
   sed "s/@APP@/$2/" "$tauri/macos/launcher.sh" > "$a/Contents/MacOS/launcher"
   chmod +x "$a/Contents/MacOS/launcher"
-  cp "$tauri/icons/icon.icns" "$a/Contents/Resources/icon.icns"
+  cp "$tauri/icons/$2/icon.icns" "$a/Contents/Resources/icon.icns"
   cat > "$a/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

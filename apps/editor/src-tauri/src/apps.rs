@@ -4,13 +4,20 @@
 //! - `--app=portal`：Yahibo Portal（窓 "portal"、画面は portal.html）
 //!
 //! 2 回目に起動したときは、動いているほうに引数を渡して、その窓を前に出す（tauri-plugin-single-instance）
+//!
+//! Windows では 3 つを別々のアプリにする：インストーラーが同じプログラムを「Scenario Writer.exe」
+//! 「Yahibo Portal.exe」の名前でも置き（windows/hooks.nsh）、それぞれ別のプロセス・別のアイコンで動く。
+//! ファイルの名前から開くアプリを決め、ほかのアプリを開くときは、そのプログラムを起動する
 
 use std::ffi::OsString;
-use std::sync::Mutex;
+use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 /// Portal から開くように頼まれた Matsuko Editor のプロジェクト（フォルダー）
 static PENDING_DIR: Mutex<Option<String>> = Mutex::new(None);
+/// このプロセスで動いているアプリ
+static ME: OnceLock<Kind> = OnceLock::new();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -25,6 +32,14 @@ impl Kind {
             Kind::Editor => "main",
             Kind::Scenario => "scenario",
             Kind::Portal => "portal",
+        }
+    }
+    /// アプリの名前（窓の名前、Windows のプログラムの名前）
+    pub fn title(self) -> &'static str {
+        match self {
+            Kind::Editor => "Matsuko Editor",
+            Kind::Scenario => "Scenario Writer",
+            Kind::Portal => "Yahibo Portal",
         }
     }
     fn parse(s: &str) -> Option<Kind> {
@@ -61,7 +76,15 @@ pub fn from_args<I: IntoIterator<Item = S>, S: Into<OsString>>(args: I) -> Kind 
 /// 引数（--app・.matsuko）がなければ Yahibo Portal を開き、そこからほかのアプリを開く
 pub fn at_start() -> Kind {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    let k = from_args(args.iter().cloned());
+    let mut k = from_args(args.iter().cloned());
+    if !args
+        .iter()
+        .any(|a| a.to_string_lossy().starts_with("--app"))
+    {
+        if let Some(e) = exe_kind() {
+            k = e;
+        }
+    }
     let bare = !args.iter().any(|a| {
         let s = a.to_string_lossy();
         s.starts_with("--app") || crate::package::is_package(std::path::Path::new(a))
@@ -76,8 +99,126 @@ pub fn at_start() -> Kind {
     k
 }
 
-/// そのアプリの窓を開く。開いていれば前に出す
+/// プログラムのファイルの名前から決まるアプリ（Scenario Writer.exe・Yahibo Portal.exe）
+fn exe_kind() -> Option<Kind> {
+    let p = std::env::current_exe().ok()?;
+    let stem = p.file_stem()?.to_string_lossy().to_string();
+    [Kind::Scenario, Kind::Portal]
+        .into_iter()
+        .find(|k| k.title().eq_ignore_ascii_case(&stem))
+}
+
+fn exe_dir() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()?
+        .parent()
+        .map(|d| d.to_path_buf())
+}
+
+/// 3 つが別々のアプリとして入っているか（Windows で、インストール先に Scenario Writer.exe などがある）
+pub fn separate() -> bool {
+    cfg!(windows)
+        && exe_dir().is_some_and(|d| {
+            d.join("Scenario Writer.exe").is_file() || d.join("Yahibo Portal.exe").is_file()
+        })
+}
+
+/// このアプリが、Matsuko Editor のプロセスに同居するか（Mac・Linux と、Windows の Matsuko Editor）
+pub fn shares_process(kind: Kind) -> bool {
+    !separate() || kind == Kind::Editor
+}
+
+/// 別々のアプリのとき、そのアプリのプログラム
+fn exe_of(kind: Kind) -> Option<PathBuf> {
+    let d = exe_dir()?;
+    if kind != Kind::Editor {
+        let p = d.join(format!("{}.exe", kind.title()));
+        return p.is_file().then_some(p);
+    }
+    // Matsuko Editor：インストール先の exe のうち、ほかの 2 つとアンインストーラーでないもの
+    std::fs::read_dir(&d)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| {
+            let n = p
+                .file_name()
+                .map(|n| n.to_string_lossy().to_lowercase())
+                .unwrap_or_default();
+            n.ends_with(".exe")
+                && !n.starts_with("uninstall")
+                && n != "scenario writer.exe"
+                && n != "yahibo portal.exe"
+        })
+}
+
+/// 別々のアプリを起動する（動いていれば、そちらが自分の窓を前に出す）
+fn launch(kind: Kind, args: &[String]) -> Result<(), String> {
+    let p = exe_of(kind).ok_or_else(|| format!("{} が見つかりません", kind.title()))?;
+    std::process::Command::new(p)
+        .args(args)
+        .spawn()
+        .map_err(|e| format!("{} を起動できませんでした：{e}", kind.title()))?;
+    Ok(())
+}
+
+/// 引数の --open-dir（Portal から頼まれたプロジェクト）
+fn open_dir_arg<S: AsRef<str>>(args: &[S]) -> Option<String> {
+    let v: Vec<&str> = args.iter().map(|a| a.as_ref()).collect();
+    v.iter().enumerate().find_map(|(i, a)| {
+        a.strip_prefix("--open-dir=")
+            .map(|s| s.to_string())
+            .or_else(|| {
+                (*a == "--open-dir")
+                    .then(|| v.get(i + 1).map(|s| s.to_string()))
+                    .flatten()
+            })
+    })
+}
+
+/// 起動したとき：このプロセスのアプリを覚えて、窓を開く
+pub fn start(app: &AppHandle, kind: Kind) -> Result<(), String> {
+    let _ = ME.set(kind);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(d) = open_dir_arg(&args) {
+        *PENDING_DIR.lock().unwrap() = Some(d);
+    }
+    open(app, kind)
+}
+
+/// Windows で別々のアプリとして動くとき、起動してすぐに終わるか：
+/// - `--remove-app`：Windows の「アプリ」の一覧から、このアプリを削除する
+/// - もう動いている：その窓を前に出す
+pub fn already_running(kind: Kind) -> bool {
+    if shares_process(kind) {
+        return false;
+    }
+    #[cfg(windows)]
+    {
+        if std::env::args().any(|a| a == "--remove-app") {
+            win::remove_app(kind);
+            return true;
+        }
+        win::already_running(kind)
+    }
+    #[cfg(not(windows))]
+    false
+}
+
+fn icon(kind: Kind) -> Option<tauri::image::Image<'static>> {
+    let b: &'static [u8] = match kind {
+        Kind::Editor => return None,
+        Kind::Scenario => include_bytes!("../icons/scenario/128x128.png"),
+        Kind::Portal => include_bytes!("../icons/portal/128x128.png"),
+    };
+    tauri::image::Image::from_bytes(b).ok()
+}
+
+/// そのアプリの窓を開く。開いていれば前に出す。別々のアプリなら、そのプログラムを起動する
 pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
+    if separate() && ME.get().is_some_and(|m| *m != kind) {
+        return launch(kind, &[]);
+    }
     if let Some(w) = app.get_webview_window(kind.label()) {
         let _ = w.unminimize();
         let _ = w.show();
@@ -111,6 +252,10 @@ pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
                 .center()
         }
     };
+    let b = match icon(kind) {
+        Some(i) => b.icon(i).map_err(|e| e.to_string())?,
+        None => b,
+    };
     b.build().map_err(|e| e.to_string())?;
     log::info!("{} を開きました", kind.label());
     Ok(())
@@ -126,6 +271,10 @@ pub fn second_launch(app: &AppHandle, args: Vec<String>) {
         .find(|p| crate::package::is_package(p) && p.is_file())
     {
         crate::package::request_open(app, p);
+    }
+    if let Some(d) = open_dir_arg(&args) {
+        *PENDING_DIR.lock().unwrap() = Some(d);
+        let _ = app.emit_to("main", "open-package", ());
     }
     if let Err(e) = open(app, kind) {
         log::error!("窓を開けませんでした：{e}");
@@ -143,6 +292,9 @@ pub fn app_open(app: AppHandle, name: String) -> Result<(), String> {
 /// エディターの窓が今できたときは、画面の準備ができてから app_take_project で受け取る
 #[tauri::command]
 pub fn app_open_project(app: AppHandle, dir: String) -> Result<(), String> {
+    if separate() && ME.get().is_some_and(|m| *m != Kind::Editor) {
+        return launch(Kind::Editor, &["--open-dir".into(), dir]);
+    }
     *PENDING_DIR.lock().unwrap() = Some(dir);
     open(&app, Kind::Editor)?;
     let _ = app.emit_to("main", "open-package", ());
@@ -161,6 +313,121 @@ pub fn app_version(app: AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
+/// Windows だけの処理（別々のアプリ）
+#[cfg(windows)]
+mod win {
+    use super::Kind;
+    use std::ffi::c_void;
+    use std::os::windows::process::CommandExt;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateMutexW(attr: *const c_void, own: i32, name: *const u16) -> *mut c_void;
+        fn GetLastError() -> u32;
+    }
+    #[link(name = "user32")]
+    extern "system" {
+        fn FindWindowW(class: *const u16, name: *const u16) -> *mut c_void;
+        fn ShowWindow(h: *mut c_void, cmd: i32) -> i32;
+        fn IsIconic(h: *mut c_void) -> i32;
+        fn SetForegroundWindow(h: *mut c_void) -> i32;
+    }
+    const ERROR_ALREADY_EXISTS: u32 = 183;
+    const SW_RESTORE: i32 = 9;
+    const NO_WINDOW: u32 = 0x0800_0000;
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    fn id(kind: Kind) -> &'static str {
+        match kind {
+            Kind::Scenario => "jp.yahibo.scenario-writer",
+            _ => "jp.yahibo.portal",
+        }
+    }
+
+    /// 同じアプリがもう動いていれば、その窓を前に出して true
+    pub fn already_running(kind: Kind) -> bool {
+        let name = wide(&format!("{}-single", id(kind)));
+        // 印（ミューテックス）はプロセスが終わるまで持っておく
+        let h = unsafe { CreateMutexW(std::ptr::null(), 1, name.as_ptr()) };
+        if h.is_null() || unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
+            return false;
+        }
+        let title = wide(kind.title());
+        for _ in 0..20 {
+            let w = unsafe { FindWindowW(std::ptr::null(), title.as_ptr()) };
+            if !w.is_null() {
+                unsafe {
+                    if IsIconic(w) != 0 {
+                        ShowWindow(w, SW_RESTORE);
+                    }
+                    SetForegroundWindow(w);
+                }
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        true
+    }
+
+    fn run(cmd: &str, args: &[&str]) {
+        let _ = std::process::Command::new(cmd)
+            .args(args)
+            .creation_flags(NO_WINDOW)
+            .status();
+    }
+
+    /// Windows の「アプリ」の一覧からの削除：ショートカット・一覧の項目・プログラムを削除し、
+    /// 次の更新で作り直さないように印を残す
+    pub fn remove_app(kind: Kind) {
+        let t = kind.title();
+        if let Some(a) = std::env::var_os("APPDATA") {
+            let d = std::path::Path::new(&a).join(r"Microsoft\Windows\Start Menu\Programs");
+            let _ = std::fs::remove_file(d.join("Matsuko Editor").join(format!("{t}.lnk")));
+            let _ = std::fs::remove_file(d.join(format!("{t}.lnk")));
+        }
+        if let Some(u) = std::env::var_os("USERPROFILE") {
+            let _ = std::fs::remove_file(
+                std::path::Path::new(&u)
+                    .join("Desktop")
+                    .join(format!("{t}.lnk")),
+            );
+        }
+        let key = format!(
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{}",
+            id(kind)
+        );
+        run("reg", &["delete", &key, "/f"]);
+        let flag = if kind == Kind::Scenario {
+            "NoScenario"
+        } else {
+            "NoPortal"
+        };
+        run(
+            "reg",
+            &[
+                "add",
+                r"HKCU\Software\Yahibo\Suite",
+                "/v",
+                flag,
+                "/d",
+                "1",
+                "/f",
+            ],
+        );
+        // 動いているプログラムは自分を削除できないので、終わってから cmd に削除してもらう
+        if let Ok(me) = std::env::current_exe() {
+            let p = me.to_string_lossy().to_string();
+            let _ = std::process::Command::new("cmd")
+                .raw_arg(format!("/c ping -n 3 127.0.0.1 >nul & del /f /q \"{p}\""))
+                .creation_flags(NO_WINDOW)
+                .spawn();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,5 +438,14 @@ mod tests {
         assert_eq!(from_args(["--app", "portal"]), Kind::Portal);
         assert_eq!(from_args(["a.matsuko"]), Kind::Editor);
         assert_eq!(from_args(["--app=nope"]), Kind::Editor);
+    }
+    #[test]
+    fn open_dir() {
+        assert_eq!(
+            open_dir_arg(&["--open-dir", "C:/a b"]),
+            Some("C:/a b".into())
+        );
+        assert_eq!(open_dir_arg(&["--open-dir=/x"]), Some("/x".into()));
+        assert_eq!(open_dir_arg(&["--app=portal"]), None);
     }
 }

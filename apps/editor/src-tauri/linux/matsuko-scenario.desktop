@@ -3,6 +3,6 @@ Type=Application
 Name=Scenario Writer
 Comment=企画書・構成・絵コンテ・台本
 Exec=matsuko-editor --app=scenario
-Icon=matsuko-editor
+Icon=matsuko-scenario
 Terminal=false
 Categories=Office;

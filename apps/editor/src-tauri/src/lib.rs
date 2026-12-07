@@ -54,11 +54,19 @@ pub fn run() {
         eprintln!("Matsuko Editor: {info}");
         prev(info);
     }));
-    let app = tauri::Builder::default()
+    let kind = apps::at_start();
+    // Windows で別々のアプリ（Scenario Writer.exe など）として動くとき：もう動いていれば、その窓を前に出して終わる
+    if apps::already_running(kind) {
+        return;
+    }
+    let mut builder = tauri::Builder::default();
+    if apps::shares_process(kind) {
         // 2 回目の起動は、動いているほうに引数を渡して終わる（いちばん先に入れる）
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             apps::second_launch(app, args)
-        }))
+        }));
+    }
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(update::log_plugin())
         .plugin(
@@ -72,11 +80,11 @@ pub fn run() {
         .manage(export::Exports::default())
         .manage(rec::Recorder::default())
         .manage(audio::AudioEngine::default())
-        .setup(|app| {
+        .setup(move |app| {
             // ファイルのダブルクリックで起動したとき（Windows・Linux）：開く .matsuko を覚えておく
             package::take_args();
             // 引数で開くアプリを決める（Matsuko Editor・Scenario Writer・Yahibo Portal）
-            apps::open(app.handle(), apps::at_start())?;
+            apps::start(app.handle(), kind)?;
             // 開発版だけ：MATSUKO_DEVTOOLS=1 で開発者ツールを開く（画面の不具合を調べるため）
             #[cfg(debug_assertions)]
             if std::env::var_os("MATSUKO_DEVTOOLS").is_some() {

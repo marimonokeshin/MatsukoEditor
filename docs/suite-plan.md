@@ -109,6 +109,14 @@ Matsuko Editor のインストーラーで、次の 3 つを一度にインス�
 - `project_recent` に、プロジェクトのファイルを最後に変えた時刻（`mt`）を足した
 - 「チーム」「設定」のページは、S5 などで足す
 
+## Windows で別々のアプリにする（S3 のあと）
+
+- インストーラーは 1 つのまま。同じプログラムを「Scenario Writer.exe」「Yahibo Portal.exe」の名前でも置く（windows/hooks.nsh）。
+- プログラムの名前から開くアプリを決める。それぞれ別のプロセスで動き、タスクバーも別になる（apps.rs）。ほかのアプリを開くときは、そのプログラムを起動する。
+- スタートメニューは「Matsuko Editor」フォルダに 3 つ。Windows の「アプリ」の一覧にも 3 つ並ぶ。Scenario Writer・Yahibo Portal を一覧から削除すると、そのアプリだけが消え、次の更新でも作り直さない。
+- アイコンは仮：Scenario Writer は白の地に黒の S、Yahibo Portal は紫の地に白の P（icons/scenario・icons/portal）。Mac の起動用アプリ・Linux の .desktop・窓のアイコンにも使う。
+- Mac・Linux は今までどおり、Matsuko Editor のプロセスに同居する。
+
 ## まだ決めていないこと
 
 - アイコン：Scenario Writer と Yahibo Portal のアイコン（イメージ図では仮の形）。

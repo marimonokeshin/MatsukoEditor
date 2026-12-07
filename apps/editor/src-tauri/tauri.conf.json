@@ -94,7 +94,9 @@
       "deb": {
         "files": {
           "/usr/share/applications/matsuko-scenario.desktop": "linux/matsuko-scenario.desktop",
-          "/usr/share/applications/matsuko-portal.desktop": "linux/matsuko-portal.desktop"
+          "/usr/share/applications/matsuko-portal.desktop": "linux/matsuko-portal.desktop",
+          "/usr/share/icons/hicolor/128x128/apps/matsuko-scenario.png": "icons/scenario/128x128.png",
+          "/usr/share/icons/hicolor/128x128/apps/matsuko-portal.png": "icons/portal/128x128.png"
         },
         "depends": [
           "gstreamer1.0-plugins-good",
@@ -115,7 +117,9 @@
     ],
     "resources": {
       "icons/document.ico": "document.ico",
-      "icons/document.icns": "document.icns"
+      "icons/document.icns": "document.icns",
+      "icons/scenario/icon.ico": "icons/scenario.ico",
+      "icons/portal/icon.ico": "icons/portal.ico"
     }
   },
   "plugins": {
