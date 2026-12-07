@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Yahibo Portal のデザイン</title>
+<!-- 今の Yahibo Portal（左のメニュー・アプリのカード・最近のプロジェクト）を土台に、Creative Cloud のように整えたイメージ図。
+     色は Matsuko Editor と同じ。?v=home|update と ?t=light|dark で画面を選ぶ -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+:root{--bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--ln:#0d0d0d;--dv:#303030;
+  --bd:#5a5a5a;--tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--wt:#fff;--ac:#378ef0;--ach:#4b9cf5;--ok:#33ab84;--wn:#f29423;
+  --sel:color-mix(in srgb,var(--ac) 24%,var(--bg1));--okb:color-mix(in srgb,var(--ok) 20%,var(--bg1));--shadow:0 6px 24px rgba(0,0,0,.45)}
+:root[data-theme="light"]{--bg0:#fff;--bg1:#f5f5f5;--bg2:#fff;--bg3:#eee;--bg4:#e1e1e1;--ln:#d0d0d0;--dv:#e1e1e1;
+  --bd:#b3b3b3;--tx:#2c2c2c;--tx2:#4b4b4b;--mu:#6e6e6e;--wt:#1a1a1a;--ac:#1473e6;--ach:#0d66d0;--ok:#1f7f5f;--wn:#b45a08;
+  --sel:color-mix(in srgb,var(--ac) 14%,var(--bg1));--okb:color-mix(in srgb,var(--ok) 14%,var(--bg1));--shadow:0 6px 24px rgba(0,0,0,.1)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans JP',sans-serif;font-size:13px;line-height:1.5;color:var(--tx);background:var(--bg1);-webkit-font-smoothing:antialiased}
+#app{width:1440px;height:900px;display:flex;flex-direction:column}
+/* 上のバー */
+.top{height:52px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--dv);background:var(--bg1)}
+.logo{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;width:196px}
+.ico{font-style:normal;display:inline-flex;align-items:center;justify-content:center;font-weight:700;color:#fff;flex:none}
+.m{background:linear-gradient(#1546ff,#1a7cff)}.s{background:#fff;color:#111!important;box-shadow:inset 0 0 0 1px #d2d2d8}.p{background:linear-gradient(#7c3aed,#a855f7)}
+.srch{flex:1;max-width:520px;margin:0 auto;height:34px;border-radius:17px;background:var(--bg3);border:1px solid var(--dv);display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--mu)}
+.av{width:30px;height:30px;border-radius:50%;background:#2d9d78;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500}
+.ib{width:32px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:var(--tx2);position:relative}
+.ib .bd{position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 2px var(--bg1)}
+/* 左のメニュー */
+.body{flex:1;min-height:0;display:flex}
+.nav{width:236px;flex:none;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--bg1)}
+.ni{height:38px;display:flex;align-items:center;gap:12px;padding:0 12px;border-radius:8px;color:var(--tx2);font-size:14px}
+.ni svg{width:18px;height:18px;flex:none}
+.ni.on{background:var(--sel);color:var(--wt);font-weight:500}
+.ni .n{margin-left:auto;font-size:11px;background:var(--ac);color:#fff;border-radius:9px;padding:0 7px;line-height:18px}
+.nh{font-size:11px;color:var(--mu);padding:16px 12px 6px}
+.na{height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:8px;color:var(--tx2)}
+.na .ico{width:20px;height:20px;border-radius:5px;font-size:11px}
+.grow{flex:1}.ver{font-size:11px;color:var(--mu);padding:0 12px}
+/* 中身 */
+.main{flex:1;min-width:0;background:var(--bg0);border-top-left-radius:12px;border-left:1px solid var(--dv);overflow:hidden;padding:28px 36px}
+h1{font-size:22px;font-weight:700;margin-bottom:22px}
+.sec{display:flex;align-items:center;gap:12px;margin:28px 0 14px}
+.sec h2{font-size:16px;font-weight:700}.sec .lk{margin-left:auto;color:var(--ac);font-weight:500}
+.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.app{border:1px solid var(--dv);border-radius:12px;background:var(--bg2);padding:18px;display:flex;flex-direction:column;gap:14px}
+.app .hd{display:flex;gap:14px;align-items:center}
+.app .ico{width:48px;height:48px;border-radius:11px;font-size:24px}
+.app .nm{font-size:15px;font-weight:700}.app .ds{color:var(--mu);font-size:12px}
+.app .ft{display:flex;align-items:center;gap:10px}
+.st{font-size:12px;color:var(--mu);display:flex;align-items:center;gap:6px}.st i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.b{height:32px;padding:0 18px;border-radius:16px;border:1px solid var(--bd);background:transparent;color:var(--tx);font-weight:500;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.b.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.app .b{margin-left:auto}
+.seg{display:flex;border:1px solid var(--dv);border-radius:8px;overflow:hidden}
+.seg span{padding:4px 12px;color:var(--mu);font-size:12px}.seg span.on{background:var(--bg4);color:var(--tx)}
+.files{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+.file .th{height:130px;border-radius:10px;position:relative;overflow:hidden;border:1px solid var(--dv)}
+.file .th .ico{position:absolute;left:10px;bottom:10px;width:24px;height:24px;border-radius:6px;font-size:12px}
+.file .th .pg{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.18)}.file .th .pg i{display:block;height:100%;background:var(--ac)}
+.file .nm{margin-top:10px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file .mt{font-size:12px;color:var(--mu)}
+.page-upd .card{border:1px solid var(--dv);border-radius:12px;background:var(--bg2)}
+.urow{display:flex;align-items:center;gap:16px;padding:16px 20px;border-bottom:1px solid var(--dv)}
+.urow:last-child{border-bottom:0}
+.urow .ico{width:40px;height:40px;border-radius:9px;font-size:20px}
+.urow .nm{font-weight:700;font-size:14px}.urow .ds{color:var(--mu);font-size:12px}
+.chip{font-size:11px;padding:2px 10px;border-radius:10px;background:var(--okb);color:var(--ok)}
+.hero{display:flex;align-items:center;gap:18px;padding:22px 24px;border-radius:12px;background:linear-gradient(110deg,color-mix(in srgb,var(--ac) 22%,var(--bg2)),var(--bg2));border:1px solid var(--dv);margin-bottom:24px}
+.hero .t{font-size:17px;font-weight:700}.hero .ds{color:var(--tx2)}
+.notes{padding:16px 20px;color:var(--tx2);line-height:1.8}
+.notes li{margin-left:18px}
+.bar{height:6px;width:220px;border-radius:3px;background:var(--bg4);overflow:hidden}.bar i{display:block;height:100%;width:64%;background:var(--ac)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+var q=new URLSearchParams(location.search),V=q.get('v')||'home';
+document.documentElement.dataset.theme=q.get('t')||'dark';
+var I={
+ home:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 9l7-6 7 6v8H12v-5H8v5H3z"/></svg>',
+ apps:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>',
+ file:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4"/></svg>',
+ team:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="3"/><circle cx="14" cy="8" r="2.4"/><path d="M2 17c0-3 2.4-5 5-5s5 2 5 5M12 16.5c.3-2 1.6-3.5 3.5-3.5 1.6 0 2.5 1 2.5 2.5"/></svg>',
+ upd:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M16 10a6 6 0 1 1-2-4.5"/><path d="M16 3v4h-4"/></svg>',
+ bell:'<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 2h-13z"/><path d="M8 18h4"/></svg>',
+ srch:'<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg>'
+};
+function nav(on){
+ var it=[['home','ホーム'],['apps','アプリ'],['file','プロジェクト'],['team','チーム'],['upd','更新']];
+ return '<div class="nav">'+it.map(function(x){return '<div class="ni'+(x[0]===on?' on':'')+'">'+I[x[0]]+x[1]+(x[0]==='upd'?'<span class="n">1</span>':'')+'</div>';}).join('')+
+ '<div class="nh">アプリ</div><div class="na"><i class="ico m">M</i>Matsuko Editor</div><div class="na"><i class="ico s">S</i>Scenario Writer</div><div class="grow"></div><div class="ver">版 0.32.1</div></div>';
+}
+var topbar='<div class="top"><div class="logo"><i class="ico p" style="width:28px;height:28px;border-radius:7px">P</i>Yahibo Portal</div><div class="srch">'+I.srch+'アプリ・プロジェクトを検索</div><div class="ib" title="お知らせ">'+I.bell+'<span class="bd"></span></div><div class="av">佐</div></div>';
+var main='';
+if(V==='home'){
+ var app=function(c,l,n,d){return '<div class="app"><div class="hd"><i class="ico '+c+'">'+l+'</i><div><div class="nm">'+n+'</div><div class="ds">'+d+'</div></div></div><div class="ft"><span class="st"><i></i>0.32.1・最新</span><span class="b pri">開く</span></div></div>';};
+ var files=[['M','m','地元商店街 密着ドキュメント','今日 22:31',62,'linear-gradient(135deg,#2c4c7a,#16263f)'],['S','s','地元商店街 密着ドキュメント','今日 21:05',40,'linear-gradient(135deg,#e9e9ee,#cfcfd8)'],['S','s','文化祭 PR 動画','昨日 18:40',15,'linear-gradient(135deg,#efe9df,#d6cdbd)'],['M','m','部活紹介 2026','12/3',100,'linear-gradient(135deg,#5a3f73,#2a1d38)'],['M','m','卒業式 記録','11/28',88,'linear-gradient(135deg,#2f5f52,#163029)']];
+ main='<h1>ホーム</h1>'+
+ '<div class="sec" style="margin-top:0"><h2>アプリ</h2></div><div class="apps">'+app('m','M','Matsuko Editor','動画編集')+app('s','S','Scenario Writer','企画書・構成・絵コンテ・台本')+
+ '<div class="app" style="border-style:dashed;background:transparent;align-items:center;justify-content:center;color:var(--mu)"><div style="display:flex;align-items:center;gap:10px"><i class="ico p" style="width:32px;height:32px;border-radius:8px;font-size:15px">↑</i><div><div style="color:var(--tx);font-weight:500">新しい版があります</div><div style="font-size:12px">0.33.0</div></div><span class="b" style="margin-left:12px">更新</span></div></div></div>'+
+ '<div class="sec"><h2>最近のプロジェクト</h2><div class="seg"><span class="on">すべて</span><span>Matsuko Editor</span><span>Scenario Writer</span></div><span class="lk">すべて表示</span></div>'+
+ '<div class="files">'+files.map(function(f){return '<div class="file"><div class="th" style="background:'+f[5]+'"><i class="ico '+f[1]+'">'+f[0]+'</i><span class="pg"><i style="width:'+f[4]+'%"></i></span></div><div class="nm">'+f[2]+'</div><div class="mt">'+f[3]+'・'+f[4]+'%</div></div>';}).join('')+'</div>';
+}
+if(V==='update'){
+ main='<h1>更新</h1><div class="hero"><i class="ico p" style="width:48px;height:48px;border-radius:11px;font-size:22px">↑</i><div class="grow"><div class="t">0.33.0 があります</div><div class="ds">3 つのアプリがまとめて新しくなります</div></div><span class="b pri">すべて更新</span></div>'+
+ '<div class="page-upd"><div class="card">'+[['m','M','Matsuko Editor','0.32.1 → 0.33.0'],['s','S','Scenario Writer','0.32.1 → 0.33.0'],['p','P','Yahibo Portal','0.32.1 → 0.33.0']].map(function(a){return '<div class="urow"><i class="ico '+a[0]+'">'+a[1]+'</i><div class="grow"><div class="nm">'+a[2]+'</div><div class="ds">'+a[3]+'</div></div><span class="chip" style="background:var(--sel);color:var(--ac)">更新があります</span></div>';}).join('')+'</div>'+
+ '<div class="sec"><h2>0.33.0 の内容</h2></div><div class="card notes"><ul><li>Scenario Writer の色づかいを Matsuko Editor に合わせました</li><li>Yahibo Portal の画面を新しくしました</li><li>そのほかの細かい修正</li></ul></div>'+
+ '<div class="sec"><h2>更新中の例</h2></div><div class="card" style="padding:16px 20px;display:flex;align-items:center;gap:16px"><span>ダウンロード中</span><span class="bar"><i></i></span><span class="mu" style="color:var(--mu)">64%</span></div></div>';
+}
+document.getElementById('app').innerHTML=topbar+'<div class="body">'+nav(V)+'<div class="main">'+main+'</div></div>';
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+/* Scenario Writer の色を Matsuko Editor（apps/editor/src/ui/styles.css）に合わせる案。配置・大きさは変えない */
+:root,[data-theme="dark"]{--bg:#141414;--p:#1c1c1c;--bar:#232323;--ln:#303030;--tx:#ebebeb;--mu:#a2a2a2;--ac:#378ef0;--ok:#33ab84;--wn:#f29423;--bd:#5a5a5a;
+  --sel:color-mix(in srgb,#378ef0 24%,#1c1c1c);--th:#2a2a2a;--lb:#4b9cf5;--okb:color-mix(in srgb,#33ab84 20%,#1c1c1c);--wnb:color-mix(in srgb,#f29423 20%,#1c1c1c);
+  --chip:#333333;--chipt:#c8c8c8;--er:#ec5b62;--fld:#141414;--erb:color-mix(in srgb,#ec5b62 20%,#1c1c1c)}
+[data-theme="light"]{--bg:#eeeeee;--p:#f5f5f5;--bar:#e6e6e6;--ln:#e1e1e1;--tx:#2c2c2c;--mu:#6e6e6e;--ac:#1473e6;--ok:#1f7f5f;--wn:#b45a08;--bd:#b3b3b3;
+  --sel:color-mix(in srgb,#1473e6 16%,#f5f5f5);--th:#eeeeee;--lb:#0d66d0;--okb:color-mix(in srgb,#1f7f5f 14%,#f5f5f5);--wnb:color-mix(in srgb,#b45a08 14%,#f5f5f5);
+  --chip:#e1e1e1;--chipt:#4b4b4b;--er:#c9252d;--fld:#ffffff;--erb:color-mix(in srgb,#c9252d 14%,#f5f5f5)}
+body{font-family:"Noto Sans JP","Yu Gothic",sans-serif}
