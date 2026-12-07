@@ -1,0 +1,89 @@
+# Scenario Writer のデスクトップ版と Yahibo Portal（同梱の計画）
+
+Matsuko Editor のインストーラーで、次の 3 つを一度にインストールできるようにする。
+
+| アプリ | 役割 |
+|---|---|
+| Matsuko Editor | 動画編集（今までどおり） |
+| Scenario Writer | 企画書・構成・絵コンテ・台本を書く。チームで共有する |
+| Yahibo Portal | 管理アプリ。アプリの起動と更新、チームとプロジェクトの管理 |
+
+イメージ図は `docs/mockups/suite/`（`mock.html` と各画面の PNG）。
+
+## 決めたこと
+
+- Yahibo Portal は新しく作る。役割は「アプリの起動と更新」と「チームとプロジェクトの管理」。
+- Scenario Writer のデスクトップ版のデータは、ブラウザ版と同じ Cloudflare（Pages Functions ＋ D1）で共有する。つながらないときは手元に保存し、つながったら送る。
+
+## 作り（案）
+
+### 1 つのプログラムで 3 つのアプリ
+
+- 3 つは、Matsuko Editor と同じ 1 つのプログラム（Tauri）にまとめ、起動するときの引数で分ける。
+  - `Matsuko Editor.exe`：動画編集
+  - `Matsuko Editor.exe --app=scenario`：Scenario Writer
+  - `Matsuko Editor.exe --app=portal`：Yahibo Portal
+- アプリごとに窓・タスクバーのアイコン・名前を変える。同じアプリを 2 回起動したときは、開いている窓を前に出す。
+- まとめる理由：
+  - インストーラーが 1 つで済み、大きさもほとんど増えない（WebView と Rust の部分を共有するため）。
+  - 自動更新が 1 回で 3 つとも新しくなる。今の更新の仕組み（`latest.json`・署名）をそのまま使える。
+  - 版の番号が 1 つなので、アプリどうしで形が合わなくなることがない。
+- Scenario Writer の画面は、MatsukoEditor の `src/yahibo-scenario-writer.html` をアプリの中に入れて使う（ネットにつながらなくても開ける）。
+- Portal の画面は、Matsuko Editor と同じ書き方（`apps/editor/src/portal/`）で新しく作る。
+
+### インストーラー
+
+| OS | すること |
+|---|---|
+| Windows（NSIS） | スタートメニューに 3 つ、デスクトップに 3 つのショートカットを作る（引数つき）。インストールの最後の画面で、どれをデスクトップに置くか選べる。削除のときは 3 つとも消す |
+| Mac（dmg） | `Matsuko Editor.app` のほかに、`Scenario Writer.app` と `Yahibo Portal.app` を入れる。2 つは小さな起動用のアプリで、`Matsuko Editor.app` を引数つきで開く |
+| Linux（deb） | 3 つの `.desktop`（アプリの一覧に出る項目）を入れる |
+| Linux（AppImage） | 1 つのファイルのまま。起動すると Portal が開き、そこからほかの 2 つを開く |
+
+- インストーラーの名前は今のまま（`Matsuko-Editor_X.Y.Z_…`）にして、今入れている人の自動更新が続くようにする。
+
+### Yahibo Portal
+
+- **ホーム**：Matsuko Editor・Scenario Writer を開くボタン、最近のプロジェクト、版と更新。
+- **更新**：3 つの版（同じ番号）、更新の確認・インストール。更新するときは、開いているアプリを閉じるよう知らせる。
+- **チーム**：
+  - サーバー（Cloudflare Pages のアドレス）につなぐ。
+  - プロジェクトの一覧・作成・削除。
+  - メンバーと役割、招待コードの発行。
+- **設定**：起動したときに Portal を開く、言語（日本語）。
+
+### サーバー（Yahibo-Scenario-Writer の Functions）の変更
+
+- **複数のプロジェクト**：今は 1 つの公開先で 1 つ。これをプロジェクトごとに分ける。
+  - 保存の場所を `projects/{id}/…` にする。
+  - 今あるデータは、最初のプロジェクトとして引き継ぐ。
+- **デスクトップ版から使えるようにする**：アプリの中からの通信を受け付ける（CORS で `tauri://localhost` と `http://tauri.localhost` を許す）。
+- **人の見分け**：今のブラウザごとの鍵をそのまま使い、アプリの中に保存する。
+  - Portal と Scenario Writer は同じ鍵を使うので、同じ人になる。
+  - 別の端末から同じ人として使う方法（引き継ぎのコード）は、あとの段階で考える。
+- **手元への保存**：つながらないときの変更はアプリのデータのフォルダーに置き、つながったら順に送る。
+  - 同じ部分を 2 人が変えていたときは、あとから送ったほうが勝つ（今のブラウザ版と同じ）。
+  - 負けたほうの内容は「変更履歴」から戻せるようにする。
+
+### Matsuko Editor とのつながり（あとの段階）
+
+- Matsuko Editor の台本ページで、Scenario Writer のプロジェクトを選んで台本を取り込む。今は `.swdx` ファイルで取り込んでいる（`core/swdx.ts`）。
+- 台本を直したら、Matsuko Editor の台本ページに「更新があります」と出す（今の `.swdx` の再読み込みと同じ形）。
+
+## 段階
+
+| 段階 | 内容 | 確かめ方 |
+|---|---|---|
+| S1 | 1 つのプログラムで 3 つのアプリ：`--app` の引数、窓の名前・アイコン、二重起動のとき前に出す。Scenario Writer の HTML を同梱し、手元だけで動く | Linux の CI ・ブラウザでの確認、Windows・Mac の実機 |
+| S2 | インストーラー：Windows のショートカット、Mac の起動用アプリ、Linux の .desktop。削除のときに消す | Release のファイルを実機でインストール・削除 |
+| S3 | Portal のホームと更新 | 更新の知らせ（古い版から新しい版へ） |
+| S4 | サーバー：複数のプロジェクト、CORS、今のデータの引き継ぎ | wrangler と D1 で、ローカルで試す |
+| S5 | Portal のチームとプロジェクトの管理 | 2 つの端末で、作成・招待・役割の変更 |
+| S6 | Scenario Writer のデスクトップ版の共有と、手元への保存（つながらないとき） | ネットを切って変更し、つないで届くこと |
+| S7 | Matsuko Editor の台本ページから、Scenario Writer のプロジェクトを取り込む | 台本の取り込みと更新の知らせ |
+
+## まだ決めていないこと
+
+- アイコン：Scenario Writer と Yahibo Portal のアイコン（イメージ図では仮の形）。
+- Portal を「起動したときに開く」の初期値（案：オフ。Matsuko Editor を開く人が多いため）。
+- サーバーのアドレス：Portal に最初から入れておくか（案：今の Cloudflare Pages のアドレスを最初から入れ、変えられるようにする）。
