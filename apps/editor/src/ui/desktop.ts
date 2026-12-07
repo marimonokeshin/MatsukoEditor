@@ -158,7 +158,9 @@ export function watchPackageProgress(){if(!HOST||!HOST.project.onPackageProgress
   if(!PKG)return;if(!progressOn())progressShow(p.phase==='save'?'プロジェクトを保存しています':'プロジェクトを開いています');
   progressSet(p.total?p.done/p.total:1,p.name?p.name+'（'+bytes(p.done)+'／'+bytes(p.total)+'）':'仕上げています…');});}
 /** OS から開くように頼まれた .matsuko があれば開く（あれば true） */
-export function openPending(){return HOST.project.takePending().then(function(p){if(p){unpackProject(p);return true;}return false;}).catch(function(){return false;});}
+export function openPending(){return HOST.project.takePending().then(function(p){if(p){unpackProject(p);return true;}
+  /* Yahibo Portal の「最近のプロジェクト」から開くように頼まれたとき */
+  return HOST.project.takePortal().then(function(dir){if(!dir)return false;if(HOST.project.current&&HOST.project.current.dir===dir)return true;openProject(function(){return HOST.project.openRecent(dir);});return true;});}).catch(function(){return false;});}
 
 /* ---------- 閉じるとき：プロジェクトファイルに保存していない変更があれば聞く ----------
    変更は作業用のフォルダーに自動で残っている（最近使ったプロジェクトから開ける）が、.matsuko には「保存」するまで入らない */

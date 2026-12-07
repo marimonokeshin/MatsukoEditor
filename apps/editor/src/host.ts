@@ -102,6 +102,8 @@ export interface Host {
     unpack(path: string | null): Promise<Opened | null>;
     /** OS から開くように頼まれた .matsuko（なければ null） */
     takePending(): Promise<string | null>;
+    /** Yahibo Portal から開くように頼まれたプロジェクトのフォルダー（なければ null） */
+    takePortal(): Promise<string | null>;
     /** OS から .matsuko を開くように頼まれたとき（アプリを開いている間） */
     onOpenPackage(fn: () => void): Promise<UnlistenFn>;
     /** プロジェクトファイルを保存する・開くときの進み具合（phase：save・open、done・total：バイト数、name：いまのファイル） */
@@ -307,6 +309,7 @@ const host: Host = {
     pack: (project, dest) => invoke<string | null>('project_pack', { project, dest }),
     unpack: (path) => invoke<Opened | null>('project_unpack', { path }).then((o) => (o ? keep(o) : null)),
     takePending: () => invoke<string | null>('project_take_pending'),
+    takePortal: () => invoke<string | null>('app_take_project'),
     onOpenPackage: (fn) => listen('open-package', () => fn()),
     onPackageProgress: (fn) => listen<{ phase: string; done: number; total: number; name: string }>('package-progress', (e) => fn(e.payload)),
   },

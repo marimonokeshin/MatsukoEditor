@@ -76,7 +76,7 @@ Matsuko Editor のインストーラーで、次の 3 つを一度にインス�
 |---|---|---|
 | S1（済） | 1 つのプログラムで 3 つのアプリ：`--app` の引数、窓の名前・アイコン、二重起動のとき前に出す。Scenario Writer の HTML を同梱し、手元だけで動く | Linux の CI ・ブラウザでの確認、Windows・Mac の実機 |
 | S2（済） | インストーラー：Windows のショートカット、Mac の起動用アプリ、Linux の .desktop。削除のときに消す | Release のファイルを実機でインストール・削除 |
-| S3 | Portal のホームと更新 | 更新の知らせ（古い版から新しい版へ） |
+| S3（済） | Portal のホームと更新 | 更新の知らせ（古い版から新しい版へ） |
 | S4 | サーバー：複数のプロジェクト、CORS、今のデータの引き継ぎ | wrangler と D1 で、ローカルで試す |
 | S5 | Portal のチームとプロジェクトの管理 | 2 つの端末で、作成・招待・役割の変更 |
 | S6 | Scenario Writer のデスクトップ版の共有と、手元への保存（つながらないとき） | ネットを切って変更し、つないで届くこと |
@@ -98,6 +98,16 @@ Matsuko Editor のインストーラーで、次の 3 つを一度にインス�
 - Linux（deb）：`src-tauri/linux/matsuko-*.desktop` を `/usr/share/applications/` に入れる
 - Linux（AppImage）：引数がなければ Yahibo Portal を開く（`apps::at_start`）
 - アイコンは、まだ 3 つとも Matsuko Editor のもの
+
+## 段階 S3 でしたこと
+
+- Portal（`src/portal/`）：ページは「ホーム」と「更新」
+  - ホーム：アプリを開く、最近のプロジェクト（Matsuko Editor の最近のプロジェクトと、Scenario Writer のデスクトップ版のプロジェクト。新しい順に 8 つ）、更新
+  - Matsuko Editor のプロジェクトを押すと、エディターの窓を開いてそのプロジェクトを開く（`app_open_project` → 画面が `app_take_project` で受け取る。保存していない変更があるときの確認は、今までの「開く」と同じ）
+  - Scenario Writer のプロジェクトは、localStorage の `yswd:sections/plan`・`sections/scenes` から番組名・進捗・更新の時刻を読む（`src/portal/recent.ts`、テストつき）
+  - 更新：開いたときに確認し、新しい版があれば「更新」に印を出す。変更点、確認の窓（3 つとも閉じて再起動）、進み具合
+- `project_recent` に、プロジェクトのファイルを最後に変えた時刻（`mt`）を足した
+- 「チーム」「設定」のページは、S5 などで足す
 
 ## まだ決めていないこと
 

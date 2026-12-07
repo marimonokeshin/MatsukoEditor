@@ -6,7 +6,11 @@
 //! 2 回目に起動したときは、動いているほうに引数を渡して、その窓を前に出す（tauri-plugin-single-instance）
 
 use std::ffi::OsString;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+
+/// Portal から開くように頼まれた Matsuko Editor のプロジェクト（フォルダー）
+static PENDING_DIR: Mutex<Option<String>> = Mutex::new(None);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -133,6 +137,22 @@ pub fn second_launch(app: &AppHandle, args: Vec<String>) {
 pub fn app_open(app: AppHandle, name: String) -> Result<(), String> {
     let k = Kind::parse(&name).ok_or("知らないアプリです")?;
     open(&app, k)
+}
+
+/// Portal から：最近のプロジェクトを Matsuko Editor で開く。
+/// エディターの窓が今できたときは、画面の準備ができてから app_take_project で受け取る
+#[tauri::command]
+pub fn app_open_project(app: AppHandle, dir: String) -> Result<(), String> {
+    *PENDING_DIR.lock().unwrap() = Some(dir);
+    open(&app, Kind::Editor)?;
+    let _ = app.emit_to("main", "open-package", ());
+    Ok(())
+}
+
+/// エディターから：Portal に頼まれたプロジェクト（なければ None）
+#[tauri::command]
+pub fn app_take_project() -> Option<String> {
+    PENDING_DIR.lock().unwrap().take()
 }
 
 /// 画面から：版の番号

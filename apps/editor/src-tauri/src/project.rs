@@ -216,7 +216,15 @@ pub fn project_recent(app: AppHandle) -> Vec<Value> {
     read_recent(&app)
         .into_iter()
         .filter(|d| d.join(PROJECT_FILE).is_file())
-        .map(|d| json!({"dir": d.to_string_lossy(), "name": project_name(&d, None)}))
+        .map(|d| {
+            // mt：プロジェクトのファイルを最後に変えた時刻（ミリ秒。Yahibo Portal の一覧に出す）
+            let mt = std::fs::metadata(d.join(PROJECT_FILE))
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|t| t.as_millis() as u64);
+            json!({"dir": d.to_string_lossy(), "name": project_name(&d, None), "mt": mt})
+        })
         .collect()
 }
 
