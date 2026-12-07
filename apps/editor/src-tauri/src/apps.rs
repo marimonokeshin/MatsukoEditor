@@ -316,6 +316,31 @@ pub fn app_take_project() -> Option<String> {
     PENDING_DIR.lock().unwrap().take()
 }
 
+/// Web 版のアプリ（Yahibo Portal の「Web 版」に出すもの）。ここにあるアドレスだけを開く
+pub const WEB_APPS: [&str; 2] = [
+    "https://matsuko-editor.pages.dev/",
+    "https://yahibo-scenario-writer.pages.dev/",
+];
+
+/// Portal から：Web 版のアプリを、いつものブラウザーで開く
+#[tauri::command]
+pub fn app_open_web(url: String) -> Result<(), String> {
+    if !WEB_APPS.contains(&url.as_str()) {
+        return Err("開けないアドレスです".into());
+    }
+    let r = if cfg!(target_os = "windows") {
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", &url])
+            .spawn()
+    } else if cfg!(target_os = "macos") {
+        std::process::Command::new("open").arg(&url).spawn()
+    } else {
+        std::process::Command::new("xdg-open").arg(&url).spawn()
+    };
+    r.map(|_| ())
+        .map_err(|e| format!("ブラウザーを開けませんでした：{e}"))
+}
+
 /// 画面から：版の番号
 #[tauri::command]
 pub fn app_version(app: AppHandle) -> String {

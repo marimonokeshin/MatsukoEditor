@@ -121,6 +121,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             apps::app_open,
+            apps::app_open_web,
             apps::app_version,
             apps::app_open_project,
             apps::app_take_project,

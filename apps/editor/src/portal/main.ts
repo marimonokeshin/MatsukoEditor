@@ -1,23 +1,33 @@
 // Yahibo Portal（docs/suite-plan.md）
 // S1：アプリを開くホームと版の表示。S3：最近のプロジェクト、更新の確認とインストール
+// 形は Creative Cloud 風（docs/mockups/suite-design/portal.html）。アプリはデスクトップ版と Web 版に分ける
 import '@fontsource-variable/noto-sans-jp';
 import './portal.css';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { scenarioProjects, type Recent } from './recent';
 
-type Page = 'home' | 'update';
+type Page = 'home' | 'apps' | 'projects' | 'update';
 interface Avail { version: string; notes?: string | null; date?: string | null }
 const st = {
   page: 'home' as Page,
   ver: '—',
-  upd: { enabled: false, state: 'idle' as 'idle' | 'checking' | 'none' | 'found' | 'error' | 'installing', found: null as Avail | null, err: '', p: 0, notes: false, ask: false },
+  q: '',
+  only: '' as '' | 'editor' | 'scenario',
+  upd: { enabled: false, state: 'idle' as 'idle' | 'checking' | 'none' | 'found' | 'error' | 'installing', found: null as Avail | null, err: '', p: 0, ask: false },
   recent: [] as Recent[],
 };
 
-const APPS = [
+interface App { id: string; name: string; sub: string; mark: string; cls: string; url?: string }
+/** デスクトップ版（このパソコンに入っているもの） */
+const DESK: App[] = [
   { id: 'editor', name: 'Matsuko Editor', sub: '動画編集', mark: 'M', cls: 'me' },
   { id: 'scenario', name: 'Scenario Writer', sub: '企画書・構成・絵コンテ・台本', mark: 'S', cls: 'sw' },
+];
+/** Web 版（ブラウザーで開くもの。アドレスは src-tauri/src/apps.rs の WEB_APPS と同じ） */
+const WEB: App[] = [
+  { id: 'editor-web', name: 'Matsuko Editor', sub: '動画編集（Web 版）', mark: 'M', cls: 'me', url: 'https://matsuko-editor.pages.dev/' },
+  { id: 'scenario-web', name: 'Scenario Writer', sub: 'チームで共有（Web 版）', mark: 'S', cls: 'sw', url: 'https://yahibo-scenario-writer.pages.dev/' },
 ];
 
 export function h(s: string): string {
@@ -36,47 +46,96 @@ export function when(ms: number | null | undefined, now = Date.now()): string {
   return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
 }
 
-function progress(r: Recent): string {
-  if (r.pct == null) return '<span class="mu">—</span>';
-  const cls = r.pct >= 100 ? 'ok' : r.pct > 0 ? 'wn' : '';
-  const t = r.pct >= 100 ? '完了' : r.pct > 0 ? '作業中 ' + r.pct + '%' : '未着手';
-  return '<span class="pill ' + cls + '">' + t + '</span>';
+/** プロジェクトのサムネイルの色（名前から決める） */
+export function thumb(name: string, app: Recent['app']): string {
+  if (app === 'scenario') return 'linear-gradient(135deg,#ecebf0,#cfcfd8)';
+  let x = 0;
+  for (const c of name) x = (x * 31 + c.charCodeAt(0)) >>> 0;
+  const hue = [214, 262, 160, 24, 190, 330][x % 6];
+  return 'linear-gradient(135deg,hsl(' + hue + ' 42% 34%),hsl(' + hue + ' 46% 16%))';
 }
 
-function updCard(): string {
-  const u = st.upd;
-  if (!u.enabled) return '<div class="upd"><span class="lg po">↑</span><div class="tx"><b>更新の確認はできません</b><div class="mu">今の版：' + h(st.ver) + '</div></div></div>';
-  let title = '', sub = '今の版：' + h(st.ver) + '（Matsuko Editor・Scenario Writer・Yahibo Portal）', btns = '';
-  if (u.state === 'checking') title = '確認中…';
-  else if (u.state === 'none') { title = '最新の版です'; btns = '<button class="b" data-a="check">もう一度確認</button>'; }
-  else if (u.state === 'error') { title = '確認できませんでした'; sub = h(u.err); btns = '<button class="b" data-a="check">もう一度確認</button>'; }
-  else if (u.state === 'found' && u.found) {
-    title = 'Alpha ' + h(u.found.version) + ' があります';
-    btns = (u.found.notes ? '<button class="b" data-a="notes" aria-expanded="' + u.notes + '">変更点</button>' : '') + '<button class="b pri" data-a="install">更新する</button>';
-  } else if (u.state === 'installing') {
-    title = '更新しています… ' + Math.round(u.p * 100) + '%';
-    btns = '<span class="prog" role="progressbar" aria-label="更新の進み具合" aria-valuenow="' + Math.round(u.p * 100) + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + Math.round(u.p * 100) + '%"></i></span>';
-  } else { title = '更新'; btns = '<button class="b" data-a="check">確認</button>'; }
-  const notes = u.state === 'found' && u.notes && u.found?.notes ? '<pre class="notes">' + h(u.found.notes) + '</pre>' : '';
-  return '<div class="upd"><span class="lg po">↑</span><div class="tx"><b>' + title + '</b><div class="mu">' + sub + '</div></div>' + btns + '</div>' + notes;
+const ICON: Record<string, string> = {
+  home: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H12v-5H8v5H3z"/></svg>',
+  apps: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>',
+  projects: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4"/></svg>',
+  update: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5"/><path d="M16 3v4h-4"/></svg>',
+  search: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg>',
+};
+
+const hit = (s: string) => !st.q || s.toLowerCase().includes(st.q.toLowerCase());
+const found = () => st.upd.state === 'found' && st.upd.found;
+
+function appCard(a: App): string {
+  const web = !!a.url;
+  const stat = web
+    ? '<span class="st" title="' + h(a.url || '') + '">' + h((a.url || '').replace(/^https:\/\/|\/$/g, '')) + '</span>'
+    : found() ? '<span class="st up"><i></i>' + h(st.ver) + '・更新があります</span>' : '<span class="st"><i></i>' + h(st.ver) + (st.upd.state === 'none' ? '・最新' : '') + '</span>';
+  return '<div class="app"><div class="hd"><span class="lg l ' + a.cls + (web ? ' web' : '') + '">' + a.mark + '</span><div class="grow"><div class="nm">' + h(a.name) + '</div><div class="ds">' + h(a.sub) + '</div></div></div>' +
+    '<div class="ft">' + stat + '<button class="b' + (web ? '' : ' pri') + '" ' + (web ? 'data-web="' + h(a.url || '') + '"' : 'data-open="' + a.id + '"') + ' aria-label="' + h(a.name + (web ? '（Web 版）' : '')) + ' を開く">開く</button></div></div>';
+}
+
+function updNote(): string {
+  if (!found()) return '';
+  return '<div class="app note"><span class="lg po">↑</span><div><div style="font-weight:500">新しい版があります</div><div class="mu" style="font-size:12px">' + h(st.upd.found?.version || '') + '</div></div><button class="b" data-go="update" style="margin-left:12px">更新</button></div>';
+}
+
+function appSection(title: string, cat: string, list: App[], extra = ''): string {
+  const xs = list.filter((a) => hit(a.name + a.sub));
+  if (!xs.length && !extra) return '';
+  return '<div class="sec"><h2>' + title + '</h2><span class="cat">' + cat + '</span></div><div class="apps">' + xs.map(appCard).join('') + extra + '</div>';
+}
+
+function files(max: number): string {
+  const xs = st.recent.filter((r) => (!st.only || r.app === st.only) && hit(r.name));
+  if (!xs.length) return '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
+  return '<div class="files">' + xs.slice(0, max).map((r) => {
+    const i = st.recent.indexOf(r), ed = r.app === 'editor';
+    return '<button class="file" data-r="' + i + '" title="' + h(ed ? r.dir || r.name : r.name) + '"><div class="th" style="background:' + thumb(r.name, r.app) + '"><span class="lg ' + (ed ? 'me' : 'sw') + '">' + (ed ? 'M' : 'S') + '</span>' +
+      (r.pct != null ? '<span class="pg"><i style="width:' + r.pct + '%"></i></span>' : '') + '</div><div class="nm">' + h(r.name) + '</div><div class="mt">' + (ed ? 'Matsuko Editor' : 'Scenario Writer') + '・' + when(r.mt) + (r.pct != null ? '・' + r.pct + '%' : '') + '</div></button>';
+  }).join('') + '</div>';
+}
+
+function seg(): string {
+  const b = (v: typeof st.only, t: string) => '<button data-only="' + v + '" aria-pressed="' + (st.only === v) + '">' + t + '</button>';
+  return '<div class="seg" role="group" aria-label="アプリで絞り込む">' + b('', 'すべて') + b('editor', 'Matsuko Editor') + b('scenario', 'Scenario Writer') + '</div>';
 }
 
 function home(): string {
-  const rows = st.recent.slice(0, 8).map((r, i) =>
-    '<button class="lr" data-r="' + i + '" title="' + h(r.app === 'editor' ? r.dir || r.name : r.name) + '"><span class="lg s ' + (r.app === 'editor' ? 'me' : 'sw') + '">' + (r.app === 'editor' ? 'M' : 'S') + '</span><span class="nm">' + h(r.name) + '</span><span>' + (r.app === 'editor' ? 'Matsuko Editor' : 'Scenario Writer') + '</span><span class="mu">' + when(r.mt) + '</span><span>' + progress(r) + '</span></button>').join('');
-  return '<h1>ホーム</h1><div class="cards">' +
-    APPS.map((a) =>
-      '<div class="card"><span class="big ' + a.cls + '">' + a.mark + '</span><div class="tx"><b>' + h(a.name) + '</b><div class="mu">' + h(a.sub) + '</div></div>' +
-      '<button class="b pri" data-open="' + a.id + '" aria-label="' + h(a.name) + ' を開く">開く</button></div>').join('') +
-    '</div><h2>最近のプロジェクト</h2><div class="list"><div class="lr h"><span></span><span>名前</span><span>アプリ</span><span>更新</span><span>進捗</span></div>' +
-    (rows || '<div class="empty mu">まだありません</div>') + '</div><h2>更新</h2>' + updCard();
+  return '<h1>ホーム</h1>' +
+    appSection('アプリ', 'デスクトップ版', DESK, updNote()) +
+    appSection('Web 版', 'ブラウザーで開く', WEB) +
+    '<div class="sec"><h2>最近のプロジェクト</h2>' + seg() + '<button class="lk" data-go="projects">すべて表示</button></div>' + files(10);
+}
+
+function apps(): string {
+  return '<h1>アプリ</h1>' + appSection('デスクトップ版', 'このパソコンに入っているアプリ', DESK, updNote()) + appSection('Web 版', 'ブラウザーで開く', WEB);
+}
+
+function projects(): string {
+  return '<h1>プロジェクト</h1><div class="sec">' + seg() + '</div>' + files(200);
 }
 
 function update(): string {
-  return '<h1>更新</h1>' + updCard() +
-    '<h2>入っているアプリ</h2><div class="list"><div class="lr h v"><span></span><span>アプリ</span><span>版</span></div>' +
-    [['me', 'M', 'Matsuko Editor'], ['sw', 'S', 'Scenario Writer'], ['po', 'P', 'Yahibo Portal']].map((a) =>
-      '<div class="lr v"><span class="lg s ' + a[0] + '">' + a[1] + '</span><span>' + a[2] + '</span><span>' + h(st.ver) + '</span></div>').join('') + '</div>';
+  const u = st.upd;
+  let t = '', ds = '今の版：' + h(st.ver), btn = '';
+  if (!u.enabled) t = '更新の確認はできません';
+  else if (u.state === 'checking') t = '確認中…';
+  else if (u.state === 'none') { t = '最新の版です'; btn = '<button class="b" data-a="check">もう一度確認</button>'; }
+  else if (u.state === 'error') { t = '確認できませんでした'; ds = h(u.err); btn = '<button class="b" data-a="check">もう一度確認</button>'; }
+  else if (u.state === 'found' && u.found) { t = 'Alpha ' + h(u.found.version) + ' があります'; ds = '3 つのアプリがまとめて新しくなります'; btn = '<button class="b pri" data-a="install">すべて更新</button>'; }
+  else if (u.state === 'installing') {
+    const p = Math.round(u.p * 100);
+    t = '更新しています… ' + p + '%';
+    btn = '<span class="prog" role="progressbar" aria-label="更新の進み具合" aria-valuenow="' + p + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + p + '%"></i></span>';
+  } else { t = '更新'; btn = '<button class="b" data-a="check">確認</button>'; }
+  const next = u.state === 'found' && u.found ? h(st.ver) + ' → ' + h(u.found.version) : h(st.ver);
+  const chip = u.state === 'found' ? '<span class="chip up">更新があります</span>' : u.state === 'none' ? '<span class="chip">最新</span>' : '';
+  const rows = [['me', 'M', 'Matsuko Editor'], ['sw', 'S', 'Scenario Writer'], ['po', 'P', 'Yahibo Portal']].map((a) =>
+    '<div class="urow"><span class="lg l ' + a[0] + '" style="width:40px;height:40px;font-size:20px">' + a[1] + '</span><div class="grow"><div class="nm">' + a[2] + '</div><div class="ds">' + next + '</div></div>' + chip + '</div>').join('');
+  const notes = u.state === 'found' && u.found?.notes ? '<div class="sec"><h2>' + h(u.found.version) + ' の内容</h2></div><pre class="card notes">' + h(u.found.notes) + '</pre>' : '';
+  return '<h1>更新</h1><div class="hero"><span class="lg l po">↑</span><div class="grow"><div class="t">' + t + '</div><div class="ds">' + ds + '</div></div>' + btn + '</div>' +
+    '<div class="sec"><h2>入っているアプリ</h2></div><div class="card">' + rows + '</div>' + notes;
 }
 
 function ask(): string {
@@ -88,11 +147,17 @@ function ask(): string {
 
 function render(): void {
   const app = document.getElementById('app') as HTMLElement;
-  const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + t + (id === 'update' && st.upd.state === 'found' ? ' <span class="dot" aria-label="新しい版があります"></span>' : '') + '</button>';
+  const had = document.activeElement?.id === 'q';
+  const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + t +
+    (id === 'update' && found() ? '<span class="n" aria-label="新しい版があります">1</span>' : '') + '</button>';
+  const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'projects' ? projects() : update();
   app.innerHTML =
-    '<nav class="nav"><div class="hd"><span class="lg po">P</span>Yahibo Portal</div>' + nav('home', 'ホーム') + nav('update', '更新') +
-    '<span class="sp"></span><div class="ver">版 ' + h(st.ver) + '</div></nav>' +
-    '<main class="cont">' + (st.page === 'home' ? home() : update()) + '</main>' + ask();
+    '<header class="top"><div class="hd"><span class="lg po">P</span>Yahibo Portal</div><label class="srch">' + ICON.search +
+    '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver">版 ' + h(st.ver) + '</div></header>' +
+    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + nav('update', '更新') +
+    '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +
+    '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask();
+  if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
 function check(): void {
@@ -115,11 +180,15 @@ document.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   const o = t.closest('[data-open]') as HTMLElement | null;
   if (o) { invoke('app_open', { name: o.dataset.open }).catch((x) => alert(String(x))); return; }
+  const w = t.closest('[data-web]') as HTMLElement | null;
+  if (w) { invoke('app_open_web', { url: w.dataset.web }).catch((x) => alert(String(x))); return; }
+  const f = t.closest('[data-only]') as HTMLElement | null;
+  if (f) { st.only = (f.dataset.only || '') as typeof st.only; render(); return; }
   const g = t.closest('[data-go]') as HTMLElement | null;
   if (g) { st.page = g.dataset.go as Page; render(); return; }
   const r = t.closest('[data-r]') as HTMLElement | null;
   if (r) {
-    const x = st.recent.slice(0, 8)[+(r.dataset.r || 0)];
+    const x = st.recent[+(r.dataset.r || 0)];
     if (!x) return;
     if (x.app === 'editor') invoke('app_open_project', { dir: x.dir }).catch((y) => alert(String(y)));
     else invoke('app_open', { name: 'scenario' }).catch((y) => alert(String(y)));
@@ -127,13 +196,16 @@ document.addEventListener('click', (e) => {
   }
   const a = (t.closest('[data-a]') as HTMLElement | null)?.dataset.a;
   if (a === 'check') check();
-  else if (a === 'notes') { st.upd.notes = !st.upd.notes; render(); }
   else if (a === 'install') { st.upd.ask = true; render(); (document.querySelector('[data-a="go"]') as HTMLElement | null)?.focus(); }
   else if (a === 'cancel') { st.upd.ask = false; render(); }
   else if (a === 'go') {
     st.upd.ask = false; st.upd.state = 'installing'; st.upd.p = 0; render();
     invoke('update_install').catch((x) => { st.upd.state = 'error'; st.upd.err = String(x); render(); });
   }
+});
+document.addEventListener('input', (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.id === 'q') { st.q = t.value; render(); }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.upd.ask) { st.upd.ask = false; render(); } });
 
