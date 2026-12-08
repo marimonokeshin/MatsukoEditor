@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/build-scenario.mjs",
     "tauri": "tauri",
-    "build:web": "tsc --noEmit && vite build -c vite.web.config.ts && node scripts/build-web.mjs",
+    "build:web": "tsc --noEmit && vite build -c vite.web.config.ts && node scripts/build-web.mjs && vite build -c vite.portal.config.ts && node scripts/build-portal.mjs",
     "test": "vitest run",
     "i18n": "node scripts/i18n-extract.mjs"
   },

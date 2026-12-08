@@ -1,0 +1,207 @@
+// Yahibo Portal の Web 版
+// - Scenario Writer の Web 版（Yahibo-Scenario-Writer）と同じサイトの /portal/ に置く前提。
+//   同じサイトなので、ログイン（localStorage の ysw.team）と API（../api/）を共有する
+// - アプリ：Web 版を開く。デスクトップ版はダウンロード
+// - プロジェクト：サーバーの Scenario Writer のプロジェクト。作る・招待コードで参加・開く
+import './portal.css';
+import './web.css';
+import { h, when, thumb, ICON } from './view';
+import { sortProjects, filterProjects, type WebProject } from './webdata';
+
+type Page = 'home' | 'apps' | 'projects';
+interface Id { pid: string; tok: string; name?: string; email?: string; ms?: boolean }
+interface Cfg { ok?: boolean; clientId?: string; ws?: boolean }
+
+const SW = new URL('../', location.href).href; // Scenario Writer（このサイトの直下）
+const API = new URL('../api/', location.href).href;
+const EDITOR = 'https://matsuko-editor.pages.dev/';
+const DOWNLOAD = 'https://github.com/marimonokeshin/MatsukoEditor/releases/latest';
+
+const st = {
+  page: 'home' as Page,
+  q: '',
+  srv: 'checking' as 'checking' | 'none' | 'ok',
+  cfg: {} as Cfg,
+  list: [] as WebProject[],
+  loading: false,
+  dlg: '' as '' | 'new' | 'join',
+  err: '',
+  busy: false,
+};
+
+function rnd(n: number): string {
+  const c = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(n);
+  crypto.getRandomValues(a);
+  let s = '';
+  for (let i = 0; i < n; i++) s += c[a[i] % c.length];
+  return s;
+}
+
+/* この端末の人（Scenario Writer の team.js と同じ保存場所） */
+function me(): Id {
+  let id: Id | null = null;
+  try { id = JSON.parse(localStorage.getItem('ysw.team') || 'null'); } catch { /* なし */ }
+  if (!id || !id.pid || !id.tok) {
+    id = { pid: 'u' + rnd(15), tok: rnd(32), name: '' };
+    try { localStorage.setItem('ysw.team', JSON.stringify(id)); } catch { /* 保存できない */ }
+  }
+  return id;
+}
+
+async function api<T>(path: string, body?: unknown): Promise<T> {
+  const id = me();
+  const o: RequestInit = { method: body ? 'POST' : 'GET', headers: { 'x-pid': id.pid, 'x-tok': id.tok }, cache: 'no-store' };
+  if (body) { (o.headers as Record<string, string>)['content-type'] = 'application/json'; o.body = JSON.stringify(body); }
+  const r = await fetch(API + path, o);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j as { error?: string }).error || 'HTTP ' + r.status);
+  return j as T;
+}
+
+interface App { name: string; sub: string; mark: string; cls: string; url: string; web: boolean }
+const WEB: App[] = [
+  { name: 'Scenario Writer', sub: '企画書・構成・絵コンテ・台本', mark: 'S', cls: 'sw', url: SW, web: true },
+  { name: 'Matsuko Editor', sub: '動画編集', mark: 'M', cls: 'me', url: EDITOR, web: true },
+];
+const DESK: App[] = [
+  { name: 'Matsuko Editor', sub: 'Windows・Mac・Linux（Scenario Writer・Yahibo Portal つき）', mark: 'M', cls: 'me', url: DOWNLOAD, web: false },
+];
+
+const hit = (s: string) => !st.q || s.toLowerCase().includes(st.q.toLowerCase());
+
+function appCard(a: App): string {
+  const host = a.url.replace(/^https?:\/\/|\/$/g, '');
+  return '<div class="app"><div class="hd"><span class="lg l ' + a.cls + (a.web ? ' web' : '') + '">' + a.mark + '</span><div class="grow"><div class="nm">' + h(a.name) + '</div><div class="ds">' + h(a.sub) + '</div></div></div>' +
+    '<div class="ft"><span class="st" title="' + h(a.url) + '">' + h(a.web ? host : 'GitHub') + '</span>' +
+    '<a class="b' + (a.web ? ' pri' : '') + '" href="' + h(a.url) + '"' + (a.url === SW ? '' : ' target="_blank" rel="noopener"') + ' aria-label="' + h(a.name + (a.web ? ' を開く' : ' をダウンロード')) + '">' + (a.web ? '開く' : 'ダウンロード') + '</a></div></div>';
+}
+
+function appSection(title: string, cat: string, list: App[]): string {
+  const xs = list.filter((a) => hit(a.name + a.sub));
+  if (!xs.length) return '';
+  return '<div class="sec"><h2>' + title + '</h2><span class="cat">' + cat + '</span></div><div class="apps">' + xs.map(appCard).join('') + '</div>';
+}
+
+function projActs(): string {
+  if (st.srv !== 'ok') return '';
+  return '<span class="acts"><button class="b" data-a="join">招待コードで参加</button><button class="b pri" data-a="new">新規プロジェクト</button></span>';
+}
+
+function files(max: number): string {
+  if (st.srv === 'checking' || st.loading && !st.list.length) return '<div class="empty">読み込み中…</div>';
+  if (st.srv === 'none') return '<div class="empty">サーバーにつながりません</div>';
+  const xs = filterProjects(st.list, st.q);
+  if (!xs.length) return '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
+  return '<div class="files">' + xs.slice(0, max).map((p) =>
+    '<a class="file" href="' + h(SW + '?p=' + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + thumb(p.name, 'editor') + '"><span class="lg sw">S</span>' +
+    '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.created) + '</div></a>').join('') + '</div>';
+}
+
+function home(): string {
+  return '<h1>ホーム</h1>' + appSection('アプリ', 'Web 版', WEB) +
+    '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : '') + '</div>' + files(8) +
+    appSection('デスクトップ版', 'ダウンロード', DESK);
+}
+
+function apps(): string {
+  return '<h1>アプリ</h1>' + appSection('Web 版', 'ブラウザーで開く', WEB) + appSection('デスクトップ版', 'ダウンロード', DESK);
+}
+
+function projects(): string {
+  return '<h1>プロジェクト</h1><div class="sec"><span class="cat">Scenario Writer</span>' + projActs() + '</div>' + files(500);
+}
+
+function account(): string {
+  if (st.srv !== 'ok') return '';
+  const id = me();
+  if (id.ms) return '<span class="who" title="' + h(id.email || '') + '">' + h(id.name || id.email || '') + '</span><button class="b" data-a="logout">ログアウト</button>';
+  if (!st.cfg.clientId) return '';
+  return '<button class="b" data-a="login">ログイン</button>';
+}
+
+function dialog(): string {
+  if (!st.dlg) return '';
+  const id = me(), isNew = st.dlg === 'new';
+  return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="' + st.dlg + '"><b id="dlgT">' + (isNew ? '新規プロジェクト' : 'プロジェクトに参加') + '</b>' +
+    (isNew ? '<label class="fl">プロジェクト名<input id="f1" required maxlength="80" value="新しいプロジェクト"></label>' : '<label class="fl">招待コード<input id="f1" required maxlength="6" autocomplete="off" autocapitalize="characters"></label>') +
+    '<label class="fl">表示名<input id="f2" required maxlength="80" value="' + h(id.name || '') + '"></label>' +
+    '<p class="er" role="alert">' + h(st.err) + '</p>' +
+    '<div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button><button class="b pri"' + (st.busy ? ' disabled' : '') + '>' + (isNew ? '作成' : '参加する') + '</button></div></form></div>';
+}
+
+function render(): void {
+  const app = document.getElementById('app') as HTMLElement;
+  const had = document.activeElement?.id === 'q';
+  const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + '<span>' + t + '</span></button>';
+  const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : projects();
+  app.innerHTML =
+    '<header class="top"><div class="hd"><span class="lg po">P</span><span class="tt">Yahibo Portal</span></div><label class="srch">' + ICON.search +
+    '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + account() + '</div></header>' +
+    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') +
+    '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '"' + (a.url === SW ? '' : ' target="_blank" rel="noopener"') + ' title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
+    '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog();
+  if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
+
+async function load(): Promise<void> {
+  st.loading = true;
+  try {
+    const j = await api<{ projects: WebProject[] }>('projects');
+    st.list = sortProjects(j.projects || []);
+  } catch { /* そのまま */ }
+  st.loading = false;
+  render();
+}
+
+async function start(): Promise<void> {
+  render();
+  try {
+    const r = await fetch(API + 'ping', { cache: 'no-store' });
+    st.cfg = (await r.json()) as Cfg;
+    st.srv = r.ok && st.cfg.ok ? 'ok' : 'none';
+  } catch { st.srv = 'none'; }
+  render();
+  if (st.srv === 'ok') load();
+}
+
+function openDlg(k: 'new' | 'join'): void {
+  st.dlg = k; st.err = ''; st.busy = false; render();
+  (document.getElementById('f1') as HTMLInputElement | null)?.focus();
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  const g = t.closest('[data-go]') as HTMLElement | null;
+  if (g) { st.page = g.dataset.go as Page; render(); return; }
+  const a = (t.closest('[data-a]') as HTMLElement | null)?.dataset.a;
+  if (a === 'new' || a === 'join') openDlg(a);
+  else if (a === 'cancel') { st.dlg = ''; render(); }
+  else if (a === 'login') location.href = SW + '?login=1&ret=' + encodeURIComponent(location.pathname);
+  else if (a === 'logout') {
+    api('logout', {}).catch(() => null).then(() => {
+      try { localStorage.setItem('ysw.team', JSON.stringify({ pid: 'u' + rnd(15), tok: rnd(32), name: '' })); } catch { /* 保存できない */ }
+      st.list = []; render(); load();
+    });
+  }
+});
+document.addEventListener('submit', (e) => {
+  const f = (e.target as HTMLElement).closest('form[data-f]') as HTMLFormElement | null;
+  if (!f) return;
+  e.preventDefault();
+  const v1 = (document.getElementById('f1') as HTMLInputElement).value.trim();
+  const v2 = (document.getElementById('f2') as HTMLInputElement).value.trim();
+  if (!v1 || !v2) return;
+  st.busy = true; st.err = ''; render();
+  // 新しいプロジェクトは、空の内容で、付けた名前を番組名にして始める（Scenario Writer の new=1・t=）
+  const go = (id: string) => { location.href = SW + '?p=' + encodeURIComponent(id) + (f.dataset.f === 'new' ? '&new=1&t=' + encodeURIComponent(v1) : ''); };
+  const p = f.dataset.f === 'new' ? api<{ id: string }>('projects', { name: v1, me: v2 }) : api<{ id: string }>('join', { code: v1.toUpperCase(), name: v2 });
+  p.then((j) => go(j.id), (x: Error) => { st.busy = false; st.err = x.message; render(); });
+});
+document.addEventListener('input', (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.id === 'q') { st.q = t.value; render(); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.dlg) { st.dlg = ''; render(); } });
+addEventListener('focus', () => { if (st.srv === 'ok') load(); });
+
+start();

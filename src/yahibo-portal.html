@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yahibo Portal</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+    <!-- 生成物：apps/editor の npm run build:web で作る。直接編集しない（元は apps/editor/src/portal/web.ts） -->
+<style>
+/* Yahibo Portal：色は Matsuko Editor（ui/styles.css）と同じ。形は docs/mockups/suite-design/portal.html */
+:root{color-scheme:dark;--bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--dv:#303030;
+  --bd:#5a5a5a;--tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--wt:#fff;--ac:#378ef0;--ach:#4b9cf5;--ok:#33ab84;--wn:#f29423;--er:#ec5b62;
+  --sel:color-mix(in srgb,var(--ac) 24%,var(--bg1));--okb:color-mix(in srgb,var(--ok) 20%,var(--bg1));--wnb:color-mix(in srgb,var(--wn) 20%,var(--bg1));--shadow:0 6px 24px rgba(0,0,0,.45)}
+@media (prefers-color-scheme:light){:root{color-scheme:light;--bg0:#fff;--bg1:#f5f5f5;--bg2:#fff;--bg3:#eee;--bg4:#e1e1e1;--dv:#e1e1e1;
+  --bd:#b3b3b3;--tx:#2c2c2c;--tx2:#4b4b4b;--mu:#6e6e6e;--wt:#1a1a1a;--ac:#1473e6;--ach:#0d66d0;--ok:#1f7f5f;--wn:#b45a08;--er:#c9252d;
+  --sel:color-mix(in srgb,var(--ac) 14%,var(--bg1));--okb:color-mix(in srgb,var(--ok) 14%,var(--bg1));--wnb:color-mix(in srgb,var(--wn) 14%,var(--bg1));--shadow:0 6px 24px rgba(0,0,0,.12)}}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg1);color:var(--tx);font:13px/1.5 "Noto Sans JP Variable","Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+#app{display:flex;flex-direction:column;height:100%}
+.mu{color:var(--mu)}
+/* アプリのアイコン */
+.lg{display:inline-flex;align-items:center;justify-content:center;flex:none;font-weight:700;color:#fff;width:28px;height:28px;border-radius:7px;font-size:14px}
+.lg.me{background:linear-gradient(#1546ff,#1a7cff)}
+.lg.sw{background:#fff;color:#111;box-shadow:inset 0 0 0 1px #d2d2d8}
+.lg.po{background:linear-gradient(#7c3aed,#a855f7)}
+.lg.s{width:20px;height:20px;border-radius:5px;font-size:11px}
+.lg.l{width:48px;height:48px;border-radius:11px;font-size:24px}
+.lg.web{position:relative}
+.lg.web::after{content:'';position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:50%;background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23378ef0' stroke-width='1.4'%3E%3Ccircle cx='8' cy='8' r='5.5'/%3E%3Cpath d='M2.5 8h11M8 2.5c-2 2-2 9 0 11M8 2.5c2 2 2 9 0 11'/%3E%3C/svg%3E") center/12px no-repeat;box-shadow:0 0 0 1px var(--dv)}
+/* 上のバー */
+.top{height:52px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--dv)}
+.top .hd{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;width:196px}
+.srch{flex:1;max-width:520px;margin:0 auto;height:34px;border-radius:17px;background:var(--bg3);border:1px solid var(--dv);display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--mu)}
+.srch input{flex:1;min-width:0;border:0;background:none;outline:none;color:var(--tx)}
+.srch input::placeholder{color:var(--mu)}
+.top .ver{width:196px;text-align:right;color:var(--mu);font-size:12px}
+/* 左のメニュー */
+.body{flex:1;min-height:0;display:flex}
+.nav{width:236px;flex:none;padding:16px 12px;display:flex;flex-direction:column;gap:2px}
+.ni{height:38px;display:flex;align-items:center;gap:12px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--tx2);font-size:14px;text-align:left}
+.ni:hover{background:var(--bg3)}
+.ni svg{width:18px;height:18px;flex:none}
+.ni.on{background:var(--sel);color:var(--wt);font-weight:500}
+.ni .n{margin-left:auto;font-size:11px;background:var(--ac);color:#fff;border-radius:9px;padding:0 7px;line-height:18px}
+.nh{font-size:11px;color:var(--mu);padding:16px 12px 6px}
+.na{height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--tx2);text-align:left}
+.na:hover{background:var(--bg3)}
+.sp{flex:1}
+/* 中身 */
+.cont{flex:1;min-width:0;background:var(--bg0);border-top-left-radius:12px;border-left:1px solid var(--dv);overflow:auto;padding:28px 36px 40px}
+h1{font-size:22px;font-weight:700;margin-bottom:22px}
+.sec{display:flex;align-items:center;gap:12px;margin:28px 0 14px}
+.sec:first-of-type{margin-top:0}
+.sec h2{font-size:16px;font-weight:700}
+.sec .cat{font-size:12px;color:var(--mu)}
+.lk{margin-left:auto;border:0;background:none;color:var(--ac);font-weight:500}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.app{border:1px solid var(--dv);border-radius:12px;background:var(--bg2);padding:18px;display:flex;flex-direction:column;gap:14px}
+.app .hd{display:flex;gap:14px;align-items:center}
+.app .nm{font-size:15px;font-weight:700}.app .ds{color:var(--mu);font-size:12px}
+.app .ft{display:flex;align-items:center;gap:10px;min-height:32px}
+.st{font-size:12px;color:var(--mu);display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st i{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+.st.up i{background:var(--ac)}
+.app .b{margin-left:auto}
+.app.note{border-style:dashed;background:transparent;flex-direction:row;align-items:center;justify-content:center}
+.b{height:32px;padding:0 18px;border-radius:16px;border:1px solid var(--bd);background:transparent;color:var(--tx);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.b:hover{background:var(--bg3)}
+.b.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.b.pri:hover{background:var(--ach);border-color:var(--ach)}
+.seg{display:flex;border:1px solid var(--dv);border-radius:8px;overflow:hidden}
+.seg button{padding:4px 12px;border:0;background:none;color:var(--mu);font-size:12px}
+.seg button[aria-pressed=true]{background:var(--bg4);color:var(--tx)}
+/* 最近のプロジェクト */
+.files{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px}
+.file{border:0;background:none;text-align:left;min-width:0}
+.file .th{height:130px;border-radius:10px;position:relative;overflow:hidden;border:1px solid var(--dv)}
+.file:hover .th{border-color:var(--bd)}
+.file .th .lg{position:absolute;left:10px;bottom:10px;width:24px;height:24px;border-radius:6px;font-size:12px}
+.file .th .pg{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.18)}
+.file .th .pg i{display:block;height:100%;background:var(--ac)}
+.file .nm{margin-top:10px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file .mt{font-size:12px;color:var(--mu)}
+.empty{padding:28px;border:1px dashed var(--dv);border-radius:12px;color:var(--mu);text-align:center}
+/* 更新 */
+.card{border:1px solid var(--dv);border-radius:12px;background:var(--bg2)}
+.hero{display:flex;align-items:center;gap:18px;padding:22px 24px;border-radius:12px;background:linear-gradient(110deg,color-mix(in srgb,var(--ac) 22%,var(--bg2)),var(--bg2));border:1px solid var(--dv)}
+.hero .t{font-size:17px;font-weight:700}.hero .ds{color:var(--tx2)}
+.grow{flex:1;min-width:0}
+.urow{display:flex;align-items:center;gap:16px;padding:16px 20px;border-bottom:1px solid var(--dv)}
+.urow:last-child{border-bottom:0}
+.urow .nm{font-weight:700;font-size:14px}.urow .ds{color:var(--mu);font-size:12px}
+.chip{font-size:11px;padding:2px 10px;border-radius:10px;background:var(--okb);color:var(--ok);white-space:nowrap}
+.chip.up{background:var(--sel);color:var(--ac)}
+.chip.wn{background:var(--wnb);color:var(--wn)}
+.notes{padding:16px 20px;white-space:pre-wrap;font:inherit;font-size:12px;line-height:1.7;color:var(--tx2);max-height:280px;overflow:auto}
+.prog{height:6px;width:220px;background:var(--bg4);border-radius:3px;overflow:hidden;display:inline-block}.prog i{display:block;height:100%;background:var(--ac)}
+/* 確認の窓 */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
+.dlg{background:var(--bg2);border:1px solid var(--dv);border-radius:12px;box-shadow:var(--shadow);padding:22px 24px;width:440px;display:flex;flex-direction:column;gap:12px}
+.dlg .r{display:flex;justify-content:flex-end;gap:8px}
+/* Yahibo Portal の Web 版だけの見た目（デスクトップ版は portal.css だけ） */
+a.b,a.na,a.file{text-decoration:none;color:inherit}
+a.b.pri{color:#fff}
+.acc{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.who{font-size:12px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.acts{margin-left:auto;display:flex;gap:8px}
+.file .th .mem{position:absolute;right:10px;bottom:10px;font-size:11px;color:#fff;background:rgba(0,0,0,.35);border-radius:9px;padding:0 8px;line-height:18px}
+.file{display:block}
+.fl{display:flex;flex-direction:column;gap:4px;color:var(--mu);font-size:12px}
+.fl input{height:36px;border-radius:8px;border:1px solid var(--bd);background:var(--bg0);color:var(--tx);padding:0 12px;font-size:14px}
+.er{color:var(--er);min-height:18px;font-size:12px}
+.b[disabled]{opacity:.5;cursor:default}
+@media (max-width:700px){
+  .top{height:auto;min-height:52px;flex-wrap:wrap;gap:8px 12px;padding:8px 14px}
+  .top .hd{width:auto;flex:1}
+  .top .ver{width:auto}
+  .srch{order:3;flex:1 0 100%;max-width:none}
+  .srch input,.fl input{font-size:16px}
+  .nav{position:fixed;left:0;right:0;bottom:0;z-index:5;width:auto;flex-direction:row;padding:0 0 env(safe-area-inset-bottom,0px);gap:0;background:var(--bg1);border-top:1px solid var(--dv)}
+  .nav .nh,.nav .na,.nav .sp{display:none}
+  .ni{flex:1;flex-direction:column;justify-content:center;gap:2px;height:56px;border-radius:0;font-size:11px;padding:0}
+  .ni.on{background:none;color:var(--ac)}
+  .cont{border-radius:0;border-left:0;padding:18px 14px calc(76px + env(safe-area-inset-bottom,0px))}
+  h1{font-size:20px;margin-bottom:16px}
+  .sec{flex-wrap:wrap}
+  .acts{margin-left:0;flex:1 0 100%}
+  .acts .b{flex:1}
+  .apps{grid-template-columns:1fr}
+  .files{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .file .th{height:96px}
+  .dlg{width:calc(100vw - 32px)}
+}
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+function h(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+}
+function when(ms, now = Date.now()) {
+  if (!ms) return "—";
+  const d = new Date(ms), n = new Date(now);
+  const hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(n) - day(d)) / 864e5);
+  if (diff === 0) return "今日 " + hm;
+  if (diff === 1) return "昨日 " + hm;
+  if (d.getFullYear() === n.getFullYear()) return d.getMonth() + 1 + "/" + d.getDate();
+  return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate();
+}
+function thumb(name, app) {
+  let x = 0;
+  for (const c of name) x = x * 31 + c.charCodeAt(0) >>> 0;
+  const hue = [214, 262, 160, 24, 190, 330][x % 6];
+  return "linear-gradient(135deg,hsl(" + hue + " 42% 34%),hsl(" + hue + " 46% 16%))";
+}
+const ICON = {
+  home: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H12v-5H8v5H3z"/></svg>',
+  apps: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>',
+  projects: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4"/></svg>',
+  update: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5"/><path d="M16 3v4h-4"/></svg>',
+  search: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg>'
+};
+function sortProjects(xs) {
+  return xs.slice().sort((a, b) => (b.created || 0) - (a.created || 0));
+}
+function filterProjects(xs, q) {
+  const k = q.trim().toLowerCase();
+  if (!k) return xs;
+  return xs.filter((p) => (p.name + " " + p.roles.join(" ")).toLowerCase().includes(k));
+}
+const SW = new URL("../", location.href).href;
+const API = new URL("../api/", location.href).href;
+const EDITOR = "https://matsuko-editor.pages.dev/";
+const DOWNLOAD = "https://github.com/marimonokeshin/MatsukoEditor/releases/latest";
+const st = {
+  page: "home",
+  q: "",
+  srv: "checking",
+  cfg: {},
+  list: [],
+  loading: false,
+  dlg: "",
+  err: "",
+  busy: false
+};
+function rnd(n) {
+  const c = "abcdefghijkmnpqrstuvwxyz23456789", a = new Uint8Array(n);
+  crypto.getRandomValues(a);
+  let s = "";
+  for (let i = 0; i < n; i++) s += c[a[i] % c.length];
+  return s;
+}
+function me() {
+  let id = null;
+  try {
+    id = JSON.parse(localStorage.getItem("ysw.team") || "null");
+  } catch {
+  }
+  if (!id || !id.pid || !id.tok) {
+    id = { pid: "u" + rnd(15), tok: rnd(32), name: "" };
+    try {
+      localStorage.setItem("ysw.team", JSON.stringify(id));
+    } catch {
+    }
+  }
+  return id;
+}
+async function api(path, body) {
+  const id = me();
+  const o = { method: body ? "POST" : "GET", headers: { "x-pid": id.pid, "x-tok": id.tok }, cache: "no-store" };
+  if (body) {
+    o.headers["content-type"] = "application/json";
+    o.body = JSON.stringify(body);
+  }
+  const r = await fetch(API + path, o);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
+  return j;
+}
+const WEB = [
+  { name: "Scenario Writer", sub: "企画書・構成・絵コンテ・台本", mark: "S", cls: "sw", url: SW, web: true },
+  { name: "Matsuko Editor", sub: "動画編集", mark: "M", cls: "me", url: EDITOR, web: true }
+];
+const DESK = [
+  { name: "Matsuko Editor", sub: "Windows・Mac・Linux（Scenario Writer・Yahibo Portal つき）", mark: "M", cls: "me", url: DOWNLOAD, web: false }
+];
+const hit = (s) => !st.q || s.toLowerCase().includes(st.q.toLowerCase());
+function appCard(a) {
+  const host = a.url.replace(/^https?:\/\/|\/$/g, "");
+  return '<div class="app"><div class="hd"><span class="lg l ' + a.cls + (a.web ? " web" : "") + '">' + a.mark + '</span><div class="grow"><div class="nm">' + h(a.name) + '</div><div class="ds">' + h(a.sub) + '</div></div></div><div class="ft"><span class="st" title="' + h(a.url) + '">' + h(a.web ? host : "GitHub") + '</span><a class="b' + (a.web ? " pri" : "") + '" href="' + h(a.url) + '"' + (a.url === SW ? "" : ' target="_blank" rel="noopener"') + ' aria-label="' + h(a.name + (a.web ? " を開く" : " をダウンロード")) + '">' + (a.web ? "開く" : "ダウンロード") + "</a></div></div>";
+}
+function appSection(title, cat, list) {
+  const xs = list.filter((a) => hit(a.name + a.sub));
+  if (!xs.length) return "";
+  return '<div class="sec"><h2>' + title + '</h2><span class="cat">' + cat + '</span></div><div class="apps">' + xs.map(appCard).join("") + "</div>";
+}
+function projActs() {
+  if (st.srv !== "ok") return "";
+  return '<span class="acts"><button class="b" data-a="join">招待コードで参加</button><button class="b pri" data-a="new">新規プロジェクト</button></span>';
+}
+function files(max) {
+  if (st.srv === "checking" || st.loading && !st.list.length) return '<div class="empty">読み込み中…</div>';
+  if (st.srv === "none") return '<div class="empty">サーバーにつながりません</div>';
+  const xs = filterProjects(st.list, st.q);
+  if (!xs.length) return '<div class="empty">' + (st.q ? "見つかりません" : "まだありません") + "</div>";
+  return '<div class="files">' + xs.slice(0, max).map((p) => '<a class="file" href="' + h(SW + "?p=" + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + thumb(p.name) + '"><span class="lg sw">S</span><span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join("・") || "—") + "・" + when(p.created) + "</div></a>").join("") + "</div>";
+}
+function home() {
+  return "<h1>ホーム</h1>" + appSection("アプリ", "Web 版", WEB) + '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : "") + "</div>" + files(8) + appSection("デスクトップ版", "ダウンロード", DESK);
+}
+function apps() {
+  return "<h1>アプリ</h1>" + appSection("Web 版", "ブラウザーで開く", WEB) + appSection("デスクトップ版", "ダウンロード", DESK);
+}
+function projects() {
+  return '<h1>プロジェクト</h1><div class="sec"><span class="cat">Scenario Writer</span>' + projActs() + "</div>" + files(500);
+}
+function account() {
+  if (st.srv !== "ok") return "";
+  const id = me();
+  if (id.ms) return '<span class="who" title="' + h(id.email || "") + '">' + h(id.name || id.email || "") + '</span><button class="b" data-a="logout">ログアウト</button>';
+  if (!st.cfg.clientId) return "";
+  return '<button class="b" data-a="login">ログイン</button>';
+}
+function dialog() {
+  if (!st.dlg) return "";
+  const id = me(), isNew = st.dlg === "new";
+  return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="' + st.dlg + '"><b id="dlgT">' + (isNew ? "新規プロジェクト" : "プロジェクトに参加") + "</b>" + (isNew ? '<label class="fl">プロジェクト名<input id="f1" required maxlength="80" value="新しいプロジェクト"></label>' : '<label class="fl">招待コード<input id="f1" required maxlength="6" autocomplete="off" autocapitalize="characters"></label>') + '<label class="fl">表示名<input id="f2" required maxlength="80" value="' + h(id.name || "") + '"></label><p class="er" role="alert">' + h(st.err) + '</p><div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button><button class="b pri"' + (st.busy ? " disabled" : "") + ">" + (isNew ? "作成" : "参加する") + "</button></div></form></div>";
+}
+function render() {
+  const app = document.getElementById("app");
+  const had = document.activeElement?.id === "q";
+  const nav = (id, t) => '<button class="ni' + (st.page === id ? " on" : "") + '"' + (st.page === id ? ' aria-current="page"' : "") + ' data-go="' + id + '">' + ICON[id] + "<span>" + t + "</span></button>";
+  const body = st.page === "home" ? home() : st.page === "apps" ? apps() : projects();
+  app.innerHTML = '<header class="top"><div class="hd"><span class="lg po">P</span><span class="tt">Yahibo Portal</span></div><label class="srch">' + ICON.search + '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + account() + '</div></header><div class="body"><nav class="nav">' + nav("home", "ホーム") + nav("apps", "アプリ") + nav("projects", "プロジェクト") + '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '"' + (a.url === SW ? "" : ' target="_blank" rel="noopener"') + ' title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + "</span>" + h(a.name) + "</a>").join("") + '<span class="sp"></span></nav><main class="cont">' + body + "</main></div>" + dialog();
+  if (had) {
+    const q = document.getElementById("q");
+    q.focus();
+    q.setSelectionRange(q.value.length, q.value.length);
+  }
+}
+async function load() {
+  st.loading = true;
+  try {
+    const j = await api("projects");
+    st.list = sortProjects(j.projects || []);
+  } catch {
+  }
+  st.loading = false;
+  render();
+}
+async function start() {
+  render();
+  try {
+    const r = await fetch(API + "ping", { cache: "no-store" });
+    st.cfg = await r.json();
+    st.srv = r.ok && st.cfg.ok ? "ok" : "none";
+  } catch {
+    st.srv = "none";
+  }
+  render();
+  if (st.srv === "ok") load();
+}
+function openDlg(k) {
+  st.dlg = k;
+  st.err = "";
+  st.busy = false;
+  render();
+  document.getElementById("f1")?.focus();
+}
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  const g = t.closest("[data-go]");
+  if (g) {
+    st.page = g.dataset.go;
+    render();
+    return;
+  }
+  const a = t.closest("[data-a]")?.dataset.a;
+  if (a === "new" || a === "join") openDlg(a);
+  else if (a === "cancel") {
+    st.dlg = "";
+    render();
+  } else if (a === "login") location.href = SW + "?login=1&ret=" + encodeURIComponent(location.pathname);
+  else if (a === "logout") {
+    api("logout", {}).catch(() => null).then(() => {
+      try {
+        localStorage.setItem("ysw.team", JSON.stringify({ pid: "u" + rnd(15), tok: rnd(32), name: "" }));
+      } catch {
+      }
+      st.list = [];
+      render();
+      load();
+    });
+  }
+});
+document.addEventListener("submit", (e) => {
+  const f = e.target.closest("form[data-f]");
+  if (!f) return;
+  e.preventDefault();
+  const v1 = document.getElementById("f1").value.trim();
+  const v2 = document.getElementById("f2").value.trim();
+  if (!v1 || !v2) return;
+  st.busy = true;
+  st.err = "";
+  render();
+  const go = (id) => {
+    location.href = SW + "?p=" + encodeURIComponent(id) + (f.dataset.f === "new" ? "&new=1&t=" + encodeURIComponent(v1) : "");
+  };
+  const p = f.dataset.f === "new" ? api("projects", { name: v1, me: v2 }) : api("join", { code: v1.toUpperCase(), name: v2 });
+  p.then((j) => go(j.id), (x) => {
+    st.busy = false;
+    st.err = x.message;
+    render();
+  });
+});
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (t.id === "q") {
+    st.q = t.value;
+    render();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && st.dlg) {
+    st.dlg = "";
+    render();
+  }
+});
+addEventListener("focus", () => {
+  if (st.srv === "ok") load();
+});
+start();
+</script>
+</body>
+</html>

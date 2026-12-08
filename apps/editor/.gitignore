@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-web/
+dist-portal/
 dist-pages/
 tests/media/
 dist-web-ai/

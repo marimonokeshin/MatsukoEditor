@@ -1,0 +1,32 @@
+/* Yahibo Portal の Web 版だけの見た目（デスクトップ版は portal.css だけ） */
+a.b,a.na,a.file{text-decoration:none;color:inherit}
+a.b.pri{color:#fff}
+.acc{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.who{font-size:12px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.acts{margin-left:auto;display:flex;gap:8px}
+.file .th .mem{position:absolute;right:10px;bottom:10px;font-size:11px;color:#fff;background:rgba(0,0,0,.35);border-radius:9px;padding:0 8px;line-height:18px}
+.file{display:block}
+.fl{display:flex;flex-direction:column;gap:4px;color:var(--mu);font-size:12px}
+.fl input{height:36px;border-radius:8px;border:1px solid var(--bd);background:var(--bg0);color:var(--tx);padding:0 12px;font-size:14px}
+.er{color:var(--er);min-height:18px;font-size:12px}
+.b[disabled]{opacity:.5;cursor:default}
+@media (max-width:700px){
+  .top{height:auto;min-height:52px;flex-wrap:wrap;gap:8px 12px;padding:8px 14px}
+  .top .hd{width:auto;flex:1}
+  .top .ver{width:auto}
+  .srch{order:3;flex:1 0 100%;max-width:none}
+  .srch input,.fl input{font-size:16px}
+  .nav{position:fixed;left:0;right:0;bottom:0;z-index:5;width:auto;flex-direction:row;padding:0 0 env(safe-area-inset-bottom,0px);gap:0;background:var(--bg1);border-top:1px solid var(--dv)}
+  .nav .nh,.nav .na,.nav .sp{display:none}
+  .ni{flex:1;flex-direction:column;justify-content:center;gap:2px;height:56px;border-radius:0;font-size:11px;padding:0}
+  .ni.on{background:none;color:var(--ac)}
+  .cont{border-radius:0;border-left:0;padding:18px 14px calc(76px + env(safe-area-inset-bottom,0px))}
+  h1{font-size:20px;margin-bottom:16px}
+  .sec{flex-wrap:wrap}
+  .acts{margin-left:0;flex:1 0 100%}
+  .acts .b{flex:1}
+  .apps{grid-template-columns:1fr}
+  .files{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .file .th{height:96px}
+  .dlg{width:calc(100vw - 32px)}
+}
