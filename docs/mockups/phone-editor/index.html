@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スマホ版の画面</title>
+<style>
+:root{--bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--ln:#0d0d0d;--dv:#303030;
+  --t1:#e8e8e8;--t2:#a8a8a8;--t3:#707070;--ac:#378ef0;--ach:#4b9cf5;--ok:#2d9d78;--wn:#e68619;--er:#e34850;
+  --v:#3a6fb0;--a:#2f8a5f;--ti:#9a5fc0;--sh:#c08a3a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0a;color:var(--t1);font:13px/1.4 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;padding:28px}
+h1{font-size:18px;font-weight:600;margin-bottom:4px}
+.sub{color:var(--t2);font-size:12px;margin-bottom:22px}
+.row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.cap{font-size:12px;color:var(--t2);margin:10px 0 0;width:360px}
+.cap b{color:var(--t1);font-weight:600;display:block;font-size:13px;margin-bottom:2px}
+.ph{width:360px;height:760px;background:var(--bg0);border-radius:34px;border:8px solid #2b2b2b;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 10px 40px #000a}
+.sb{height:26px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:11px;color:var(--t2)}
+svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.top{height:46px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid var(--ln)}
+.ib{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:var(--t1)}
+.nm{flex:1;min-width:0;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px}
+.nm small{color:var(--t3);font-weight:400;font-size:11px}
+.exp{background:var(--ac);color:#fff;border-radius:8px;padding:7px 12px;font-weight:600;font-size:13px}
+.pv{flex:none;background:#000;aspect-ratio:16/9;position:relative;overflow:hidden}
+.pv .img{position:absolute;inset:0;background:linear-gradient(160deg,#1f3a5a 0%,#2d5c7c 45%,#c98b4a 100%)}
+.pv .sun{position:absolute;width:56px;height:56px;border-radius:50%;background:#f4c27a;left:60%;top:40%;filter:blur(1px)}
+.pv .hill{position:absolute;left:-10%;right:-10%;bottom:-30%;height:70%;background:#1b2a22;border-radius:50% 50% 0 0}
+.pv .ttl{position:absolute;left:0;right:0;top:22%;text-align:center;font-weight:700;font-size:20px;text-shadow:0 2px 6px #000}
+.pv .sel{position:absolute;left:22%;right:22%;top:18%;height:34px;border:1.5px solid var(--ac);border-radius:2px}
+.pv .sel i{position:absolute;width:8px;height:8px;background:#fff;border:1.5px solid var(--ac)}
+.tr{height:44px;flex:none;display:flex;align-items:center;padding:0 10px;gap:2px;border-bottom:1px solid var(--ln);background:var(--bg1)}
+.tc{font-variant-numeric:tabular-nums;font-size:12px;color:var(--t2);flex:1}
+.tc b{color:var(--t1);font-weight:600}
+.play{width:40px;height:40px;border-radius:50%;background:var(--t1);color:#111;display:grid;place-items:center}
+.play svg{fill:#111;stroke:none}
+.tl{flex:1;min-height:0;background:var(--bg1);position:relative;overflow:hidden}
+.ruler{height:22px;display:flex;align-items:flex-end;padding-left:44px;gap:0;color:var(--t3);font-size:10px;border-bottom:1px solid var(--dv)}
+.ruler span{width:70px;flex:none;border-left:1px solid var(--dv);padding-left:3px;height:14px}
+.trk{display:flex;align-items:center;height:46px;border-bottom:1px solid var(--bg0)}
+.trk.s{height:30px}
+.hd{width:44px;flex:none;height:100%;display:grid;place-items:center;color:var(--t3);font-size:10px;font-weight:600;background:var(--bg2);border-right:1px solid var(--ln)}
+.lane{position:relative;flex:1;height:100%}
+.c{position:absolute;top:4px;bottom:4px;border-radius:5px;overflow:hidden;font-size:10px;padding:3px 5px;color:#fff;white-space:nowrap}
+.c.v{background:var(--v)}.c.a{background:var(--a)}.c.t{background:var(--ti)}.c.g{background:var(--sh)}
+.c.v .th{position:absolute;inset:14px 0 0;background:repeating-linear-gradient(90deg,#2d5c7c 0 30px,#1f3a5a 30px 32px);opacity:.7}
+.c.a .wv{position:absolute;left:0;right:0;bottom:2px;height:14px;background:repeating-linear-gradient(90deg,#9fe0c0 0 1px,transparent 1px 3px);-webkit-mask:linear-gradient(0deg,#000 40%,transparent);opacity:.6}
+.c.on{outline:2px solid #fff;outline-offset:-2px;box-shadow:0 0 0 1px var(--ac)}
+.c.on::before,.c.on::after{content:"";position:absolute;top:0;bottom:0;width:9px;background:#fff;z-index:2}
+.c.on::before{left:0;border-radius:4px 0 0 4px}.c.on::after{right:0;border-radius:0 4px 4px 0}
+.c.on span{position:relative;z-index:1;padding-left:8px}
+.phd{position:absolute;top:0;bottom:0;left:160px;width:2px;background:#fff;z-index:5}
+.phd::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top:8px solid #fff}
+.add{position:absolute;right:10px;bottom:10px;width:40px;height:40px;border-radius:50%;background:var(--ac);display:grid;place-items:center;color:#fff;z-index:6;box-shadow:0 4px 12px #0008}
+.tb{flex:none;height:72px;background:var(--bg2);border-top:1px solid var(--ln);display:flex;align-items:center;overflow:hidden;padding:0 4px}
+.tb .it{flex:none;min-width:58px;padding:0 6px;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10.5px;color:var(--t2)}
+.tb .it svg{width:22px;height:22px;color:var(--t1)}
+.tb .it.on{color:var(--ac)}.tb .it.on svg{color:var(--ac)}
+.tb .it.dn{color:var(--er)}.tb .it.dn svg{color:var(--er)}
+.tb .bk{flex:none;width:46px;height:56px;display:grid;place-items:center;border-right:1px solid var(--dv);margin-right:4px;color:var(--t1)}
+.home{height:20px;flex:none;display:grid;place-items:center;background:var(--bg2)}
+.home i{width:110px;height:4px;border-radius:2px;background:#666}
+.dim{position:absolute;inset:0;background:#0008;z-index:10}
+.sh{position:absolute;left:0;right:0;bottom:0;background:var(--bg2);border-radius:16px 16px 0 0;z-index:11;display:flex;flex-direction:column;box-shadow:0 -8px 30px #000a}
+.grab{width:38px;height:4px;border-radius:2px;background:var(--bg4);margin:8px auto 4px}
+.shh{display:flex;align-items:center;padding:4px 12px 8px;gap:8px}
+.shh b{flex:1;font-size:15px}
+.chips{display:flex;gap:6px;padding:0 12px 10px;overflow:hidden}
+.chip{flex:none;padding:6px 12px;border-radius:16px;background:var(--bg3);font-size:12px;color:var(--t2)}
+.chip.on{background:var(--t1);color:#111;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 12px 12px}
+.as{aspect-ratio:16/10;border-radius:6px;position:relative;overflow:hidden;background:var(--bg3)}
+.as em{position:absolute;right:4px;bottom:3px;font-style:normal;font-size:9px;background:#000a;padding:0 4px;border-radius:3px}
+.as .pl{position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:50%;background:var(--ac);display:grid;place-items:center}
+.as .pl svg{width:12px;height:12px;stroke:#fff;stroke-width:2.6}
+.tabs2{display:flex;gap:2px;padding:0 12px 10px}
+.tabs2 span{flex:1;text-align:center;padding:7px 0;border-radius:8px;background:var(--bg3);font-size:12px;color:var(--t2)}
+.tabs2 span.on{background:var(--ac);color:#fff;font-weight:600}
+.prop{padding:9px 14px;display:flex;align-items:center;gap:10px;border-top:1px solid var(--dv)}
+.prop label{width:78px;white-space:nowrap;flex:none;color:var(--t2);font-size:12px}
+.sl{flex:1;height:4px;border-radius:2px;background:var(--bg4);position:relative}
+.sl i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--ac)}
+.sl b{position:absolute;top:-8px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #000a}
+.val{width:52px;text-align:right;font-variant-numeric:tabular-nums;font-size:12px}
+.sw{width:38px;height:22px;border-radius:11px;background:var(--ac);position:relative}
+.sw::after{content:"";position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff}
+.seg2{display:flex;background:var(--bg3);border-radius:8px;padding:2px;flex:1}
+.seg2 span{flex:1;text-align:center;font-size:11.5px;padding:5px 0;border-radius:6px;color:var(--t2)}
+.seg2 span.on{background:var(--bg4);color:var(--t1)}
+.ok{margin:10px 14px 12px;background:var(--ac);border-radius:10px;padding:11px;text-align:center;font-weight:600}
+.menu{position:absolute;top:72px;right:8px;width:220px;background:var(--bg3);border-radius:12px;z-index:11;box-shadow:0 10px 30px #000c;padding:6px 0}
+.menu div{padding:10px 14px;display:flex;gap:10px;align-items:center;font-size:13px}
+.menu div svg{width:18px;height:18px;color:var(--t2)}
+.menu hr{border:0;border-top:1px solid var(--dv);margin:4px 0}
+.menu .k{margin-left:auto;color:var(--t3);font-size:11px}
+.pgs{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--ln);background:var(--bg1)}
+.pgs span{flex:1;text-align:center;padding:6px 0;border-radius:16px;font-size:12px;color:var(--t2);background:var(--bg2)}
+.pgs span.on{background:var(--t1);color:#111;font-weight:600}
+.body{flex:1;min-height:0;overflow:hidden;background:var(--bg1)}
+.card{margin:10px 12px;background:var(--bg2);border-radius:10px;overflow:hidden}
+.card h4{font-size:12px;color:var(--t2);font-weight:600;padding:10px 12px 4px}
+.li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--dv);font-size:13px}
+.li:first-of-type{border-top:0}
+.li .r{margin-left:auto;color:var(--t2);font-size:12px;display:flex;align-items:center;gap:4px}
+.li .r svg{width:14px;height:14px}
+.li.on{background:#378ef022}
+.rad{width:18px;height:18px;border-radius:50%;border:2px solid var(--t3);flex:none}
+.rad.on{border-color:var(--ac);box-shadow:inset 0 0 0 3px var(--bg2);background:var(--ac)}
+.big{margin:12px;background:var(--ac);border-radius:12px;padding:14px;text-align:center;font-weight:700;font-size:15px}
+.mtr{display:flex;gap:10px;padding:14px 12px;background:var(--bg2);margin:10px 12px;border-radius:10px;align-items:flex-end;height:180px}
+.ch{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;font-size:10px;color:var(--t2)}
+.fd{flex:1;width:100%;display:flex;gap:6px;justify-content:center}
+.fd .m{width:6px;background:var(--bg0);border-radius:3px;position:relative;overflow:hidden}
+.fd .m i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(0deg,var(--ok) 0 70%,var(--wn) 70% 90%,var(--er) 90%)}
+.fd .f{width:4px;background:var(--bg4);border-radius:2px;position:relative}
+.fd .f b{position:absolute;left:-8px;width:20px;height:10px;border-radius:3px;background:#ddd}
+.ch .n{font-size:11px;color:var(--t1);font-weight:600}
+.ms{display:flex;gap:4px}.ms span{width:20px;height:18px;border-radius:4px;background:var(--bg3);font-size:10px;display:grid;place-items:center;color:var(--t2)}
+.ms span.m{background:var(--wn);color:#111}.ms span.s{background:var(--ok);color:#111}
+.legend{margin-top:34px;max-width:1200px;color:var(--t2);font-size:12px;line-height:1.8}
+.legend b{color:var(--t1)}
+</style>
+</head>
+<body>
+<h1>Matsuko Editor（ブラウザ版）スマホの縦画面：イメージ図</h1>
+<p class="sub">プレビュー → 再生 → タイムライン → 下の道具バー、の順に縦に並べる。機能は今のまま、置き場所を変える。</p>
+
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+  <symbol id="redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="media" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 5 5 3-3 5 5"/></symbol>
+  <symbol id="text" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></symbol>
+  <symbol id="shape" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><rect x="11" y="11" width="10" height="10" rx="1"/></symbol>
+  <symbol id="trans" viewBox="0 0 24 24"><rect x="2" y="6" width="9" height="12" rx="1"/><rect x="13" y="6" width="9" height="12" rx="1"/><path d="M9 12h6"/></symbol>
+  <symbol id="fx" viewBox="0 0 24 24"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></symbol>
+  <symbol id="audio" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="doc" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></symbol>
+  <symbol id="out" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 15v5h16v-5"/></symbol>
+  <symbol id="split" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M8 7H4v10h4M16 7h4v10h-4"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="dup" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="speed" viewBox="0 0 24 24"><path d="M12 20a8 8 0 1 1 8-8"/><path d="M12 12l4-4"/></symbol>
+  <symbol id="vol" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></symbol>
+  <symbol id="adj" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="chevL" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="chevD" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></symbol>
+  <symbol id="open" viewBox="0 0 24 24"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h9v11H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+  <symbol id="crop" viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></symbol>
+  <symbol id="color" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 3a9 9 0 0 1 0 18" fill="currentColor"/></symbol>
+</svg>
+
+<div class="row">
+
+<!-- 1 編集：何も選んでいない -->
+<div>
+<div class="ph">
+  <div class="sb"><span>9:41</span><span>●●● 82%</span></div>
+  <div class="top">
+    <div class="ib"><svg><use href="#home"/></svg></div>
+    <div class="nm">夏の旅行 <svg style="width:14px;height:14px;color:var(--t3)"><use href="#chevD"/></svg></div>
+    <div class="ib"><svg><use href="#menu"/></svg></div>
+    <div class="exp">書き出し</div>
+  </div>
+  <div class="pv"><div class="img"></div><div class="sun"></div><div class="hill"></div><div class="ttl">夏の旅行</div></div>
+  <div class="tr">
+    <div class="tc"><b>00:00:12:08</b> / 00:01:24</div>
+    <div class="ib"><svg><use href="#undo"/></svg></div>
+    <div class="ib"><svg><use href="#redo"/></svg></div>
+    <div class="play"><svg><use href="#play"/></svg></div>
+    <div class="ib"><svg><use href="#full"/></svg></div>
+  </div>
+  <div class="tl">
+    <div class="ruler"><span>0s</span><span>5s</span><span>10s</span><span>15s</span><span>20s</span></div>
+    <div class="trk s"><div class="hd">T1</div><div class="lane"><div class="c t" style="left:60px;width:120px">夏の旅行</div></div></div>
+    <div class="trk"><div class="hd">V1</div><div class="lane"><div class="c v" style="left:0;width:130px">海.mp4<div class="th"></div></div><div class="c v" style="left:132px;width:110px">山道.mp4<div class="th"></div></div><div class="c v" style="left:244px;width:90px">夕日.mp4<div class="th"></div></div></div></div>
+    <div class="trk s"><div class="hd">A1</div><div class="lane"><div class="c a" style="left:0;width:240px">海.mp4<div class="wv"></div></div></div></div>
+    <div class="trk s"><div class="hd">A2</div><div class="lane"><div class="c a" style="left:20px;width:300px">BGM.wav<div class="wv"></div></div></div></div>
+    <div class="phd"></div>
+    <div class="add"><svg><use href="#plus"/></svg></div>
+  </div>
+  <div class="tb">
+    <div class="it"><svg><use href="#media"/></svg>素材</div>
+    <div class="it"><svg><use href="#text"/></svg>テキスト</div>
+    <div class="it"><svg><use href="#shape"/></svg>図形</div>
+    <div class="it"><svg><use href="#trans"/></svg>トランジション</div>
+    <div class="it"><svg><use href="#audio"/></svg>オーディオ</div>
+    <div class="it"><svg><use href="#fx"/></svg>エフェ</div>
+  </div>
+  <div class="home"><i></i></div>
+</div>
+<p class="cap"><b>① 編集（何も選んでいない）</b>上：プレビュー、まん中：タイムライン、下：道具バー（横にスクロール）。右下の ＋ で素材を足す。</p>
+</div>
+
+<!-- 2 クリップを選んだ -->
+<div>
+<div class="ph">
+  <div class="sb"><span>9:41</span><span>●●● 82%</span></div>
+  <div class="top">
+    <div class="ib"><svg><use href="#home"/></svg></div>
+    <div class="nm">夏の旅行 <svg style="width:14px;height:14px;color:var(--t3)"><use href="#chevD"/></svg></div>
+    <div class="ib"><svg><use href="#menu"/></svg></div>
+    <div class="exp">書き出し</div>
+  </div>
+  <div class="pv"><div class="img"></div><div class="sun"></div><div class="hill"></div></div>
+  <div class="tr">
+    <div class="tc"><b>00:00:12:08</b> / 00:01:24</div>
+    <div class="ib"><svg><use href="#undo"/></svg></div>
+    <div class="ib"><svg><use href="#redo"/></svg></div>
+    <div class="play"><svg><use href="#play"/></svg></div>
+    <div class="ib"><svg><use href="#full"/></svg></div>
+  </div>
+  <div class="tl">
+    <div class="ruler"><span>0s</span><span>5s</span><span>10s</span><span>15s</span><span>20s</span></div>
+    <div class="trk s"><div class="hd">T1</div><div class="lane"><div class="c t" style="left:60px;width:120px">夏の旅行</div></div></div>
+    <div class="trk"><div class="hd">V1</div><div class="lane"><div class="c v" style="left:0;width:130px">海.mp4<div class="th"></div></div><div class="c v on" style="left:132px;width:110px"><span>山道.mp4</span><div class="th"></div></div><div class="c v" style="left:244px;width:90px">夕日.mp4<div class="th"></div></div></div></div>
+    <div class="trk s"><div class="hd">A1</div><div class="lane"><div class="c a" style="left:0;width:240px">海.mp4<div class="wv"></div></div></div></div>
+    <div class="trk s"><div class="hd">A2</div><div class="lane"><div class="c a" style="left:20px;width:300px">BGM.wav<div class="wv"></div></div></div></div>
+    <div class="phd"></div>
+  </div>
+  <div class="tb">
+    <div class="bk"><svg><use href="#chevL"/></svg></div>
+    <div class="it"><svg><use href="#split"/></svg>分割</div>
+    <div class="it"><svg><use href="#speed"/></svg>速度</div>
+    <div class="it"><svg><use href="#vol"/></svg>音量</div>
+    <div class="it"><svg><use href="#adj"/></svg>調整</div>
+    <div class="it"><svg><use href="#dup"/></svg>複製</div>
+    <div class="it dn"><svg><use href="#trash"/></svg>削除</div>
+  </div>
+  <div class="home"><i></i></div>
+</div>
+<p class="cap"><b>② クリップを選んだとき</b>道具バーがクリップ用に変わる（分割・速度・音量・調整・複製・削除・エフェクト・色…）。端の白いつまみで長さを変える。‹ で選択を解除。</p>
+</div>
+
+<!-- 3 素材シート -->
+<div>
+<div class="ph">
+  <div class="sb"><span>9:41</span><span>●●● 82%</span></div>
+  <div class="top">
+    <div class="ib"><svg><use href="#home"/></svg></div>
+    <div class="nm">夏の旅行</div>
+    <div class="ib"><svg><use href="#menu"/></svg></div>
+    <div class="exp">書き出し</div>
+  </div>
+  <div class="pv"><div class="img"></div><div class="sun"></div><div class="hill"></div><div class="ttl">夏の旅行</div></div>
+  <div class="tr"><div class="tc"><b>00:00:12:08</b> / 00:01:24</div><div class="play"><svg><use href="#play"/></svg></div></div>
+  <div class="tl"></div>
+  <div class="dim" style="top:300px"></div>
+  <div class="sh" style="height:430px">
+    <div class="grab"></div>
+    <div class="shh"><b>素材</b><div class="ib"><svg><use href="#folder"/></svg></div><div class="ib"><svg><use href="#close"/></svg></div></div>
+    <div class="chips"><span class="chip on">すべて</span><span class="chip">動画</span><span class="chip">画像</span><span class="chip">音声</span><span class="chip">字幕</span></div>
+    <div class="grid">
+      <div class="as" style="background:linear-gradient(160deg,#1f3a5a,#4a8ab0)"><em>0:32</em></div>
+      <div class="as" style="background:linear-gradient(160deg,#2a4a2a,#7aa060)"><em>0:18</em><div class="pl"><svg><use href="#check"/></svg></div></div>
+      <div class="as" style="background:linear-gradient(160deg,#5a3a2a,#e0a060)"><em>0:12</em></div>
+      <div class="as" style="background:linear-gradient(160deg,#3a3a5a,#8080c0)"><em>画像</em></div>
+      <div class="as" style="background:linear-gradient(160deg,#233,#467)"><em>0:45</em></div>
+      <div class="as" style="background:var(--bg3);display:grid;place-items:center;color:var(--a)"><svg><use href="#audio"/></svg><em>2:10</em></div>
+      <div class="as" style="background:linear-gradient(160deg,#432,#a86)"><em>0:09</em></div>
+      <div class="as" style="background:var(--bg3);display:grid;place-items:center;color:var(--a)"><svg><use href="#audio"/></svg><em>0:04</em></div>
+      <div class="as" style="border:1.5px dashed var(--bg4);background:none;display:grid;place-items:center;color:var(--t2)"><svg><use href="#plus"/></svg></div>
+    </div>
+    <div class="ok">1 個をタイムラインに追加</div>
+  </div>
+</div>
+<p class="cap"><b>③ 素材（下から出るシート）</b>道具バーの「素材」か ＋ で開く。テキスト・図形・トランジションも同じ形のシート。上に引くと全画面。</p>
+</div>
+
+<!-- 4 調整シート -->
+<div>
+<div class="ph">
+  <div class="sb"><span>9:41</span><span>●●● 82%</span></div>
+  <div class="top">
+    <div class="ib"><svg><use href="#home"/></svg></div>
+    <div class="nm">夏の旅行</div>
+    <div class="ib"><svg><use href="#menu"/></svg></div>
+    <div class="exp">書き出し</div>
+  </div>
+  <div class="pv"><div class="img"></div><div class="sun"></div><div class="hill"></div><div class="ttl">夏の旅行</div><div class="sel"><i style="left:-5px;top:-5px"></i><i style="right:-5px;top:-5px"></i><i style="left:-5px;bottom:-5px"></i><i style="right:-5px;bottom:-5px"></i></div></div>
+  <div class="tr"><div class="tc"><b>00:00:12:08</b> / 00:01:24</div><div class="play"><svg><use href="#play"/></svg></div></div>
+  <div class="tl"></div>
+  <div class="sh" style="height:430px">
+    <div class="grab"></div>
+    <div class="shh"><b>調整：山道.mp4</b><div class="ib"><svg><use href="#check"/></svg></div></div>
+    <div class="tabs2"><span class="on">映像</span><span>音声</span><span>速度</span><span>色</span><span>エフェクト</span></div>
+    <div class="prop"><label>位置 X</label><div class="sl"><i style="width:50%"></i><b style="left:calc(50% - 10px)"></b></div><div class="val">0</div></div>
+    <div class="prop"><label>位置 Y</label><div class="sl"><i style="width:50%"></i><b style="left:calc(50% - 10px)"></b></div><div class="val">0</div></div>
+    <div class="prop"><label>大きさ</label><div class="sl"><i style="width:62%"></i><b style="left:calc(62% - 10px)"></b></div><div class="val">110 %</div></div>
+    <div class="prop"><label>回転</label><div class="sl"><i style="width:50%"></i><b style="left:calc(50% - 10px)"></b></div><div class="val">0°</div></div>
+    <div class="prop"><label>不透明度</label><div class="sl"><i style="width:100%"></i><b style="left:calc(100% - 20px)"></b></div><div class="val">100 %</div></div>
+    <div class="prop"><label>合成</label><div class="seg2"><span class="on">通常</span><span>乗算</span><span>スクリーン</span></div></div>
+    <div class="prop"><label>キーフレーム</label><span style="flex:1"></span><div class="sw"></div></div>
+  </div>
+</div>
+<p class="cap"><b>④ 調整（インスペクタをシートにする）</b>今の右のインスペクタの項目をタブに分けて並べる。プレビューは見えたまま、指で位置や大きさも動かせる。</p>
+</div>
+
+<!-- 5 メニュー -->
+<div>
+<div class="ph">
+  <div class="sb"><span>9:41</span><span>●●● 82%</span></div>
+  <div class="top">
+    <div class="ib"><svg><use href="#home"/></svg></div>
+    <div class="nm">夏の旅行 <svg style="width:14px;height:14px;color:var(--t3)"><use href="#chevD"/></svg></div>
+    <div class="ib" style="background:var(--bg3)"><svg><use href="#menu"/></svg></div>
+    <div class="exp">書き出し</div>
+  </div>
+  <div class="pv"><div class="img"></div><div class="sun"></div><div class="hill"></div><div class="ttl">夏の旅行</div></div>
+  <div class="tr"><div class="tc"><b>00:00:12:08</b> / 00:01:24</div><div class="play"><svg><use href="#play"/></svg></div></div>
+  <div class="tl"></div>
+  <div class="dim" style="top:72px"></div>
+  <div class="menu">
+    <div><svg><use href="#media"/></svg>メディア</div>
+    <div><svg><use href="#doc"/></svg>台本</div>
+    <div><svg><use href="#cut"/></svg>カット</div>
+    <div><svg><use href="#fx"/></svg>エフェクト</div>
+    <div><svg><use href="#audio"/></svg>オーディオ</div>
+    <hr>
+    <div><svg><use href="#plus"/></svg>新しいプロジェクト</div>
+    <div><svg><use href="#open"/></svg>プロジェクトを開く</div>
+    <div><svg><use href="#save"/></svg>ファイルに保存</div>
+    <hr>
+    <div><svg><use href="#gear"/></svg>環境設定</div>
+  </div>
+</div>
+<p class="cap"><b>⑤ ☰ メニュー</b>ほかのページ（メディア・台本・カット・エフェクト・オーディオ）と、今のメニューバーの中身（ファイル・編集・表示…）をここにまとめる。</p>
+</div>
+
+<!-- 6 ほかのページ：オーディオ -->
+<div>
+<div class="ph">
+  <div class="sb"><span>9:41</span><span>●●● 82%</span></div>
+  <div class="top">
+    <div class="ib"><svg><use href="#chevL"/></svg></div>
+    <div class="nm">オーディオ</div>
+    <div class="ib"><svg><use href="#menu"/></svg></div>
+  </div>
+  <div class="pgs"><span>トラック</span><span>タイムライン</span><span class="on">ミキサー</span></div>
+  <div class="tr"><div class="tc"><b>00:00:12:08</b> / 00:01:24</div><div class="play"><svg><use href="#play"/></svg></div></div>
+  <div class="body">
+    <div class="mtr">
+      <div class="ch"><div class="fd"><div class="m"><i style="height:62%"></i></div><div class="m"><i style="height:58%"></i></div><div class="f"><b style="bottom:60%"></b></div></div><div class="ms"><span class="m">M</span><span>S</span></div><div class="n">A1</div></div>
+      <div class="ch"><div class="fd"><div class="m"><i style="height:74%"></i></div><div class="m"><i style="height:70%"></i></div><div class="f"><b style="bottom:50%"></b></div></div><div class="ms"><span>M</span><span>S</span></div><div class="n">A2</div></div>
+      <div class="ch"><div class="fd"><div class="m"><i style="height:20%"></i></div><div class="m"><i style="height:18%"></i></div><div class="f"><b style="bottom:40%"></b></div></div><div class="ms"><span>M</span><span class="s">S</span></div><div class="n">A3</div></div>
+      <div class="ch" style="border-left:1px solid var(--dv);padding-left:8px"><div class="fd"><div class="m"><i style="height:80%"></i></div><div class="m"><i style="height:76%"></i></div><div class="f"><b style="bottom:66%"></b></div></div><div class="ms"><span>M</span></div><div class="n">マスター</div></div>
+    </div>
+    <div class="card">
+      <h4>A2：BGM</h4>
+      <div class="li">EQ<span class="r">オン<svg><use href="#chevL" style="transform:rotate(180deg);transform-origin:center"/></svg></span></div>
+      <div class="li">コンプレッサー<span class="r">オフ</span></div>
+      <div class="li">ダッキング<span class="r">-12 dB</span></div>
+    </div>
+  </div>
+  <div class="home" style="background:var(--bg1)"><i></i></div>
+</div>
+<p class="cap"><b>⑥ ほかのページ（例：オーディオ）</b>‹ で編集に戻る。上の切りかえで「トラック／タイムライン／ミキサー」を選ぶ。今のページの中身はそのまま使う。</p>
+</div>
+
+<!-- 7 書き出し -->
+<div>
+<div class="ph">
+  <div class="sb"><span>9:41</span><span>●●● 82%</span></div>
+  <div class="top">
+    <div class="ib"><svg><use href="#chevL"/></svg></div>
+    <div class="nm">書き出し</div>
+  </div>
+  <div class="pv"><div class="img"></div><div class="sun"></div><div class="hill"></div><div class="ttl">夏の旅行</div></div>
+  <div class="body">
+    <div class="card">
+      <h4>プリセット</h4>
+      <div class="li on"><div class="rad on"></div>1080p　MP4<span class="r">約 82 MB</span></div>
+      <div class="li"><div class="rad"></div>720p　MP4<span class="r">約 40 MB</span></div>
+      <div class="li"><div class="rad"></div>縦 1080×1920<span class="r">約 82 MB</span></div>
+      <div class="li"><div class="rad"></div>音声だけ　WAV<span class="r">約 15 MB</span></div>
+    </div>
+    <div class="card">
+      <div class="li">範囲<span class="r">全体<svg><use href="#chevD"/></svg></span></div>
+      <div class="li">フレームレート<span class="r">30 fps<svg><use href="#chevD"/></svg></span></div>
+      <div class="li">詳しい設定<span class="r"><svg><use href="#chevL" style="transform:rotate(180deg);transform-origin:center"/></svg></span></div>
+    </div>
+    <div class="big">書き出す</div>
+  </div>
+  <div class="home" style="background:var(--bg1)"><i></i></div>
+</div>
+<p class="cap"><b>⑦ 書き出し</b>右上の「書き出し」で開く。プリセットを選んで「書き出す」。今の細かい設定は「詳しい設定」の中に残す。</p>
+</div>
+
+</div>
+
+<div class="legend">
+<b>まとめ</b><br>
+・下のページ切りかえ（メディア・カット・編集…）はスマホでは出さず、☰ メニューに入れる。編集のページが基本の画面。<br>
+・タイムラインは指で横にスクロール、2 本指で拡大・縮小。クリップはタップで選び、長押しで動かす。<br>
+・今ある機能（ボタン・メニュー・インスペクタの項目）は全部どこかに残す。ショートカットキーの代わりに、道具バーとメニューから呼べるようにする。
+</div>
+</body>
+</html>
