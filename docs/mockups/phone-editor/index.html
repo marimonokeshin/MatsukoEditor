@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>スマホ版の画面</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap">
 <style>
 :root{--bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--ln:#0d0d0d;--dv:#303030;
   --t1:#e8e8e8;--t2:#a8a8a8;--t3:#707070;--ac:#378ef0;--ach:#4b9cf5;--ok:#2d9d78;--wn:#e68619;--er:#e34850;
@@ -121,9 +122,99 @@ svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .legend{margin-top:34px;max-width:1200px;color:var(--t2);font-size:12px;line-height:1.8}
 .legend b{color:var(--t1)}
 </style>
+<style>
+/* ===== Adobe Spectrum 風（デスクトップ版と同じトークン） ===== */
+:root{--bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--ln:#0d0d0d;--dv:#303030;
+  --bd:#5a5a5a;--t1:#ebebeb;--t2:#c8c8c8;--t3:#a2a2a2;--ac:#378ef0;--ok:#33ab84;--wn:#f29423;--er:#ec5b62}
+body{font-family:"Source Sans 3","Adobe Clean","Noto Sans JP","Hiragino Sans",system-ui,sans-serif;font-size:14px}
+svg{width:18px;height:18px;stroke-width:1.6}
+.ph{background:var(--bg1)}
+.top{height:48px;background:var(--bg2);border-bottom:1px solid var(--ln);padding:0 6px 0 4px}
+.ib{width:32px;height:32px;border-radius:4px;color:var(--t2)}
+.nm{font-size:14px;font-weight:700;color:var(--t1)}
+.exp{border-radius:16px;height:32px;padding:0 14px;display:flex;align-items:center;font-size:14px;font-weight:700}
+.pv{background:#000;border-bottom:1px solid var(--ln)}
+.tr{height:44px;background:var(--bg2);border-bottom:1px solid var(--ln);gap:0}
+.tc{font-size:13px;color:var(--t3)}.tc b{color:var(--t1);font-weight:400}
+.play{width:32px;height:32px;border-radius:4px;background:none;color:var(--t1)}
+.play svg{fill:var(--t1);width:20px;height:20px}
+.tl{background:var(--bg0)}
+.ruler{background:var(--bg2);color:var(--t3);border-bottom:1px solid var(--ln)}
+.ruler span{border-left-color:var(--bd)}
+.hd{background:var(--bg2);color:var(--t2);font-weight:700}
+.trk{border-bottom:1px solid var(--ln)}
+.c{border-radius:4px;font-size:11px}
+.c.v{background:#2d5d9c}.c.a{background:#1f7a57}.c.t{background:#7b4fa8}
+.c.on{outline:2px solid var(--ac);outline-offset:-1px;box-shadow:none}
+.c.on::before,.c.on::after{background:var(--ac);width:8px}
+.phd{background:var(--ac);width:1.5px}
+.phd::before{border-top-color:var(--ac);left:-5.5px}
+.add{width:44px;height:44px;box-shadow:0 2px 8px #0009}
+.tb{height:68px;background:var(--bg2);border-top:1px solid var(--ln);padding:0 2px}
+.tb .it{font-size:11px;color:var(--t2);gap:6px;height:56px;justify-content:center;border-radius:4px}
+.tb .it svg{width:20px;height:20px;color:var(--t2)}
+.tb .it.on{background:var(--bg4);color:var(--t1)}.tb .it.on svg{color:var(--t1)}
+.tb .bk{width:40px;border-right-color:var(--dv);color:var(--t2)}
+.home{background:var(--bg2)}
+.dim{background:#0009}
+.sh{background:var(--bg2);border-radius:8px 8px 0 0;border-top:1px solid var(--bd)}
+.grab{background:var(--bd)}
+.shh b{font-size:16px;font-weight:700}
+/* タブ：下線の印 */
+.tabs2,.pgs{display:flex;gap:0;padding:0 12px;margin-bottom:6px;border-bottom:1px solid var(--dv);background:none}
+.tabs2 span,.pgs span{flex:none;background:none!important;border-radius:0;padding:10px 10px 9px;font-size:13px;color:var(--t3);position:relative;font-weight:400}
+.tabs2 span.on,.pgs span.on{color:var(--t1);font-weight:700}
+.tabs2 span.on::after,.pgs span.on::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:1px;background:var(--t1)}
+.pgs{background:var(--bg2);margin:0;border-bottom:1px solid var(--ln)}
+/* 絞り込み：Spectrum のアクションボタンのまとまり */
+.chips{gap:0;padding:0 12px 10px}
+.chip{border-radius:0;background:var(--bg3);border:1px solid var(--bd);margin-left:-1px;padding:5px 12px;font-size:13px;color:var(--t2)}
+.chip:first-child{border-radius:4px 0 0 4px;margin-left:0}.chip:nth-child(5){border-radius:0 4px 4px 0}
+.chip.on{background:var(--bg4);color:var(--t1);border-color:var(--bd);font-weight:400;box-shadow:inset 0 0 0 1px var(--t3)}
+.as{border-radius:4px}
+.as .pl{background:var(--ac);border-radius:2px;width:16px;height:16px}
+.as.pk{outline:2px solid var(--ac);outline-offset:-2px}
+.ok,.big{border-radius:16px;padding:0;height:32px;line-height:32px;font-size:14px;font-weight:700;margin:10px 14px 12px}
+.big{height:40px;line-height:40px;border-radius:20px;font-size:15px}
+/* スライダー：細い線と、中が空いた丸 */
+.prop{padding:8px 14px;border-top:0}
+.prop label{color:var(--t2);font-size:12px}
+.sl{height:2px;background:var(--bd)}
+.sl i{background:var(--t2)}
+.sl b{top:-7px;width:16px;height:16px;background:var(--bg2);border:2px solid var(--t2);box-shadow:none}
+.val{border:1px solid var(--bd);border-radius:4px;background:var(--bg1);padding:3px 6px;width:62px;font-size:12px}
+.sw{width:26px;height:14px;border-radius:7px}
+.sw::after{width:14px;height:14px;top:0;right:0;background:var(--bg2);border:2px solid var(--ac);box-sizing:border-box}
+.seg2{background:none;padding:0;border-radius:4px}
+.seg2 span{border:1px solid var(--bd);margin-left:-1px;border-radius:0;padding:4px 0;font-size:12px;background:var(--bg3)}
+.seg2 span:first-child{border-radius:4px 0 0 4px}.seg2 span:last-child{border-radius:0 4px 4px 0}
+.seg2 span.on{background:var(--bg4);box-shadow:inset 0 0 0 1px var(--t3)}
+/* メニュー：Spectrum のポップオーバー */
+.menu{background:var(--bg2);border:1px solid var(--bd);border-radius:4px;padding:4px 0;top:70px;right:40px;width:232px}
+.menu div{padding:7px 12px;font-size:14px}
+.menu div.hd2{font-size:11px;color:var(--t3);padding:8px 12px 2px;font-weight:700}
+.menu div.on{background:var(--bg4)}
+.menu hr{border-top-color:var(--dv)}
+/* 一覧・カード */
+.body{background:var(--bg1)}
+.card{background:none;border-radius:0;margin:6px 0}
+.card h4{font-size:11px;color:var(--t3);text-transform:none;padding:10px 14px 4px;font-weight:700}
+.li{padding:10px 14px;border-top:1px solid var(--dv)}
+.li.on{background:none}
+.li .r{color:var(--t3)}
+.li .pk{margin-left:auto;border:1px solid var(--bd);border-radius:4px;padding:3px 8px;font-size:13px;color:var(--t1);background:var(--bg1);display:flex;gap:8px;align-items:center;min-width:96px;justify-content:space-between}
+.li .pk svg{width:12px;height:12px;color:var(--t2)}
+.rad{border-color:var(--t2)}
+.rad.on{border:5px solid var(--ac);background:var(--bg1);box-shadow:none}
+.mtr{background:var(--bg0);border-radius:4px;border:1px solid var(--ln)}
+.fd .f b{background:var(--bg2);border:2px solid var(--t2);border-radius:3px}
+.ms span{border:1px solid var(--bd);background:var(--bg3);border-radius:3px}
+.ms span.m{background:var(--wn);border-color:var(--wn)}.ms span.s{background:var(--ok);border-color:var(--ok)}
+.legend{font-size:13px}
+</style>
 </head>
 <body>
-<h1>Matsuko Editor（ブラウザ版）スマホの縦画面：イメージ図</h1>
+<h1>Matsuko Editor（ブラウザ版）スマホの縦画面：イメージ図（Adobe Spectrum 風）</h1>
 <p class="sub">プレビュー → 再生 → タイムライン → 下の道具バー、の順に縦に並べる。機能は今のまま、置き場所を変える。</p>
 
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -234,7 +325,7 @@ svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
     <div class="it"><svg><use href="#split"/></svg>分割</div>
     <div class="it"><svg><use href="#speed"/></svg>速度</div>
     <div class="it"><svg><use href="#vol"/></svg>音量</div>
-    <div class="it"><svg><use href="#adj"/></svg>調整</div>
+    <div class="it on"><svg><use href="#adj"/></svg>調整</div>
     <div class="it"><svg><use href="#dup"/></svg>複製</div>
     <div class="it dn"><svg><use href="#trash"/></svg>削除</div>
   </div>
@@ -263,7 +354,7 @@ svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
     <div class="chips"><span class="chip on">すべて</span><span class="chip">動画</span><span class="chip">画像</span><span class="chip">音声</span><span class="chip">字幕</span></div>
     <div class="grid">
       <div class="as" style="background:linear-gradient(160deg,#1f3a5a,#4a8ab0)"><em>0:32</em></div>
-      <div class="as" style="background:linear-gradient(160deg,#2a4a2a,#7aa060)"><em>0:18</em><div class="pl"><svg><use href="#check"/></svg></div></div>
+      <div class="as pk" style="background:linear-gradient(160deg,#2a4a2a,#7aa060)"><em>0:18</em><div class="pl"><svg><use href="#check"/></svg></div></div>
       <div class="as" style="background:linear-gradient(160deg,#5a3a2a,#e0a060)"><em>0:12</em></div>
       <div class="as" style="background:linear-gradient(160deg,#3a3a5a,#8080c0)"><em>画像</em></div>
       <div class="as" style="background:linear-gradient(160deg,#233,#467)"><em>0:45</em></div>
@@ -322,12 +413,14 @@ svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
   <div class="tl"></div>
   <div class="dim" style="top:72px"></div>
   <div class="menu">
-    <div><svg><use href="#media"/></svg>メディア</div>
+    <div class="hd2">ページ</div>
+    <div class="on"><svg><use href="#media"/></svg>メディア</div>
     <div><svg><use href="#doc"/></svg>台本</div>
     <div><svg><use href="#cut"/></svg>カット</div>
     <div><svg><use href="#fx"/></svg>エフェクト</div>
     <div><svg><use href="#audio"/></svg>オーディオ</div>
     <hr>
+    <div class="hd2">ファイル</div>
     <div><svg><use href="#plus"/></svg>新しいプロジェクト</div>
     <div><svg><use href="#open"/></svg>プロジェクトを開く</div>
     <div><svg><use href="#save"/></svg>ファイルに保存</div>
@@ -386,8 +479,8 @@ svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
       <div class="li"><div class="rad"></div>音声だけ　WAV<span class="r">約 15 MB</span></div>
     </div>
     <div class="card">
-      <div class="li">範囲<span class="r">全体<svg><use href="#chevD"/></svg></span></div>
-      <div class="li">フレームレート<span class="r">30 fps<svg><use href="#chevD"/></svg></span></div>
+      <div class="li">範囲<span class="pk">全体<svg><use href="#chevD"/></svg></span></div>
+      <div class="li">フレームレート<span class="pk">30 fps<svg><use href="#chevD"/></svg></span></div>
       <div class="li">詳しい設定<span class="r"><svg><use href="#chevL" style="transform:rotate(180deg);transform-origin:center"/></svg></span></div>
     </div>
     <div class="big">書き出す</div>
