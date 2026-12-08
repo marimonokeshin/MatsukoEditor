@@ -22,7 +22,9 @@
 
 ## サイトの形
 
-ドメインは **サービス名**。候補：`yahibo.studio`・`yahibostudio.com`・`yahibostudio.jp`（空いているかは、取るときに確かめる）。決まるまでは `yahibo-studio.pages.dev`（Pages のプロジェクト名）で作る。
+ドメインは `yahibo.〇〇`（〇〇は取るときに決める）。それまでは仮に `yahibostudio.pages.dev`（Pages のプロジェクト名 `yahibostudio`）を使う。
+
+サイトのリポジトリ：**marimonokeshin/Yahibostudio**（2026-12-08 に作成）。公開するものは `public/`。
 
 | パス | 中身 | 作り |
 |---|---|---|
@@ -43,7 +45,7 @@
 
 ## 作り方
 
-- **サイトのリポジトリ**：今の Yahibo-Scenario-Writer を、サイト全体のリポジトリにする（名前は変えてもよい）。D1・Durable Object・Worker・ログインの設定をそのまま使える。
+- **サイトのリポジトリ**：marimonokeshin/Yahibostudio。Yahibo-Scenario-Writer のサーバー（`functions/`）・同時編集（`collab/`）・`team.js` を移した。D1 は今のデータベースを同じ名前 `DB` でつなげば、プロジェクト・メンバーをそのまま使える。
 - **アプリ**：MatsukoEditor の main から、同期のワークフローで 3 つを取ってくる（今の `sync.yml` を広げる）。
   - Portal：`src/yahibo-portal.html` → `app/index.html`
   - Scenario Writer：`src/yahibo-scenario-writer.html` → `scenario/index.html`
@@ -61,9 +63,9 @@
 | 段階 | 内容 | 状態 |
 |---|---|---|
 | W1 | Portal の Web 版。Editor・Scenario Writer の Web 版に、Portal へのホームのアイコン | 済み（Portal はまだ公開していない） |
-| W2 | サービス名は Yahibo Studio に決まった。**ドメインを決めて取る**。Cloudflare に足し、Pages のサイトにつなぐ。Microsoft Entra のアプリの登録は、このドメインで行う | 決めること |
-| W3 | サイトを並べ替える：`/app/`・`/scenario/`・`/editor/`・`/api/`。API の呼び出しを `/api/` に、ログインの戻り先をドメインの `/` にそろえる。同期で 3 つのアプリを取ってくる | |
-| W4 | トップとダウンロードのページ（イメージ図の形）。ダウンロードは最新のリリースから自動で作る | |
+| W2 | サービス名は Yahibo Studio に決まった。**ドメイン `yahibo.〇〇` を取る**。Cloudflare に足し、Pages のサイトにつなぐ。Microsoft Entra のアプリの登録は、このドメインで行う（それまでは `yahibostudio.pages.dev`） | 決めること |
+| W3 | サイトを並べ替える：`/app/`・`/scenario/`・`/editor/`・`/api/`。API の呼び出しを `/api/` に、ログインの戻り先を `/scenario/` の 1 つにそろえる。同期で 3 つのアプリを取ってくる | 済み（Yahibostudio。Pages のプロジェクトを作るのはまだ） |
+| W4 | トップとダウンロードのページ（イメージ図の形）。ダウンロードは最新のリリースから自動で作る | 済み（使い方・お知らせの欄は W5 で足す） |
 | W5 | 使い方とお知らせ：`docs/guide/` の Markdown から作る。最初のページ：はじめに・アカウントとログイン・インストール・Scenario Writer の各ページ・Matsuko Editor の各ページ・よくある質問 | |
 | W6 | ブラウザーの中のデータの引き継ぎ（下の「気をつけること」） | |
 | W7 | 前のアドレスを転送にする。デスクトップ版の Portal のリンク（`WEB_APPS`・`WEB`）と、アプリの中の「使い方」「バージョン情報」のリンクを新しいドメインにする | |
@@ -83,4 +85,4 @@
 
 - Matsuko Editor：`ui/render.ts` の `head()`。ブラウザー版の上の帯の、アプリ名の左。行き先は `PORTAL_URL`。
 - Scenario Writer：`src/yahibo-scenario-writer.html` の `portalHome()`。サーバーにつながるとき（`window.YSW` があるとき）だけ出る。行き先は `YSW.portal`（team.js）。
-- W3 で、どちらも `/app/` にする。
+- W3 で、どちらも `/app/` にした（Matsuko Editor は、サイトの `/editor/` で開いたときだけ。ほかでは `https://yahibostudio.pages.dev/app/`）。

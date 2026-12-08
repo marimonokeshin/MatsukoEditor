@@ -176,10 +176,10 @@ function filterProjects(xs, q) {
   if (!k) return xs;
   return xs.filter((p) => (p.name + " " + p.roles.join(" ")).toLowerCase().includes(k));
 }
-const SW = new URL("../", location.href).href;
+const SW = new URL("../scenario/", location.href).href;
 const API = new URL("../api/", location.href).href;
-const EDITOR = "https://matsuko-editor.pages.dev/";
-const DOWNLOAD = "https://github.com/marimonokeshin/MatsukoEditor/releases/latest";
+const EDITOR = new URL("../editor/", location.href).href;
+const DOWNLOAD = new URL("../downloads/", location.href).href;
 const st = {
   page: "home",
   q: "",
@@ -235,7 +235,7 @@ const DESK = [
 const hit = (s) => !st.q || s.toLowerCase().includes(st.q.toLowerCase());
 function appCard(a) {
   const host = a.url.replace(/^https?:\/\/|\/$/g, "");
-  return '<div class="app"><div class="hd"><span class="lg l ' + a.cls + (a.web ? " web" : "") + '">' + a.mark + '</span><div class="grow"><div class="nm">' + h(a.name) + '</div><div class="ds">' + h(a.sub) + '</div></div></div><div class="ft"><span class="st" title="' + h(a.url) + '">' + h(a.web ? host : "GitHub") + '</span><a class="b' + (a.web ? " pri" : "") + '" href="' + h(a.url) + '"' + (a.url === SW ? "" : ' target="_blank" rel="noopener"') + ' aria-label="' + h(a.name + (a.web ? " を開く" : " をダウンロード")) + '">' + (a.web ? "開く" : "ダウンロード") + "</a></div></div>";
+  return '<div class="app"><div class="hd"><span class="lg l ' + a.cls + (a.web ? " web" : "") + '">' + a.mark + '</span><div class="grow"><div class="nm">' + h(a.name) + '</div><div class="ds">' + h(a.sub) + '</div></div></div><div class="ft"><span class="st" title="' + h(a.url) + '">' + h(a.web ? host : "GitHub") + '</span><a class="b' + (a.web ? " pri" : "") + '" href="' + h(a.url) + '" aria-label="' + h(a.name + (a.web ? " を開く" : " をダウンロード")) + '">' + (a.web ? "開く" : "ダウンロード") + "</a></div></div>";
 }
 function appSection(title, cat, list) {
   const xs = list.filter((a) => hit(a.name + a.sub));
@@ -279,7 +279,7 @@ function render() {
   const had = document.activeElement?.id === "q";
   const nav = (id, t) => '<button class="ni' + (st.page === id ? " on" : "") + '"' + (st.page === id ? ' aria-current="page"' : "") + ' data-go="' + id + '">' + ICON[id] + "<span>" + t + "</span></button>";
   const body = st.page === "home" ? home() : st.page === "apps" ? apps() : projects();
-  app.innerHTML = '<header class="top"><div class="hd"><span class="lg po">P</span><span class="tt">Yahibo Portal</span></div><label class="srch">' + ICON.search + '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + account() + '</div></header><div class="body"><nav class="nav">' + nav("home", "ホーム") + nav("apps", "アプリ") + nav("projects", "プロジェクト") + '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '"' + (a.url === SW ? "" : ' target="_blank" rel="noopener"') + ' title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + "</span>" + h(a.name) + "</a>").join("") + '<span class="sp"></span></nav><main class="cont">' + body + "</main></div>" + dialog();
+  app.innerHTML = '<header class="top"><div class="hd"><span class="lg po">P</span><span class="tt">Yahibo Portal</span></div><label class="srch">' + ICON.search + '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + account() + '</div></header><div class="body"><nav class="nav">' + nav("home", "ホーム") + nav("apps", "アプリ") + nav("projects", "プロジェクト") + '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + "</span>" + h(a.name) + "</a>").join("") + '<span class="sp"></span></nav><main class="cont">' + body + "</main></div>" + dialog();
   if (had) {
     const q = document.getElementById("q");
     q.focus();

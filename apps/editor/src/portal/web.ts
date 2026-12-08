@@ -1,6 +1,6 @@
 // Yahibo Portal の Web 版
-// - Scenario Writer の Web 版（Yahibo-Scenario-Writer）と同じサイトの /portal/ に置く前提。
-//   同じサイトなので、ログイン（localStorage の ysw.team）と API（../api/）を共有する
+// - Yahibo Studio のサイト（marimonokeshin/Yahibostudio）の /app/ に置く。docs/web-suite-plan.md
+//   同じサイトの /scenario/・/editor/・/downloads/ と、ログイン（localStorage の ysw.team）・API（/api/）を共有する
 // - アプリ：Web 版を開く。デスクトップ版はダウンロード
 // - プロジェクト：サーバーの Scenario Writer のプロジェクト。作る・招待コードで参加・開く
 import './portal.css';
@@ -12,10 +12,10 @@ type Page = 'home' | 'apps' | 'projects';
 interface Id { pid: string; tok: string; name?: string; email?: string; ms?: boolean }
 interface Cfg { ok?: boolean; clientId?: string; ws?: boolean }
 
-const SW = new URL('../', location.href).href; // Scenario Writer（このサイトの直下）
+const SW = new URL('../scenario/', location.href).href;
 const API = new URL('../api/', location.href).href;
-const EDITOR = 'https://matsuko-editor.pages.dev/';
-const DOWNLOAD = 'https://github.com/marimonokeshin/MatsukoEditor/releases/latest';
+const EDITOR = new URL('../editor/', location.href).href;
+const DOWNLOAD = new URL('../downloads/', location.href).href;
 
 const st = {
   page: 'home' as Page,
@@ -73,7 +73,7 @@ function appCard(a: App): string {
   const host = a.url.replace(/^https?:\/\/|\/$/g, '');
   return '<div class="app"><div class="hd"><span class="lg l ' + a.cls + (a.web ? ' web' : '') + '">' + a.mark + '</span><div class="grow"><div class="nm">' + h(a.name) + '</div><div class="ds">' + h(a.sub) + '</div></div></div>' +
     '<div class="ft"><span class="st" title="' + h(a.url) + '">' + h(a.web ? host : 'GitHub') + '</span>' +
-    '<a class="b' + (a.web ? ' pri' : '') + '" href="' + h(a.url) + '"' + (a.url === SW ? '' : ' target="_blank" rel="noopener"') + ' aria-label="' + h(a.name + (a.web ? ' を開く' : ' をダウンロード')) + '">' + (a.web ? '開く' : 'ダウンロード') + '</a></div></div>';
+    '<a class="b' + (a.web ? ' pri' : '') + '" href="' + h(a.url) + '" aria-label="' + h(a.name + (a.web ? ' を開く' : ' をダウンロード')) + '">' + (a.web ? '開く' : 'ダウンロード') + '</a></div></div>';
 }
 
 function appSection(title: string, cat: string, list: App[]): string {
@@ -138,7 +138,7 @@ function render(): void {
     '<header class="top"><div class="hd"><span class="lg po">P</span><span class="tt">Yahibo Portal</span></div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + account() + '</div></header>' +
     '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') +
-    '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '"' + (a.url === SW ? '' : ' target="_blank" rel="noopener"') + ' title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
+    '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog();
   if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }

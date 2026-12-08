@@ -17,8 +17,8 @@ import { closeMenu } from './menus';
 /* ================================================================
    全体の描画
    ================================================================ */
-/* Web 版の Yahibo Portal（ホームのアイコンの行き先。docs/web-suite-plan.md） */
-export var PORTAL_URL='https://yahibo-scenario-writer.pages.dev/portal/';
+/* Web 版の Yahibo Portal（ホームのアイコンの行き先。docs/web-suite-plan.md）。Yahibo Studio のサイトの /editor/ では、同じサイトの /app/ */
+export var PORTAL_URL=/\/editor\/(index\.html)?$/.test(location.pathname)?new URL('../app/',location.href).href:'https://yahibostudio.pages.dev/app/';
 export var lastPage;
 export function head(){var m=D.meta[S.page],top=document.getElementById('top');
   /* デスクトップ版は、上の帯（アプリ名・プロジェクト名・自動保存）を出さない */
