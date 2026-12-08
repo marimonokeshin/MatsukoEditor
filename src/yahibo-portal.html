@@ -168,6 +168,9 @@ const ICON = {
   update: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5"/><path d="M16 3v4h-4"/></svg>',
   search: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg>'
 };
+function thumbBg(p, fallback) {
+  return p.thumb && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.thumb) ? "url(" + p.thumb + ") center/cover no-repeat" : fallback;
+}
 function sortProjects(xs) {
   return xs.slice().sort((a, b) => (b.created || 0) - (a.created || 0));
 }
@@ -235,7 +238,7 @@ const DESK = [
 const hit = (s) => !st.q || s.toLowerCase().includes(st.q.toLowerCase());
 function appCard(a) {
   const host = a.url.replace(/^https?:\/\/|\/$/g, "");
-  return '<div class="app"><div class="hd"><span class="lg l ' + a.cls + (a.web ? " web" : "") + '">' + a.mark + '</span><div class="grow"><div class="nm">' + h(a.name) + '</div><div class="ds">' + h(a.sub) + '</div></div></div><div class="ft"><span class="st" title="' + h(a.url) + '">' + h(a.web ? host : "GitHub") + '</span><a class="b' + (a.web ? " pri" : "") + '" href="' + h(a.url) + '" aria-label="' + h(a.name + (a.web ? " を開く" : " をダウンロード")) + '">' + (a.web ? "開く" : "ダウンロード") + "</a></div></div>";
+  return '<div class="app"><div class="hd"><span class="lg l ' + a.cls + (a.web ? " web" : "") + '">' + a.mark + '</span><div class="grow"><div class="nm">' + h(a.name) + '</div><div class="ds">' + h(a.sub) + '</div></div></div><div class="ft"><span class="st" title="' + h(a.url) + '">' + h(host) + '</span><a class="b' + (a.web ? " pri" : "") + '" href="' + h(a.url) + '" aria-label="' + h(a.name + (a.web ? " を開く" : " をダウンロード")) + '">' + (a.web ? "開く" : "ダウンロード") + "</a></div></div>";
 }
 function appSection(title, cat, list) {
   const xs = list.filter((a) => hit(a.name + a.sub));
@@ -251,7 +254,7 @@ function files(max) {
   if (st.srv === "none") return '<div class="empty">サーバーにつながりません</div>';
   const xs = filterProjects(st.list, st.q);
   if (!xs.length) return '<div class="empty">' + (st.q ? "見つかりません" : "まだありません") + "</div>";
-  return '<div class="files">' + xs.slice(0, max).map((p) => '<a class="file" href="' + h(SW + "?p=" + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + thumb(p.name) + '"><span class="lg sw">S</span><span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join("・") || "—") + "・" + when(p.created) + "</div></a>").join("") + "</div>";
+  return '<div class="files">' + xs.slice(0, max).map((p) => '<a class="file" href="' + h(SW + "?p=" + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name))) + '"><span class="lg sw">S</span><span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join("・") || "—") + "・" + when(p.edited || p.created) + "</div></a>").join("") + "</div>";
 }
 function home() {
   return "<h1>ホーム</h1>" + appSection("アプリ", "Web 版", WEB) + '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : "") + "</div>" + files(8) + appSection("デスクトップ版", "ダウンロード", DESK);

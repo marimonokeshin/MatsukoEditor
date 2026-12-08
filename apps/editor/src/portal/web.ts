@@ -6,7 +6,7 @@
 import './portal.css';
 import './web.css';
 import { h, when, thumb, ICON } from './view';
-import { sortProjects, filterProjects, type WebProject } from './webdata';
+import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdata';
 
 type Page = 'home' | 'apps' | 'projects';
 interface Id { pid: string; tok: string; name?: string; email?: string; ms?: boolean }
@@ -72,7 +72,7 @@ const hit = (s: string) => !st.q || s.toLowerCase().includes(st.q.toLowerCase())
 function appCard(a: App): string {
   const host = a.url.replace(/^https?:\/\/|\/$/g, '');
   return '<div class="app"><div class="hd"><span class="lg l ' + a.cls + (a.web ? ' web' : '') + '">' + a.mark + '</span><div class="grow"><div class="nm">' + h(a.name) + '</div><div class="ds">' + h(a.sub) + '</div></div></div>' +
-    '<div class="ft"><span class="st" title="' + h(a.url) + '">' + h(a.web ? host : 'GitHub') + '</span>' +
+    '<div class="ft"><span class="st" title="' + h(a.url) + '">' + h(host) + '</span>' +
     '<a class="b' + (a.web ? ' pri' : '') + '" href="' + h(a.url) + '" aria-label="' + h(a.name + (a.web ? ' を開く' : ' をダウンロード')) + '">' + (a.web ? '開く' : 'ダウンロード') + '</a></div></div>';
 }
 
@@ -93,8 +93,8 @@ function files(max: number): string {
   const xs = filterProjects(st.list, st.q);
   if (!xs.length) return '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
   return '<div class="files">' + xs.slice(0, max).map((p) =>
-    '<a class="file" href="' + h(SW + '?p=' + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + thumb(p.name, 'editor') + '"><span class="lg sw">S</span>' +
-    '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.created) + '</div></a>').join('') + '</div>';
+    '<a class="file" href="' + h(SW + '?p=' + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name, 'editor'))) + '"><span class="lg sw">S</span>' +
+    '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></a>').join('') + '</div>';
 }
 
 function home(): string {
