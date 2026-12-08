@@ -4,6 +4,7 @@ import { refreshKfSplit } from './fx';
 import { myGallery } from '../myTemplates';
 import { SYS_PREFIX, TITLE_FONTS, TITLE_PRESETS, canQueryLocalFonts, fontById, isSystemFont, presetById, presetThumb, systemFonts, systemFontsState } from '../titleStyles';
 import { HOST } from '../desktop';
+import { PHONE } from '../phone';
 import { canvasAttrs, pqLabel } from '../projectSettings';
 import { pvh, pw, splitter, vsplitter } from '../panels';
 import { SCALE } from '../fit';
@@ -365,7 +366,7 @@ function insHead(x){
 /* インスペクタを閉じているか（このブラウザに覚える） */
 /* 右のパネル（編集ページのインスペクタ・エフェクトページのエフェクトコントロール）を閉じているか。ページごとに覚える */
 function insKey(){return S.page==='fx'?'matsuko.fxcontrols':'matsuko.inspector';}
-export function insClosed(){try{return localStorage.getItem(insKey())==='closed';}catch(e){return !!(S.insClosedP||{})[S.page];}}
+export function insClosed(){if(PHONE)return false;try{return localStorage.getItem(insKey())==='closed';}catch(e){return !!(S.insClosedP||{})[S.page];}}
 export function toggleInspector(){var c=!insClosed();S.insClosedP=S.insClosedP||{};S.insClosedP[S.page]=c;try{localStorage.setItem(insKey(),c?'closed':'open');}catch(e){}draw();}
 /* インスペクタの幅：前に端をドラッグして広げられた最大の幅（画面の幅の 36%、280〜560px）の 85% */
 export function insWidth(){var app=document.getElementById('app'),aw=app?app.clientWidth:1180;return Math.round(Math.max(280,Math.min(560,aw*0.36))*0.85);}

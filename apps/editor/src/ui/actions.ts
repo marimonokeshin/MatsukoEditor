@@ -13,7 +13,7 @@ import { openHistory, restoreHistory } from './history';
 import { D } from './data';
 import { openProjectFile, saveProjectFile } from './projectFile';
 import { webCreate, webDelete, webNewDlg, webOpen, webOpenDlg } from './webProjects';
-import { setPhonePane } from './phone';
+import { setPhonePane, phMenuWas } from './phone';
 import { C, M, P, T, cEnd, cLen, emptyProject, isUsed, progDur, sampleProject } from './project';
 import { S } from './state';
 import { h, mmss, tc } from './util';
@@ -31,7 +31,7 @@ import { styleSelection, unstyleSelection } from './canvasEdit';
 import { instValue } from './fxkf';
 import { applyTemplate, createTemplate, deleteTemplate, nameDlg, renameTemplate } from './myTemplates';
 import { draw, go } from './render';
-import { applyDesign, ask, infoDlg, openCx, resetProject, toast } from './menus';
+import { applyDesign, ask, infoDlg, openCx, openPhoneMenu, resetProject, toast } from './menus';
 import { KB, KEYMAP, loadKeys, saveKeys } from './keys';
 import { PREF, openPrefs, renderPrefs, savePref } from './prefs';
 import { fit } from './fit';
@@ -180,6 +180,11 @@ ACT={
     if(L.length){mark();L.forEach(function(c){c.look=lk();c.lookId=pr.id;if(pr.font){c.font=pr.font;delete c.weight;}});changed();return toast('スタイルを「'+pr.name+'」にしました');}
     addTitle('center',S.t.edit);var c=C(S.sel[0]);if(c&&c.type==='title'){c.look=lk();c.lookId=pr.id;if(pr.font){c.font=pr.font;delete c.weight;}changed();}},
   updCheck:function(){checkUpdate(false);},updInstall:function(){installUpdate();},logOpen:function(){if(HOST)HOST.log.open().catch(function(e){toast(String(e));});},logSave:function(){if(HOST)HOST.log.save().then(function(p){if(p)toast('ログを保存しました');}).catch(function(e){toast(String(e));});},
+  /* スマホ（phone.ts）：☰ メニュー・下から出るシート・道具バー */
+  phMenu:function(){if(phMenuWas())return;var b=document.querySelector('#top [data-a="phMenu"]');if(b)openPhoneMenu(b);},
+  phSheet:function(v){S.phSheet=S.phSheet===v?null:(v||null);draw();},
+  phTool:function(v){if(S.phSheet==='l'&&S.etab===v){S.phSheet=null;}else{S.etab=v;S.phSheet='l';}draw();},
+  phDesel:function(){S.sel=[];if(S.phSheet==='r')S.phSheet=null;draw();},
   insToggle:function(){toggleInspector();},insTab:function(v){S.insTab=v;draw();},
   binAdd:function(){addBin();},binRen:function(v){S.binEdit=v;S.bin='b:'+v;draw();focusBinName();},binDel:function(v){deleteBin(v);},
   aview:function(v){S.aview=v;saveAview();draw();},

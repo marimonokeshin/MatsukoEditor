@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { PHONE, phoneLayout } from './phone';
+import { PHONE, phoneHead, phoneLayout } from './phone';
 import { applyProjectSettings } from './projectSettings';
 import { syncNativeMenu } from './menus';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
@@ -26,11 +26,12 @@ export function head(){var m=D.meta[S.page],top=document.getElementById('top');
   if(HOST){top.hidden=true;top.innerHTML='';return;}
   /* ブラウザ版：アプリ名とメニューバーを 1 本の帯にまとめる（メニューバー #mb をこの帯の中へ移す。描き直す前にいったん外す） */
   var mb=document.getElementById('mb');if(mb&&mb.parentNode===top)top.removeChild(mb);
+  /* スマホ：上の帯を作り直す（phone.ts）。メニューバーは ☰ の中に出すので、帯の中に入れて隠す */
+  if(PHONE){top.innerHTML=phoneHead({portal:PORTAL_URL,name:projName()||(P.sample?D.title:'新規プロジェクト'),saved:S.savedAt?'自動保存済み '+S.savedAt:'このブラウザに自動保存',title:(D.pages.filter(function(p){return p[0]===S.page;})[0]||[0,''])[1],bare:m.bare});if(mb)top.appendChild(mb);return;}
   top.innerHTML='<a class="pthome" href="'+PORTAL_URL+'" title="Yahibo Portal" aria-label="Yahibo Portal"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H12v-5H8v5H3z"/></svg></a><span class="logo">Matsuko Editor</span><span class="grow"></span>'+(m.bare?'':'<button class="pjn"'+A('projRename')+'>'+h(projName()||(P.sample?D.title:'新規プロジェクト'))+'</button>')+'<span class="grow"></span>'+
     (m.bare?'':(P.sample?'<span class="mu">'+m.role+'</span>':'')+'<span class="t-ok" data-saved>'+(S.savedAt?'● 自動保存済み '+S.savedAt:'● このブラウザに自動保存')+'</span>'+
     (m.people&&P.sample?'<span class="av" aria-label="作業中のメンバー">'+D.people.map(function(p){return '<span style="background:'+p[1]+';color:'+p[2]+'">'+p[0]+'</span>';}).join('')+'</span>':''));
-  /* スマホ：メニューバーは帯の下の 1 行（phone.ts） */
-  if(mb){if(PHONE)top.parentNode.insertBefore(mb,top.nextSibling);else top.insertBefore(mb,top.querySelector('.logo').nextSibling);}}
+  if(mb)top.insertBefore(mb,top.querySelector('.logo').nextSibling);}
 export function nav(){document.getElementById('pages').innerHTML=D.pages.map(function(p){return '<button'+A('go',p[0])+(S.page===p[0]?' aria-current="page"':'')+'>'+p[1]+'</button>';}).join('');}
 export function draw(){applyProjectSettings();if(S.page!=='fx'&&E)E.noFx=null;var pg=document.getElementById('page'),f=document.activeElement,fk=f&&f.dataset&&f.dataset.in,pos=f&&f.selectionStart;
   var sc=[].map.call(pg.querySelectorAll('.scroll'),function(e){return e.scrollTop;});

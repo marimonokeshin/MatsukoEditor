@@ -899,32 +899,39 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .wpl-t{display:flex;flex-direction:column;min-width:0}.wpl-t b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ================================================================
-   スマホ（縦の画面）：phone.ts。等倍で出し、パネルを 1 つずつ切り替える
+   スマホ（縦の画面）：phone.ts。等倍で出す。Adobe Spectrum 風（docs/mockups/phone-editor/）
    ================================================================ */
 html.phone #app{min-width:0;min-height:0}
-html.phone #top{height:44px;gap:8px;padding:0 10px}
-html.phone #top .logo,html.phone #top .mu,html.phone #top .av{display:none}
-html.phone #top .pjn{flex:1 1 auto;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
-html.phone #top .grow{display:none}
-html.phone #top [data-saved]{font-size:0;flex:none}
-html.phone #top [data-saved]::first-letter{font-size:12px}
-html.phone #mb{height:36px;margin:0;padding:0 6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;border-bottom:1px solid var(--ln);background:var(--bg1);z-index:30}
-html.phone #mb::-webkit-scrollbar{display:none}
-html.phone #mb>button{height:30px;padding:0 12px;font-size:14px;flex:none}
-html.phone #page{flex-direction:column;gap:0}
-html.phone #page>.pn,html.phone #page>.pc{width:auto!important;flex:1 1 auto;min-height:0;min-width:0;border:0}
+/* 上の帯：ホーム（‹）・プロジェクト名・☰・書き出し */
+html.phone #top{height:48px;gap:4px;padding:0 8px 0 4px;background:var(--bg2)}
+html.phone #top #mb{display:none}
+html.phone .phi{width:36px;height:36px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:4px;background:none;color:var(--tx2);padding:0;cursor:pointer}
+html.phone .phi:active,html.phone .phi[aria-expanded=true]{background:var(--bg4);color:var(--tx)}
+html.phone #top .pjn{flex:0 1 auto;min-width:0;margin:0;padding:4px 6px;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+html.phone #top [data-saved]{font-size:0;flex:1 1 auto;min-width:0}
+html.phone #top [data-saved]::first-letter{font-size:10px}
+html.phone #top .phti{flex:1;min-width:0;font-size:15px;font-weight:700;color:var(--tx);overflow:hidden;text-overflow:ellipsis}
+html.phone .phx{flex:none;height:32px;padding:0 14px;border:0;border-radius:16px;background:var(--ac);color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+html.phone .phx:active{background:var(--ach)}
+/* ☰ のメニュー（Spectrum のポップオーバー） */
+html.phone #dd.phm{width:248px;min-width:0;overflow-y:auto;border-color:var(--bd);border-radius:4px}
+html.phone #dd.phm .it{min-height:40px;font-size:15px}
+html.phone #dd.phm .dh{padding-top:8px}
+/* 下のページ切り替えは出さない（☰ と ‹ で移る） */
+html.phone #pages{display:none}
+html.phone #page{flex-direction:column;gap:0;position:relative}
+html.phone #page>.pn,html.phone #page>.pc{width:auto!important;flex:1 1 auto;min-height:0;min-width:0;border:0;overflow-y:auto;overflow-x:hidden}
 html.phone #page>.ph-off{display:none!important}
 html.phone #page .split{display:none}
-html.phone #phb{flex:none;display:flex;gap:4px;padding:6px 8px;background:var(--bg1);border-bottom:1px solid var(--ln)}
-html.phone #phb button{flex:1;height:32px;border:0;border-radius:16px;background:var(--bg3);color:var(--tx2);font-size:13px;white-space:nowrap}
-html.phone #phb button[aria-selected=true]{background:var(--ac);color:#fff;font-weight:500}
-html.phone #pages{height:52px;padding:0 0 env(safe-area-inset-bottom);overflow-x:auto;scrollbar-width:none}
-html.phone #pages::-webkit-scrollbar{display:none}
-html.phone #pages button{flex:1 0 auto;min-width:64px;padding:0 6px;font-size:12px}
+/* パネルの切り替え：下線のタブ */
+html.phone #phb{flex:none;display:flex;gap:4px;padding:0 10px;background:var(--bg2);border-bottom:1px solid var(--ln);overflow-x:auto;scrollbar-width:none}
+html.phone #phb button{flex:none;position:relative;height:40px;padding:0 10px;border:0;background:none;color:var(--mu);font-size:14px;white-space:nowrap;cursor:pointer}
+html.phone #phb button[aria-selected=true]{color:var(--tx);font-weight:700}
+html.phone #phb button[aria-selected=true]::after{content:"";position:absolute;left:10px;right:10px;bottom:0;height:2px;border-radius:1px;background:var(--tx)}
 html.phone .dlg{width:auto!important;max-width:calc(100vw - 24px);max-height:calc(100vh - 48px);overflow:auto}
+html.phone .dlg .row{flex-wrap:wrap;row-gap:8px}
 html.phone input,html.phone select,html.phone textarea{font-size:16px}
-/* スマホ：はみ出す帯は折り返す。パネルは縦にスクロール。プレビューは低めにして、タイムラインを広く */
-html.phone #page>.pn,html.phone #page>.pc{overflow-y:auto;overflow-x:hidden}
+/* 帯は折り返す */
 html.phone .tp{height:auto!important;min-height:38px;flex-wrap:wrap;row-gap:2px;padding:2px 10px}
 html.phone .tp .tc,html.phone .tp .end{width:auto}
 html.phone .tp .mid{flex:1 1 auto}
@@ -932,11 +939,40 @@ html.phone .atl-sb{height:auto;min-height:42px;flex-wrap:wrap;row-gap:4px;paddin
 html.phone #page>.pc>.row,html.phone #page>.pn>.row{flex-wrap:wrap;row-gap:6px;height:auto!important;min-height:44px;padding-top:6px!important;padding-bottom:6px!important}
 html.phone .mt{grid-template-columns:64px minmax(0,1fr) 40px 44px}
 html.phone .mt>:nth-child(n+5){display:none}
-html.phone #page>.pc>[data-pvh="editP"]{height:auto!important}
-html.phone #page>.pc>[data-pvh="editP"]>.mon{flex:none!important;height:190px!important}
 html.phone .mon [data-pvh]{height:100%!important}
 html.phone #page>.pc>[data-pvh="fxP"]{height:240px!important}
-html.phone .dlg .row{flex-wrap:wrap;row-gap:8px}
+
+/* ---- 編集ページ：プレビュー → 再生 → タイムライン → 道具バー ---- */
+html.phone #page.ph-edit>.pc{display:flex;flex-direction:column;overflow:hidden}
+html.phone #page.ph-edit>.pc>[data-pvh="editP"]{height:auto!important}
+html.phone #page.ph-edit>.pc>[data-pvh="editP"]>.ph{display:none}
+html.phone #page.ph-edit>.pc>[data-pvh="editP"]>.mon{flex:none!important;height:min(calc(100vw * 9 / 16),34vh)!important;background:#000}
+html.phone #page.ph-edit .tp{flex-wrap:nowrap;height:44px!important;padding:0 6px 0 10px;gap:4px;background:var(--bg2);border-top:1px solid var(--ln);border-bottom:1px solid var(--ln)!important}
+html.phone #page.ph-edit .tp .tc{font-size:13px;flex:none}
+html.phone #page.ph-edit .tp .mid{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+html.phone #page.ph-edit .tp .mid::-webkit-scrollbar{display:none}
+html.phone #page.ph-edit .tp .mid>*{flex:none}
+html.phone #page.ph-edit .tp .end{flex:none}
+html.phone #page.ph-edit .tp .end .b{display:none}
+html.phone #page.ph-edit .tp .phi{width:32px;height:32px}
+html.phone #page.ph-edit .tlbar{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;min-height:40px!important}
+/* 下の道具バー */
+html.phone #phtb{flex:none;display:flex;align-items:stretch;height:64px;padding:0 2px env(safe-area-inset-bottom);background:var(--bg2);border-top:1px solid var(--ln);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;z-index:42}
+html.phone #phtb::-webkit-scrollbar{display:none}
+html.phone .pht{flex:none;min-width:62px;margin:4px 0;padding:0 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:0;border-radius:4px;background:none;color:var(--tx2);font-size:11px;white-space:nowrap;cursor:pointer}
+html.phone .pht:active{background:var(--bg3)}
+html.phone .pht.on{background:var(--bg4);color:var(--tx)}
+html.phone .pht.dn{color:var(--er)}
+html.phone .phbk{flex:none;width:44px;margin:8px 4px 8px 0;border:0;border-right:1px solid var(--dv);background:none;color:var(--tx2);display:flex;align-items:center;justify-content:center;cursor:pointer}
+/* 下から出るシート（素材・調整） */
+html.phone #phdim{position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.45)}
+html.phone #page>.pn.ph-sheet{position:absolute;left:0;right:0;bottom:64px;height:min(62%,520px);z-index:41;display:flex!important;flex-direction:column;overflow:hidden;background:var(--bg1);border-top:1px solid var(--bd);border-radius:8px 8px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.5)}
+html.phone .ph-sheet>.ph{display:none}
+html.phone .ph-sheet [aria-label="インスペクタを閉じる"]{display:none}
+html.phone .ph-sheet>.scroll{flex:1;min-height:0;overflow-y:auto}
+html.phone .phsh{flex:none;position:relative;display:flex;align-items:center;gap:8px;padding:12px 6px 4px 16px}
+html.phone .phsh .grab{position:absolute;left:50%;top:5px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--bd)}
+html.phone .phsh b{flex:1;font-size:16px;font-weight:700;color:var(--tx)}
 
 </style>
 <div id="app">
@@ -5521,10 +5557,10 @@ function fxNode(ctx2) {
   sb.connect(mg, 1, 3);
   mg.connect(sp);
   sp.onaudioprocess = function(e) {
-    var ib = e.inputBuffer, ob = e.outputBuffer, n2 = ob.length, L = ob.getChannelData(0), R2 = ob.getChannelData(1);
-    L.set(ib.getChannelData(0));
-    R2.set(ib.getChannelData(1));
-    c.run(L, R2, n2, hasKey ? ib.getChannelData(2) : null, hasKey ? ib.getChannelData(3) : null);
+    var ib2 = e.inputBuffer, ob = e.outputBuffer, n2 = ob.length, L = ob.getChannelData(0), R2 = ob.getChannelData(1);
+    L.set(ib2.getChannelData(0));
+    R2.set(ib2.getChannelData(1));
+    c.run(L, R2, n2, hasKey ? ib2.getChannelData(2) : null, hasKey ? ib2.getChannelData(3) : null);
   };
   return { main: function(src) {
     src.connect(sa);
@@ -8576,12 +8612,12 @@ function blueKey(o) {
   return o.key[2] > o.key[1];
 }
 function chromaKey(d, o) {
-  const [kr, kg, kb] = o.key, ib = o.blend > 0 ? 1 / o.blend : 0, blue = blueKey(o), am = o.spill;
+  const [kr, kg, kb] = o.key, ib2 = o.blend > 0 ? 1 / o.blend : 0, blue = blueKey(o), am = o.spill;
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i], g = d[i + 1], b = d[i + 2];
     const dr = r - kr, dg = g - kg, db = b - kb;
     const diff = Math.sqrt((dr * dr + dg * dg + db * db) / (255 * 255 * 3));
-    const ka = ib ? Math.trunc(Math.max(0, Math.min(1, (diff - o.sim) * ib)) * 255) : diff > o.sim ? 255 : 0;
+    const ka = ib2 ? Math.trunc(Math.max(0, Math.min(1, (diff - o.sim) * ib2)) * 255) : diff > o.sim ? 255 : 0;
     d[i + 3] = Math.round(d[i + 3] * ka / 255);
     if (am > 0) {
       if (blue) {
@@ -15840,7 +15876,7 @@ function init$p() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.33.0（ブラウザ版）"], ["更新日時", "2026/12/08 22:58"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.33.0（ブラウザ版）"], ["更新日時", "2026/12/08 23:15"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -15920,6 +15956,30 @@ function init$p() {
       }).catch(function(e) {
         toast(String(e));
       });
+    },
+    /* スマホ（phone.ts）：☰ メニュー・下から出るシート・道具バー */
+    phMenu: function() {
+      if (phMenuWas()) return;
+      var b = document.querySelector('#top [data-a="phMenu"]');
+      if (b) openPhoneMenu(b);
+    },
+    phSheet: function(v) {
+      S.phSheet = S.phSheet === v ? null : v || null;
+      draw();
+    },
+    phTool: function(v) {
+      if (S.phSheet === "l" && S.etab === v) {
+        S.phSheet = null;
+      } else {
+        S.etab = v;
+        S.phSheet = "l";
+      }
+      draw();
+    },
+    phDesel: function() {
+      S.sel = [];
+      if (S.phSheet === "r") S.phSheet = null;
+      draw();
     },
     insToggle: function() {
       toggleInspector();
@@ -16878,7 +16938,11 @@ function buildMb() {
   }).join("");
 }
 function closeMenu() {
-  document.getElementById("dd").hidden = true;
+  var dd = document.getElementById("dd");
+  dd.hidden = true;
+  dd.classList.remove("phm");
+  dd.style.right = "";
+  dd.style.maxHeight = "";
   document.getElementById("cx").hidden = true;
   mbOpen = null;
   [].forEach.call(document.querySelectorAll("[data-menu]"), function(b) {
@@ -16897,6 +16961,29 @@ function openMenu(b) {
   b.setAttribute("aria-expanded", "true");
   var f = d.querySelector(".it");
   if (f) f.focus();
+}
+function openPhoneMenu(b) {
+  closeMenu();
+  var d = document.getElementById("dd"), v = viewItems(), cut = v.indexOf("-"), L = v.slice(0, cut);
+  MENUS.forEach(function(m) {
+    if (m.i === "view") return;
+    L.push("-", { h: m.n });
+    L = L.concat(m.i === "file" ? fileItems() : m.i);
+  });
+  L.push("-", { h: "表示" });
+  L = L.concat(v.slice(cut + 1).filter(function(x) {
+    return x !== "-";
+  }));
+  d.innerHTML = items(L);
+  d.classList.add("phm");
+  var r = b.getBoundingClientRect();
+  d.style.position = "fixed";
+  d.style.left = "auto";
+  d.style.right = "8px";
+  d.style.top = r.bottom + 4 + "px";
+  d.style.maxHeight = innerHeight - r.bottom - 16 + "px";
+  d.hidden = false;
+  b.setAttribute("aria-expanded", "true");
 }
 function openCx(x, y, list2) {
   var c = document.getElementById("cx");
@@ -17165,7 +17252,7 @@ function webStart(devId) {
     var w = { st, ac, sp, g, bufs: [[], []], n: 0, cur: 0, cn: 0, rate: ac.sampleRate, t0: performance.now() };
     sink.gain.value = 0;
     sp.onaudioprocess = function(e) {
-      var ib = e.inputBuffer, l = ib.getChannelData(0), r = ib.numberOfChannels > 1 ? ib.getChannelData(1) : l, pl = 0, pr = 0;
+      var ib2 = e.inputBuffer, l = ib2.getChannelData(0), r = ib2.numberOfChannels > 1 ? ib2.getChannelData(1) : l, pl = 0, pr = 0;
       w.bufs[0].push(new Float32Array(l));
       w.bufs[1].push(new Float32Array(r));
       w.n += l.length;
@@ -18497,6 +18584,7 @@ function insKey() {
   return S.page === "fx" ? "matsuko.fxcontrols" : "matsuko.inspector";
 }
 function insClosed() {
+  if (PHONE) return false;
   try {
     return localStorage.getItem(insKey()) === "closed";
   } catch (e) {
@@ -21596,9 +21684,11 @@ function setPhonePane(i) {
 function phoneLayout() {
   if (!PHONE) return;
   var pg = document.getElementById("page");
+  pg.classList.remove("ph-edit");
   var ps2 = [].filter.call(pg.children, function(e) {
     return e.classList.contains("pn") || e.classList.contains("pc");
   });
+  if (S.page === "edit" && ps2.length) return editLayout(pg, ps2);
   if (ps2.length < 2) return;
   var names = NAMES[S.page] || [], cur = Math.min(phonePane(), ps2.length - 1);
   var off = ps2[0].classList.contains("pc") ? 1 : 0;
@@ -21615,6 +21705,102 @@ function phoneLayout() {
   }).join("");
   pg.insertBefore(bar, pg.firstChild);
 }
+var IC = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+  media: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 5 5 3-3 5 5"/>',
+  text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+  shape: '<circle cx="8" cy="8" r="4"/><rect x="11" y="11" width="10" height="10" rx="1"/>',
+  trans: '<rect x="2" y="6" width="9" height="12" rx="1"/><rect x="13" y="6" width="9" height="12" rx="1"/><path d="M9 12h6"/>',
+  fx: '<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  audio: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>',
+  bin: '<path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
+  doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/>',
+  imp: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 16v4h16v-4"/>',
+  split: '<path d="M12 3v18"/><path d="M8 7H4v10h4M16 7h4v10h-4"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/>',
+  paste: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6"/>',
+  adj: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>'
+};
+function phIc(n, sz) {
+  sz = sz || 20;
+  return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[n] || "") + "</svg>";
+}
+function ib(act, v, icon, name) {
+  return '<button class="phi" data-a="' + act + '"' + (v != null ? ' data-v="' + v + '"' : "") + ' title="' + name + '" aria-label="' + name + '">' + phIc(icon) + "</button>";
+}
+function phoneHead(o) {
+  var edit = S.page === "edit";
+  var left = edit ? '<a class="phi" href="' + o.portal + '" title="Yahibo Portal" aria-label="Yahibo Portal">' + phIc("home") + "</a>" : ib("go", "edit", "back", "編集に戻る");
+  var mid = edit ? '<button class="pjn" data-a="projRename" title="プロジェクト名を変更" aria-label="プロジェクト名を変更">' + h(o.name) + "</button>" + (o.bare ? "" : '<span class="t-ok" data-saved>● ' + h(o.saved) + "</span>") : '<span class="phti">' + h(o.title) + "</span>";
+  return left + mid + ib("phMenu", null, "menu", "メニュー") + (S.page === "export" ? "" : '<button class="phx" data-a="go" data-v="export">書き出し</button>');
+}
+function tool$1(act, v, icon, name, cls) {
+  return '<button class="pht' + (cls ? " " + cls : "") + '" data-a="' + act + '"' + (v != null ? ' data-v="' + v + '"' : "") + ' aria-label="' + name + '">' + phIc(icon, 22) + "<span>" + name + "</span></button>";
+}
+function toolbar$1() {
+  var sh = S.phSheet, et = S.etab || "assets", sel3 = (S.sel || []).filter(function(id) {
+    return !!C(id);
+  }).length;
+  if (sel3) return '<button class="phbk" data-a="phDesel" title="選択を解除" aria-label="選択を解除">' + phIc("back") + "</button>" + tool$1("split", null, "split", "分割") + tool$1("phSheet", "r", "adj", "調整", sh === "r" ? "on" : "") + tool$1("dup", null, "dup", "複製") + tool$1("copy", null, "copy", "コピー") + tool$1("paste", null, "paste", "貼り付け") + tool$1("go", "fx", "fx", "エフェクト") + tool$1("delSel", null, "trash", "削除", "dn");
+  var on = function(k) {
+    return sh === "l" && et === k ? "on" : "";
+  };
+  return tool$1("phTool", "assets", "media", "素材", on("assets")) + tool$1("phTool", "text", "text", "テキスト", on("text")) + tool$1("phTool", "shape", "shape", "図形", on("shape")) + tool$1("phTool", "trans", "trans", "トランジション", on("trans")) + tool$1("imp", null, "imp", "読み込み") + tool$1("phSheet", "r", "adj", "インスペクタ", sh === "r" ? "on" : "") + tool$1("paste", null, "paste", "貼り付け") + tool$1("go", "fx", "fx", "エフェクト") + tool$1("go", "audio", "audio", "オーディオ") + tool$1("go", "cut", "cut", "カット") + tool$1("go", "media", "bin", "メディア") + tool$1("go", "script", "doc", "台本");
+}
+function editLayout(pg, ps2) {
+  var l = ps2.filter(function(e) {
+    return e.classList.contains("l");
+  })[0], c = ps2.filter(function(e) {
+    return e.classList.contains("pc");
+  })[0], r = ps2.filter(function(e) {
+    return e.classList.contains("r");
+  })[0], sh = S.phSheet;
+  if (sh !== "l" && sh !== "r") sh = null;
+  pg.classList.add("ph-edit");
+  [l, r].forEach(function(e) {
+    if (e) e.classList.add("ph-off");
+  });
+  var open2 = sh === "l" ? l : sh === "r" ? r : null;
+  if (open2) {
+    open2.classList.remove("ph-off");
+    open2.classList.add("ph-sheet");
+    var hd = document.createElement("div");
+    hd.className = "phsh";
+    hd.innerHTML = '<span class="grab" aria-hidden="true"></span><b>' + (sh === "l" ? "素材" : "調整") + "</b>" + ib("phSheet", "", "close", "閉じる");
+    open2.insertBefore(hd, open2.firstChild);
+    var dim = document.createElement("div");
+    dim.id = "phdim";
+    dim.dataset.a = "phSheet";
+    dim.dataset.v = "";
+    pg.appendChild(dim);
+  }
+  var mid = c && c.querySelector(".tp .mid");
+  if (mid) mid.insertAdjacentHTML("afterbegin", ib("undo", null, "undo", "元に戻す") + ib("redo", null, "redo", "やり直し") + '<span class="vsep"></span>');
+  var tb = document.createElement("div");
+  tb.id = "phtb";
+  tb.setAttribute("role", "toolbar");
+  tb.setAttribute("aria-label", "道具");
+  tb.innerHTML = toolbar$1();
+  pg.appendChild(tb);
+}
+var WAS = false;
+function phMenuWas() {
+  var w = WAS;
+  WAS = false;
+  return w;
+}
+addEventListener("pointerdown", function(e) {
+  var d = document.getElementById("dd");
+  WAS = !!(e.target.closest && e.target.closest('[data-a="phMenu"]') && d && !d.hidden && d.classList.contains("phm"));
+}, true);
 var PORTAL_URL = /\/editor\/(index\.html)?$/.test(location.pathname) ? new URL("../app/", location.href).href : "https://yahibostudio.pages.dev/app/";
 var lastPage;
 function head() {
@@ -21626,13 +21812,17 @@ function head() {
   }
   var mb2 = document.getElementById("mb");
   if (mb2 && mb2.parentNode === top) top.removeChild(mb2);
+  if (PHONE) {
+    top.innerHTML = phoneHead({ portal: PORTAL_URL, name: projName() || (P.sample ? D$2.title : "新規プロジェクト"), saved: S.savedAt ? "自動保存済み " + S.savedAt : "このブラウザに自動保存", title: (D$2.pages.filter(function(p) {
+      return p[0] === S.page;
+    })[0] || [0, ""])[1], bare: m.bare });
+    if (mb2) top.appendChild(mb2);
+    return;
+  }
   top.innerHTML = '<a class="pthome" href="' + PORTAL_URL + '" title="Yahibo Portal" aria-label="Yahibo Portal"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H12v-5H8v5H3z"/></svg></a><span class="logo">Matsuko Editor</span><span class="grow"></span>' + (m.bare ? "" : '<button class="pjn"' + A("projRename") + ">" + h(projName() || (P.sample ? D$2.title : "新規プロジェクト")) + "</button>") + '<span class="grow"></span>' + (m.bare ? "" : (P.sample ? '<span class="mu">' + m.role + "</span>" : "") + '<span class="t-ok" data-saved>' + (S.savedAt ? "● 自動保存済み " + S.savedAt : "● このブラウザに自動保存") + "</span>" + (m.people && P.sample ? '<span class="av" aria-label="作業中のメンバー">' + D$2.people.map(function(p) {
     return '<span style="background:' + p[1] + ";color:" + p[2] + '">' + p[0] + "</span>";
   }).join("") + "</span>" : ""));
-  if (mb2) {
-    if (PHONE) top.parentNode.insertBefore(mb2, top.nextSibling);
-    else top.insertBefore(mb2, top.querySelector(".logo").nextSibling);
-  }
+  if (mb2) top.insertBefore(mb2, top.querySelector(".logo").nextSibling);
 }
 function nav() {
   document.getElementById("pages").innerHTML = D$2.pages.map(function(p) {
@@ -27250,8 +27440,8 @@ function init$6() {
     if (e.target.closest("[data-body]") && !e.target.closest("[data-a]")) return;
     var a = e.target.closest("[data-a]"), fe = e.target.closest("input,select,textarea,label");
     if (fe && a && !fe.contains(a) && fe !== a) return;
-    var ib = e.target.closest("button");
-    if (ib && a && !ib.hasAttribute("data-a") && a.contains(ib)) {
+    var ib2 = e.target.closest("button");
+    if (ib2 && a && !ib2.hasAttribute("data-a") && a.contains(ib2)) {
       toast("この機能は現在利用できません");
       return;
     }
