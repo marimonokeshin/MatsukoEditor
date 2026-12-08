@@ -1,58 +1,85 @@
-# Web 版を 1 つのサイト（Yahibo Portal）にまとめる計画
+# Yahibo のサイトの計画（Web 版を 1 つのサイトにまとめる）
 
 ## 目標
 
-- Web 版の入り口を **Yahibo Portal の 1 つのサイト** にする。そこから Matsuko Editor・Scenario Writer のすべてに行ける。
-- どのアプリにも、アプリ名の左に **ホームのアイコン** を置き、Portal に戻れるようにする。
+- Yahibo アプリ群の **サービス名をドメインにした 1 つのサイト** を作る。
+- そのサイトに、次の全部をまとめる：
+  - サービスとアプリの紹介（トップ）
+  - 使い方のドキュメント
+  - デスクトップ版のダウンロード
+  - Web 版のアプリ（Yahibo Portal・Scenario Writer・Matsuko Editor）
+- どのアプリにも、アプリ名の左に **ホームのアイコン**。押すと Portal に戻る。
 - ログイン（Microsoft アカウント）・プロジェクト・共同作成は、サイト全体で 1 つ。
 
-## 今の形（2026-12 時点）
+参考にする形：
+- トップ：Adobe Express（https://www.adobe.com/jp/express/）。大きな見出しと「ブラウザーで始める」、アプリの紹介。
+- ダウンロード：Blockbench（https://blockbench.net/downloads）。使っている OS の版を大きく出し、ほかの OS の版を下に並べる。
 
-| もの | 場所 | 中身 |
+イメージ図：`docs/mockups/web-site/`
+- `site.html`（`#top`・`#downloads`・`#docs` で切り替え。`?light` で明るい色）
+- `top.png`・`top-light.png`・`downloads.png`・`docs.png`
+
+## サイトの形
+
+ドメインは **サービス名**（例：`サービス名.com`。決まるまでは仮に「Yahibo」と書く）。
+
+| パス | 中身 | 作り |
 |---|---|---|
-| Matsuko Editor（Web 版） | https://matsuko-editor.pages.dev/ | `apps/editor` の `npm run build:web` の `dist-pages`。保存はブラウザーの中（そのサイトだけ） |
-| Scenario Writer（Web 版） | https://yahibo-scenario-writer.pages.dev/ | Yahibo-Scenario-Writer リポジトリ。D1（DB）・Durable Object（ROOM）・`/api/`・ログイン |
-| Yahibo Portal（Web 版） | まだ公開していない | `src/yahibo-portal.html`（`apps/editor/src/portal/web.ts` から作る） |
-| Yahibo Portal（デスクトップ版） | アプリ | Web 版へのリンク：`src-tauri/src/apps.rs` の `WEB_APPS`、`src/portal/main.ts` の `WEB` |
+| `/` | トップ：サービスの紹介、アプリ、はじめかた | 静的なページ |
+| `/downloads/` | ダウンロード：使っている OS の版を大きく。Windows・Mac（Apple シリコン・Intel）・Linux（AppImage・.deb）。版の番号とリリースノート | 最新のリリースから自動で作る |
+| `/docs/` | 使い方：はじめに・Scenario Writer・Matsuko Editor・よくある質問・リリースノート。左に目次、右に「このページ」、検索 | Markdown から作る |
+| `/news/` | お知らせ（リリースの知らせなど） | Markdown から作る |
+| `/app/` | Yahibo Portal（ログイン後のホーム：アプリ・プロジェクト） | `src/yahibo-portal.html` |
+| `/scenario/` | Scenario Writer（`?p=プロジェクト`・`?v=ゲストのキー`） | `src/yahibo-scenario-writer.html` |
+| `/editor/` | Matsuko Editor | `apps/editor` の `dist-pages` |
+| `/api/` | ログイン・プロジェクト・共同作成 | Pages Functions・D1・Worker（今の Yahibo-Scenario-Writer のもの） |
 
-## 最後の形
+上の帯は、トップ・使い方・ダウンロード・お知らせで同じものを使う：
+- 左：ロゴ・サービス名、「アプリ」「使い方」「ダウンロード」「お知らせ」
+- 右：「ログイン」・「アプリを開く」（`/app/` へ）。ログインしていれば、名前と「アプリを開く」
 
-1 つの Cloudflare Pages のサイト（名前は W2 で決める。例：`yahibo.pages.dev` か独自ドメイン）：
+アプリ（`/app/`・`/scenario/`・`/editor/`）の中では、この帯は出さない。アプリ名の左のホームのアイコンで `/app/` に戻る。
 
-| パス | 中身 |
-|---|---|
-| `/` | Yahibo Portal |
-| `/scenario/` | Scenario Writer（`?p=プロジェクト`・`?v=ゲストのキー` は今と同じ） |
-| `/editor/` | Matsuko Editor |
-| `/api/` | 共通の API（ログイン・プロジェクト・共同作成） |
+## 作り方
 
-- ホームのアイコンは、どのアプリでも `/` に行く。
-- サイトのリポジトリは、今の Yahibo-Scenario-Writer を使い続ける（D1・Durable Object・Worker の設定をそのまま使える）。MatsukoEditor から 3 つの HTML を自動で取ってくる。
-- 前のアドレス（`matsuko-editor.pages.dev`・`yahibo-scenario-writer.pages.dev`）は、新しいパスに転送する（`?p=` などは引き継ぐ）。
+- **サイトのリポジトリ**：今の Yahibo-Scenario-Writer を、サイト全体のリポジトリにする（名前は変えてもよい）。D1・Durable Object・Worker・ログインの設定をそのまま使える。
+- **アプリ**：MatsukoEditor の main から、同期のワークフローで 3 つを取ってくる（今の `sync.yml` を広げる）。
+  - Portal：`src/yahibo-portal.html` → `app/index.html`
+  - Scenario Writer：`src/yahibo-scenario-writer.html` → `scenario/index.html`
+  - Matsuko Editor：`dist-pages` → `editor/`
+- **ダウンロード**：同期のときに、GitHub の最新のリリースからファイル名・大きさ・版・日付を読み、`downloads/` のページを作る。
+  - 使っている OS は、ページの中で見分けて、その版を大きく出す。
+  - 中身はリリースのファイルへの直接のリンク。
+- **使い方・お知らせ**：MatsukoEditor の `docs/guide/`（新しく作る）に Markdown で書く。同期のときに HTML にする。
+  - リリースノートは、今の `docs/release-notes/` をそのまま使う。
+  - 画面の図は、Playwright で撮ったものを使う。
+- **見た目**：色とボタンは Yahibo Portal・Matsuko Editor と同じ（暗い色が基本、明るい色にも合わせる）。スマホでも見られるようにする。
 
 ## 段階
 
 | 段階 | 内容 | 状態 |
 |---|---|---|
-| W1 | Portal の Web 版を作る。Editor・Scenario Writer の Web 版に、Portal へのホームのアイコン | 済み（Portal はまだ公開していない） |
-| W2 | サイトの名前（アドレス）を決める。Microsoft Entra のアプリの登録は、このアドレスで行う | 決めること |
-| W3 | Portal を公開する（今は `yahibo-scenario-writer.pages.dev/portal/`）。ホームのアイコンが使えるようになる | 頼まれたら |
-| W4 | 1 つのサイトに並べ替える：`/`・`/scenario/`・`/editor/`・`/api/`。API の呼び出しを `/api/` に、ログインの戻り先を `/` にそろえる。同期のワークフローで 3 つの HTML を取ってくる | |
-| W5 | ブラウザーの中のデータを引き継ぐ（下の「気をつけること」） | |
-| W6 | 前のアドレスを転送にする。デスクトップ版 Portal の Web 版のリンク（`WEB_APPS`・`WEB`）を新しいアドレスにする | |
+| W1 | Portal の Web 版。Editor・Scenario Writer の Web 版に、Portal へのホームのアイコン | 済み（Portal はまだ公開していない） |
+| W2 | **サービス名とドメインを決めて取る**。Cloudflare に足し、Pages のサイトにつなぐ。Microsoft Entra のアプリの登録は、このドメインで行う | 決めること |
+| W3 | サイトを並べ替える：`/app/`・`/scenario/`・`/editor/`・`/api/`。API の呼び出しを `/api/` に、ログインの戻り先をドメインの `/` にそろえる。同期で 3 つのアプリを取ってくる | |
+| W4 | トップとダウンロードのページ（イメージ図の形）。ダウンロードは最新のリリースから自動で作る | |
+| W5 | 使い方とお知らせ：`docs/guide/` の Markdown から作る。最初のページ：はじめに・アカウントとログイン・インストール・Scenario Writer の各ページ・Matsuko Editor の各ページ・よくある質問 | |
+| W6 | ブラウザーの中のデータの引き継ぎ（下の「気をつけること」） | |
+| W7 | 前のアドレスを転送にする。デスクトップ版の Portal のリンク（`WEB_APPS`・`WEB`）と、アプリの中の「使い方」「バージョン情報」のリンクを新しいドメインにする | |
 
 ## 気をつけること
 
-- **ブラウザーの保存はサイトごと**：アドレス（オリジン）が変わると、そのブラウザーに保存したものが見えなくなる。
-  - Matsuko Editor の Web 版：プロジェクトはブラウザーの中にある → 前のサイトで「プロジェクトファイルを保存」して、新しいサイトで開く。または、引き継ぎ用のページ（前のサイトから新しいサイトへ渡す）を作る。
-  - Scenario Writer：ログインしていない人は、ブラウザーの鍵（`ysw.team`）で見分けている → アドレスが変わると別の人になる。ログインしてもらうか、引き継ぎ用のページで鍵を渡す。
-  - ログインした人は、どのアドレスでも同じ人（サーバーで見分けるので）。
-- **ログインの戻り先**：Entra に登録するリダイレクト URI は、最後のアドレス（W2）にする。途中で変えるときは、Entra にも足す。
-- **Matsuko Editor の Web 版の公開のしかた**：今の `matsuko-editor.pages.dev` を、どのリポジトリ・設定で公開しているかを確かめてから W4 を行う。
-- **パス**：今は Scenario Writer・Portal が `api/`・`../api/` の相対のパスで API を呼ぶ。W4 で `/api/` にそろえる。Editor の `PORTAL_URL`（`ui/render.ts`）と Scenario Writer の `YSW.portal`（team.js）も `/` にする。
-- **デスクトップ版は変わらない**：デスクトップ版には上の帯がなく（Editor）、サーバーにつながない（Scenario Writer）ので、ホームのアイコンは出さない。デスクトップ版の Portal はアプリとして別にある。
+- **ブラウザーの保存はドメインごと**。ドメインが変わると、そのブラウザーに保存したものが見えなくなる。
+  - Matsuko Editor の Web 版：プロジェクトはブラウザーの中にある。前のサイトで「プロジェクトファイルを保存」して新しいサイトで開くか、引き継ぎ用のページを作る。
+  - Scenario Writer：ログインしていない人は、ブラウザーの鍵（`ysw.team`）で見分けている。ドメインが変わると別の人になるので、ログインしてもらうか、引き継ぎ用のページで鍵を渡す。
+  - ログインした人は、どのドメインでも同じ人（サーバーで見分けるため）。
+- **ログインの戻り先**：Entra に登録するリダイレクト URI は、決めたドメインにする。そのため、W2 を Entra の登録より先に行うとよい。
+- **ドメインの費用**：ドメインを取るには、年ごとの費用がかかる（Cloudflare Registrar など）。決まるまでは、`サービス名.pages.dev`（Pages のプロジェクト名）でも同じ形で作れる。
+- **Matsuko Editor の Web 版の今の公開のしかた**：`matsuko-editor.pages.dev` を、どのリポジトリ・設定で公開しているかを確かめてから W3 を行う。
+- **デスクトップ版は変わらない**：ホームのアイコンは出さない（デスクトップ版の Portal はアプリとして別にある）。
 
 ## ホームのアイコン（W1）
 
 - Matsuko Editor：`ui/render.ts` の `head()`。ブラウザー版の上の帯の、アプリ名の左。行き先は `PORTAL_URL`。
-- Scenario Writer：`src/yahibo-scenario-writer.html` の `portalHome()`。サーバーにつながるとき（`window.YSW` があるとき）だけ。行き先は `YSW.portal`（team.js。今は同じサイトの `/portal/`）。
+- Scenario Writer：`src/yahibo-scenario-writer.html` の `portalHome()`。サーバーにつながるとき（`window.YSW` があるとき）だけ出る。行き先は `YSW.portal`（team.js）。
+- W3 で、どちらも `/app/` にする。

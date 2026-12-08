@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yahibo（イメージ図）</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap">
+<style>
+/* イメージ図：サービスのサイト（トップ・ダウンロード・使い方）。色は Yahibo Portal と同じ。サービス名は仮 */
+:root{color-scheme:dark;--bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--dv:#303030;--bd:#5a5a5a;--tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--ac:#378ef0;--ach:#4b9cf5;--po:#8b5cf6}
+:root[data-theme=light]{color-scheme:light;--bg0:#fff;--bg1:#f5f5f5;--bg2:#fff;--bg3:#eee;--dv:#e1e1e1;--bd:#b3b3b3;--tx:#2c2c2c;--tx2:#4b4b4b;--mu:#6e6e6e;--ac:#1473e6;--ach:#0d66d0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg0);color:var(--tx);font:15px/1.7 "Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+/* 上の帯 */
+.nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg0) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--dv)}
+.nav .wrap{height:60px;display:flex;align-items:center;gap:28px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:18px;letter-spacing:.02em}
+.mk{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#7c3aed,#a855f7);display:grid;place-items:center;color:#fff;font-size:15px;font-weight:900}
+.links{display:flex;gap:22px;color:var(--tx2);font-size:14px}
+.links a[aria-current]{color:var(--tx);font-weight:700}
+.sp{flex:1}
+.b{height:38px;padding:0 20px;border-radius:19px;border:1px solid var(--bd);display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;white-space:nowrap;background:none;color:var(--tx)}
+.b.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.b.xl{height:50px;padding:0 28px;border-radius:25px;font-size:16px}
+/* トップ */
+.hero{padding:84px 0 56px;text-align:center;background:radial-gradient(900px 420px at 50% -10%,color-mix(in srgb,var(--po) 30%,transparent),transparent)}
+.hero h1{font-size:52px;line-height:1.25;font-weight:900;letter-spacing:.01em}
+.hero p{color:var(--tx2);font-size:18px;margin:18px auto 30px;max-width:640px}
+.hero .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.shot{margin:52px auto 0;max-width:980px;border-radius:16px;border:1px solid var(--dv);background:var(--bg1);box-shadow:0 30px 80px rgba(0,0,0,.45);overflow:hidden}
+.shot .bar{height:34px;background:var(--bg2);border-bottom:1px solid var(--dv);display:flex;align-items:center;gap:6px;padding:0 14px}
+.shot .bar i{width:10px;height:10px;border-radius:50%;background:var(--bd)}
+.shot .in{display:grid;grid-template-columns:180px 1fr;height:330px}
+.shot .side{border-right:1px solid var(--dv);padding:14px;display:flex;flex-direction:column;gap:8px}
+.shot .side span{height:12px;border-radius:6px;background:var(--bg3)}
+.shot .main{padding:18px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-content:start}
+.shot .main div{height:120px;border-radius:10px;background:linear-gradient(135deg,hsl(214 42% 34%),hsl(214 46% 16%))}
+.shot .main div:nth-child(2){background:linear-gradient(135deg,hsl(262 42% 34%),hsl(262 46% 16%))}
+.shot .main div:nth-child(3){background:linear-gradient(135deg,#ecebf0,#cfcfd8)}
+.sec{padding:72px 0}
+.sec h2{font-size:30px;font-weight:900;text-align:center}
+.sec .lead{text-align:center;color:var(--mu);margin:8px 0 36px}
+.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.app{border:1px solid var(--dv);border-radius:16px;background:var(--bg1);padding:26px;display:flex;flex-direction:column;gap:12px}
+.lg{width:56px;height:56px;border-radius:13px;display:grid;place-items:center;font-weight:900;font-size:26px;color:#fff}
+.lg.me{background:linear-gradient(#1546ff,#1a7cff)}.lg.sw{background:#fff;color:#111;box-shadow:inset 0 0 0 1px #d2d2d8}.lg.po{background:linear-gradient(#7c3aed,#a855f7)}
+.app h3{font-size:19px}.app p{color:var(--tx2);font-size:14px;flex:1}
+.app .r{display:flex;gap:8px;flex-wrap:wrap}
+.app .r .b{height:34px;font-size:13px}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;counter-reset:s}
+.flow div{padding:20px;border-radius:14px;background:var(--bg1);border:1px solid var(--dv)}
+.flow div::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ac);color:#fff;font-weight:700;margin-bottom:10px}
+.flow b{display:block}.flow span{color:var(--mu);font-size:13px}
+.band{background:var(--bg1);border-top:1px solid var(--dv);border-bottom:1px solid var(--dv)}
+.foot{padding:36px 0 50px;color:var(--mu);font-size:13px}
+.foot .wrap{display:flex;gap:40px;flex-wrap:wrap}
+.foot b{color:var(--tx);display:block;margin-bottom:6px}
+.foot a{display:block}
+/* ダウンロード */
+.dl{padding:64px 0}
+.dl h1{font-size:38px;font-weight:900}
+.dl .ver{color:var(--mu);margin:6px 0 30px}
+.big{display:flex;gap:28px;align-items:center;padding:30px;border-radius:18px;border:1px solid var(--dv);background:linear-gradient(110deg,color-mix(in srgb,var(--ac) 18%,var(--bg1)),var(--bg1))}
+.big .t{font-size:22px;font-weight:900}.big .ds{color:var(--tx2)}
+.big .g{flex:1}
+.os{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:26px}
+.os div{border:1px solid var(--dv);border-radius:14px;padding:22px;background:var(--bg1)}
+.os h3{font-size:17px;display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.os a{display:flex;justify-content:space-between;padding:10px 12px;border-radius:8px;border:1px solid var(--dv);margin-top:8px;font-size:14px}
+.os a span{color:var(--mu);font-size:12px}
+.inc{display:flex;gap:16px;margin-top:30px;flex-wrap:wrap}
+.inc div{display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:12px;background:var(--bg1);border:1px solid var(--dv)}
+.inc .lg{width:36px;height:36px;font-size:17px;border-radius:9px}
+.note{margin-top:30px;color:var(--mu);font-size:13px}
+/* 使い方 */
+.docs{display:grid;grid-template-columns:240px 1fr 200px;gap:40px;padding:40px 0 70px}
+.docs nav b{display:block;font-size:12px;color:var(--mu);margin:18px 0 6px}
+.docs nav a{display:block;padding:5px 10px;border-radius:6px;color:var(--tx2);font-size:14px}
+.docs nav a[aria-current]{background:color-mix(in srgb,var(--ac) 20%,var(--bg1));color:var(--tx);font-weight:700}
+.docs article h1{font-size:32px;font-weight:900;margin-bottom:6px}
+.docs article .crumb{color:var(--mu);font-size:13px}
+.docs article h2{font-size:21px;margin:30px 0 10px}
+.docs article p{color:var(--tx2);margin:8px 0}
+.docs article ol{margin:8px 0 8px 22px;color:var(--tx2)}
+.docs .fig{height:220px;border-radius:12px;border:1px solid var(--dv);background:var(--bg1);margin:16px 0;display:grid;place-items:center;color:var(--mu);font-size:13px}
+.docs .toc{font-size:13px;color:var(--mu)}
+.docs .toc a{display:block;padding:3px 0}
+.srch{height:38px;border-radius:19px;background:var(--bg2);border:1px solid var(--dv);display:flex;align-items:center;padding:0 16px;color:var(--mu);font-size:14px;width:240px}
+.page{display:none}.page.on{display:block}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="#top"><span class="mk">Y</span>Yahibo</a>
+  <nav class="links"><a href="#top" data-p="top">アプリ</a><a href="#docs" data-p="docs">使い方</a><a href="#downloads" data-p="downloads">ダウンロード</a><a href="#top">お知らせ</a></nav>
+  <span class="sp"></span>
+  <a class="b" href="#top">ログイン</a><a class="b pri" href="#top">アプリを開く</a>
+</div></header>
+
+<!-- トップ -->
+<main class="page" id="p-top">
+  <section class="hero"><div class="wrap">
+    <h1>企画から編集まで、<br>チームで番組をつくる。</h1>
+    <p>企画書・構成・台本を共同で書き、そのまま動画編集へ。ブラウザーでも、パソコンのアプリでも使えます。</p>
+    <div class="cta"><a class="b pri xl" href="#top">ブラウザーで始める</a><a class="b xl" href="#downloads">デスクトップ版をダウンロード</a></div>
+    <div class="shot"><div class="bar"><i></i><i></i><i></i></div><div class="in"><div class="side"><span></span><span></span><span></span><span style="width:60%"></span></div><div class="main"><div></div><div></div><div></div></div></div></div>
+  </div></section>
+  <section class="sec"><div class="wrap">
+    <h2>アプリ</h2><p class="lead">1 つのアカウントで、すべてのアプリを使えます</p>
+    <div class="apps">
+      <div class="app"><span class="lg sw">S</span><h3>Scenario Writer</h3><p>企画書・構成・絵コンテ・台本。チームで同じ欄を同時に書けます。</p><div class="r"><a class="b pri">ブラウザーで開く</a><a class="b">使い方</a></div></div>
+      <div class="app"><span class="lg me">M</span><h3>Matsuko Editor</h3><p>動画編集。台本の行とつながり、字幕・音声もまとめて仕上げます。</p><div class="r"><a class="b pri">ブラウザーで開く</a><a class="b">ダウンロード</a><a class="b">使い方</a></div></div>
+      <div class="app"><span class="lg po">P</span><h3>Yahibo Portal</h3><p>アプリとプロジェクトの入り口。更新もここからまとめて。</p><div class="r"><a class="b pri">開く</a><a class="b">使い方</a></div></div>
+    </div>
+  </div></section>
+  <section class="sec band"><div class="wrap">
+    <h2>はじめかた</h2><p class="lead">授業や部活動でも、すぐに始められます</p>
+    <div class="flow"><div><b>ログイン</b><span>学校・職場・個人の Microsoft アカウント</span></div><div><b>プロジェクトを作る</b><span>招待コードでメンバーを呼ぶ</span></div><div><b>台本を書く</b><span>同時編集・役割ごとの権限</span></div><div><b>動画にする</b><span>Matsuko Editor に読み込む</span></div></div>
+  </div></section>
+  <footer class="foot"><div class="wrap"><div><b>Yahibo</b>© Yahibo</div><div><b>アプリ</b><a>Scenario Writer</a><a>Matsuko Editor</a><a>Yahibo Portal</a></div><div><b>サポート</b><a>使い方</a><a>ダウンロード</a><a>リリースノート</a></div><div><b>開発</b><a>GitHub</a></div></div></footer>
+</main>
+
+<!-- ダウンロード -->
+<main class="page" id="p-downloads"><div class="wrap dl">
+  <h1>ダウンロード</h1><div class="ver">Alpha 0.33.0・2026年12月8日・<a style="color:var(--ac)">リリースノート</a></div>
+  <div class="big"><span class="lg me" style="width:72px;height:72px;font-size:34px;border-radius:16px">M</span><div class="g"><div class="t">Windows 版をダウンロード</div><div class="ds">Windows 10・11（64 ビット）・116 MB</div></div><a class="b pri xl">ダウンロード</a></div>
+  <div class="inc"><div><span class="lg me">M</span>Matsuko Editor</div><div><span class="lg sw">S</span>Scenario Writer</div><div><span class="lg po">P</span>Yahibo Portal</div><div style="color:var(--mu);border-style:dashed">1 回のインストールで 3 つのアプリが入ります</div></div>
+  <div class="os">
+    <div><h3>Windows</h3><a>インストーラー（.exe）<span>116 MB</span></a></div>
+    <div><h3>Mac</h3><a>Apple シリコン（.dmg）<span>44 MB</span></a><a>Intel（.dmg）<span>46 MB</span></a></div>
+    <div><h3>Linux</h3><a>AppImage<span>223 MB</span></a><a>Debian・Ubuntu（.deb）<span>160 MB</span></a></div>
+  </div>
+  <p class="note">インストールしたあとの更新は、Yahibo Portal の「更新」から行えます。ブラウザー版はインストールなしで使えます。</p>
+</div></main>
+
+<!-- 使い方 -->
+<main class="page" id="p-docs"><div class="wrap docs">
+  <nav><div class="srch">使い方を検索</div>
+    <b>はじめに</b><a>Yahibo とは</a><a>アカウントとログイン</a><a>インストール</a>
+    <b>Scenario Writer</b><a aria-current="page">プロジェクトを作る・参加する</a><a>企画書・構成</a><a>台本</a><a>絵コンテ</a><a>メンバーと役割</a><a>同時編集</a>
+    <b>Matsuko Editor</b><a>はじめての編集</a><a>音声</a><a>字幕</a><a>書き出し</a>
+    <b>そのほか</b><a>よくある質問</a><a>リリースノート</a>
+  </nav>
+  <article><div class="crumb">使い方 › Scenario Writer</div><h1>プロジェクトを作る・参加する</h1>
+    <h2>プロジェクトを作る</h2><ol><li>Yahibo Portal の「新規プロジェクト」を押す</li><li>プロジェクト名と表示名を入れて「作成」</li></ol>
+    <div class="fig">画面の図</div>
+    <h2>招待コードで参加する</h2><p>管理者が「メンバー」で見せる 6 文字のコードを入れます。最初は閲覧者で参加し、役割は管理者が変えます。</p>
+    <h2>ゲストの閲覧リンク</h2><p>ログインしない人に見せるときに使います。</p>
+  </article>
+  <aside class="toc"><b style="color:var(--tx)">このページ</b><a>プロジェクトを作る</a><a>招待コードで参加する</a><a>ゲストの閲覧リンク</a></aside>
+</div></main>
+
+<script>
+function show(){var p=(location.hash||'#top').slice(1);if(!document.getElementById('p-'+p))p='top';document.querySelectorAll('.page').forEach(function(x){x.classList.toggle('on',x.id==='p-'+p);});document.querySelectorAll('[data-p]').forEach(function(a){if(a.dataset.p===p)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});}
+addEventListener('hashchange',show);show();
+if(/[?&]light/.test(location.search))document.documentElement.dataset.theme='light';
+</script>
+</body>
+</html>
