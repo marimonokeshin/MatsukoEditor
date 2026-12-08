@@ -12,6 +12,8 @@ import { openHistory, restoreHistory } from './history';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
 import { D } from './data';
 import { openProjectFile, saveProjectFile } from './projectFile';
+import { webCreate, webDelete, webNewDlg, webOpen, webOpenDlg } from './webProjects';
+import { setPhonePane } from './phone';
 import { C, M, P, T, cEnd, cLen, emptyProject, isUsed, progDur, sampleProject } from './project';
 import { S } from './state';
 import { h, mmss, tc } from './util';
@@ -156,10 +158,14 @@ ACT={
   /* 保存：プロジェクトを素材ごと 1 つのファイル（.matsuko）に保存する。2 回目からは同じファイルに上書き。名前を付けて保存は保存先を選び直す */
   save:function(){if(HOST)return packProject(false);saveProjectFile(false);},saveAs:function(){if(HOST)return packProject(true);saveProjectFile(true);},
   /* プロジェクトを開く：デスクトップ版はプロジェクトファイル（.matsuko）とプロジェクトフォルダー（project.json）のどちらでも。ブラウザ版はプロジェクトファイル */
-  open:function(){if(HOST)return openProject(function(){return HOST.project.openDialog();});openProjectFile();},
+  open:function(){if(HOST)return openProject(function(){return HOST.project.openDialog();});webOpenDlg();},
+  /* ブラウザ版：このブラウザに保存したプロジェクト（webProjects.ts） */
+  phPane:function(v){setPhonePane(v);draw();},
+  webOpen:function(v){webOpen(v);},webDel:function(v){webDelete(v);},webFile:function(){document.getElementById('dlg').hidden=true;openProjectFile();},webNew:function(){webNewDlg();},
   npOk:function(){createProject();},closeSave:function(){closeSave();},closeNoSave:function(){closeNoSave();},relink:function(v){var m=M(v);if(m&&HOST)relink(m);},
-  new:function(){if(HOST)return newProjectDlg();ask('新規プロジェクト','現在のプロジェクト（読み込んだ素材とタイムライン）を破棄して、空のプロジェクトを開始します。元のファイルはパソコンに残ります。','新規作成',function(){resetProject(emptyProject());go('media');});},
-  sample:function(){ask('サンプルプロジェクトを開く','現在のプロジェクトを破棄して、サンプルプロジェクトに戻します。','開く',function(){resetProject(sampleProject());});},
+  new:function(){if(HOST)return newProjectDlg();webNewDlg();},
+  /* サンプル：デスクトップ版は今のプロジェクトと置き換える。ブラウザ版は新しいプロジェクトとして開く（今のプロジェクトは一覧に残る） */
+  sample:function(){if(!HOST)return webCreate(D.title,sampleProject()).then(function(){toast('サンプルプロジェクトを開きました');});ask('サンプルプロジェクトを開く','現在のプロジェクトを破棄して、サンプルプロジェクトに戻します。','開く',function(){resetProject(sampleProject());});},
   about:function(){var host=window.MatsukoHost;
     var show=function(rows){infoDlg('Matsuko Editor',rows.map(function(r){return '<div class="kv" style="padding:0"><span>'+h(r[0])+'</span><span style="word-break:break-all">'+h(r[1])+'</span></div>';}).join(''));};
     if(host&&host.envInfo)host.envInfo().then(function(i){show([['バージョン',i.appVersion+'（デスクトップ版）'],['OS',i.os+' / '+i.arch],['FFmpeg',i.ffmpeg||'見つかりません'],['FFprobe',i.ffprobe||'見つかりません']]);}).catch(function(e){show([['バージョン','デスクトップ版'],['エラー',String(e)]]);});

@@ -35,8 +35,11 @@ export function applyDesign(){var r=S.theme==='system'?(mq.matches?'light':'dark
 export function toast(m){var t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(function(){t.hidden=true;},2600);}
 /* 確認ダイアログ（confirm() は使えないため画面内に出す） */
 export function ask(title,msg,ok,fn){var d=document.getElementById('dlg');d.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h2 id="dlgT">'+h(title)+'</h2><p>'+h(msg)+'</p><div class="row" style="gap:8px;justify-content:flex-end">'+btn('キャンセル','dlgNo','','sec')+btn(ok,'dlgOk','','pri')+'</div></div>';d.hidden=false;ask.fn=fn;d.querySelector('[data-a="dlgOk"]').focus();}
-export function resetProject(np){historyReset();stopAll();Object.keys(E.els).forEach(dropEl);E.imgs={};
-  if(HOST){HOST.media.cancel(P.media.map(function(m){return m.id;}));setJOBS({});}else{P.media.forEach(function(m){if(m.url)URL.revokeObjectURL(m.url);});IDB.clear('files');IDB.clear('history');}setP(np);setHIST([]);setREDO([]);S.media=np.media[0]?np.media[0].id:null;S.src=np.sample?'v03':null;S.sel=np.sample?['c3','c3a']:[];S.t.edit=0;S.t.cut=0;S.bin='all';S.pps=null;S.tlx=S.tly=0;SRC.id=null;SRC.el=null;saveP();draw();}
+/* 開いているプロジェクトを、画面の中から片付ける（保存したものはそのまま。ブラウザ版でほかのプロジェクトに切り替えるとき：webProjects.ts） */
+export function memReset(){historyReset();stopAll();Object.keys(E.els).forEach(dropEl);E.imgs={};SRC.id=null;SRC.el=null;
+  if(HOST){HOST.media.cancel(P.media.map(function(m){return m.id;}));setJOBS({});}else P.media.forEach(function(m){if(m.url)URL.revokeObjectURL(m.url);});}
+export function resetProject(np){memReset();
+  if(!HOST){IDB.clear('files');IDB.clear('history');}setP(np);setHIST([]);setREDO([]);S.media=np.media[0]?np.media[0].id:null;S.src=np.sample?'v03':null;S.sel=np.sample?['c3','c3a']:[];S.t.edit=0;S.t.cut=0;S.bin='all';S.pps=null;S.tlx=S.tly=0;SRC.id=null;SRC.el=null;saveP();draw();}
 export function infoDlg(title,html){var d=document.getElementById('dlg');d.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" style="width:560px"><h2 id="dlgT">'+h(title)+'</h2><div style="max-height:60vh;overflow:auto">'+html+'</div><div class="row" style="justify-content:flex-end;margin-top:14px">'+btn('閉じる','dlgNo','','pri')+'</div></div>';d.hidden=false;d.querySelector('[data-a="dlgNo"]').focus();}
 
 /* ---------- macOS：メニューを Mac のメニューバーに出す（画面の中のメニューバーは隠す） ----------

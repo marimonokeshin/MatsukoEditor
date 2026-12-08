@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { PHONE, phoneLayout } from './phone';
 import { applyProjectSettings } from './projectSettings';
 import { syncNativeMenu } from './menus';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
@@ -28,11 +29,12 @@ export function head(){var m=D.meta[S.page],top=document.getElementById('top');
   top.innerHTML='<a class="pthome" href="'+PORTAL_URL+'" title="Yahibo Portal" aria-label="Yahibo Portal"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H12v-5H8v5H3z"/></svg></a><span class="logo">Matsuko Editor</span><span class="grow"></span>'+(m.bare?'':'<button class="pjn"'+A('projRename')+'>'+h(projName()||(P.sample?D.title:'新規プロジェクト'))+'</button>')+'<span class="grow"></span>'+
     (m.bare?'':(P.sample?'<span class="mu">'+m.role+'</span>':'')+'<span class="t-ok" data-saved>'+(S.savedAt?'● 自動保存済み '+S.savedAt:'● このブラウザに自動保存')+'</span>'+
     (m.people&&P.sample?'<span class="av" aria-label="作業中のメンバー">'+D.people.map(function(p){return '<span style="background:'+p[1]+';color:'+p[2]+'">'+p[0]+'</span>';}).join('')+'</span>':''));
-  if(mb)top.insertBefore(mb,top.querySelector('.logo').nextSibling);}
+  /* スマホ：メニューバーは帯の下の 1 行（phone.ts） */
+  if(mb){if(PHONE)top.parentNode.insertBefore(mb,top.nextSibling);else top.insertBefore(mb,top.querySelector('.logo').nextSibling);}}
 export function nav(){document.getElementById('pages').innerHTML=D.pages.map(function(p){return '<button'+A('go',p[0])+(S.page===p[0]?' aria-current="page"':'')+'>'+p[1]+'</button>';}).join('');}
 export function draw(){applyProjectSettings();if(S.page!=='fx'&&E)E.noFx=null;var pg=document.getElementById('page'),f=document.activeElement,fk=f&&f.dataset&&f.dataset.in,pos=f&&f.selectionStart;
   var sc=[].map.call(pg.querySelectorAll('.scroll'),function(e){return e.scrollTop;});
-  pg.innerHTML=R[S.page]();head();nav();
+  pg.innerHTML=R[S.page]();phoneLayout();head();nav();
   if(lastPage!==S.page)lastPage=S.page;
   else [].forEach.call(pg.querySelectorAll('.scroll'),function(e,i){if(sc[i])e.scrollTop=sc[i];});
   if(fk){var n=pg.querySelector('[data-in="'+fk+'"]');if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}}

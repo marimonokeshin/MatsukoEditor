@@ -7,6 +7,7 @@ import './portal.css';
 import './web.css';
 import { h, when, thumb, ICON } from './view';
 import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdata';
+import { parseLib, sorted as sortedLib } from '../core/webLib';
 
 type Page = 'home' | 'apps' | 'projects';
 interface Id { pid: string; tok: string; name?: string; email?: string; ms?: boolean }
@@ -97,9 +98,27 @@ function files(max: number): string {
     '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></a>').join('') + '</div>';
 }
 
+/* Matsuko Editor のブラウザ版（同じサイトの /editor/）が、このブラウザに保存したプロジェクト（core/webLib.ts）。?open=ID で開く */
+function edList() {
+  let s: string | null = null;
+  try { s = localStorage.getItem('matsuko.web.projects'); } catch { s = null; }
+  if (!s) return [];
+  const k = st.q.trim().toLowerCase();
+  return sortedLib(parseLib(s)).filter((e) => e.at && (!k || (e.name || '').toLowerCase().includes(k)));
+}
+function edFiles(max: number): string {
+  const xs = edList();
+  if (!xs.length) return '';
+  return '<div class="sec"><span class="cat">Matsuko Editor（このブラウザ）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
+    const nm = e.name || '無題のプロジェクト';
+    const bg = e.thumb && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(e.thumb) ? 'url(' + e.thumb + ') center/cover no-repeat' : thumb(nm, 'editor');
+    return '<a class="file" href="' + h(EDITOR + '?open=' + encodeURIComponent(e.id)) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(bg) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + when(e.at) + '</div></a>';
+  }).join('') + '</div>';
+}
+
 function home(): string {
   return '<h1>ホーム</h1>' + appSection('アプリ', 'Web 版', WEB) +
-    '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : '') + '</div>' + files(8) +
+    '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : '') + '</div>' + files(8) + edFiles(8) +
     appSection('デスクトップ版', 'ダウンロード', DESK);
 }
 
@@ -108,7 +127,7 @@ function apps(): string {
 }
 
 function projects(): string {
-  return '<h1>プロジェクト</h1><div class="sec"><span class="cat">Scenario Writer</span>' + projActs() + '</div>' + files(500);
+  return '<h1>プロジェクト</h1><div class="sec"><span class="cat">Scenario Writer</span>' + projActs() + '</div>' + files(500) + edFiles(500);
 }
 
 function account(): string {

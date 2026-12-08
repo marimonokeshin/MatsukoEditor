@@ -11,15 +11,20 @@ import { clampProg } from './engine';
 import { draw } from './render';
 import { toast } from './menus';
 import { FAN, fanApply } from './fanout';
+import { webTouch } from './webProjects';
+import { LEGACY_DB } from '../core/webLib';
 
 /* ================================================================
    ブラウザ内保存（IndexedDB）：素材ファイルとプロジェクト
    ================================================================ */
 export var IDB;
 export var saveTimer;
-export function saveP(){fanApply();historyTick();clearTimeout(saveTimer);if(HOST){if(HOST.project.current)saveTimer=setTimeout(saveNow,300);return;}saveTimer=setTimeout(function(){
-  var o=JSON.parse(JSON.stringify(P,function(k,v){return k==='url'||k==='loading'?undefined:v;}));
-  IDB.put('kv','project',o).then(function(ok){if(ok){S.savedAt=hm();var e=document.querySelector('[data-saved]');if(e)e.textContent='● 自動保存済み '+S.savedAt;}});},400);}
+export function saveP(){fanApply();historyTick();clearTimeout(saveTimer);if(HOST){if(HOST.project.current)saveTimer=setTimeout(saveNow,300);return;}saveTimer=setTimeout(putWeb,400);}
+/* ブラウザ版：開いているプロジェクトを、そのデータベースに入れる。一覧（webProjects.ts）の名前・日時も新しくする */
+function putWeb(){saveTimer=null;var o=JSON.parse(JSON.stringify(P,function(k,v){return k==='url'||k==='loading'?undefined:v;}));
+  return IDB.put('kv','project',o).then(function(ok){if(ok){webTouch();S.savedAt=hm();var e=document.querySelector('[data-saved]');if(e)e.textContent='● 自動保存済み '+S.savedAt;}});}
+/* 待っている保存を、すぐに行う（ほかのプロジェクトに切り替える前） */
+export function flushWeb(){if(!saveTimer)return Promise.resolve();clearTimeout(saveTimer);return putWeb();}
 
 /* 元に戻す／やり直し（タイムラインと素材の評価・権利） */
 export var HIST, REDO;
@@ -37,7 +42,7 @@ export function setREDO(v){REDO=v;}
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
 IDB={db:null,
-  open:function(){return new Promise(function(res){try{var r=indexedDB.open('matsuko-editor',3);r.onupgradeneeded=function(){var db=r.result,has=function(n){return db.objectStoreNames.contains(n);};if(!has('files'))db.createObjectStore('files');if(!has('kv'))db.createObjectStore('kv');if(!has('ai'))db.createObjectStore('ai');if(!has('history'))db.createObjectStore('history',{keyPath:'id',autoIncrement:true});};r.onsuccess=function(){IDB.db=r.result;res(true);};r.onerror=function(){res(false);};}catch(e){res(false);}});},
+  open:function(name){return new Promise(function(res){try{var r=indexedDB.open(name||LEGACY_DB,3);r.onupgradeneeded=function(){var db=r.result,has=function(n){return db.objectStoreNames.contains(n);};if(!has('files'))db.createObjectStore('files');if(!has('kv'))db.createObjectStore('kv');if(!has('ai'))db.createObjectStore('ai');if(!has('history'))db.createObjectStore('history',{keyPath:'id',autoIncrement:true});};r.onsuccess=function(){IDB.db=r.result;res(true);};r.onerror=function(){res(false);};}catch(e){res(false);}});},
   op:function(store,mode,fn){return new Promise(function(res){if(!IDB.db)return res(null);try{var tx=IDB.db.transaction(store,mode),st=tx.objectStore(store),rq=fn(st);tx.oncomplete=function(){res(rq&&rq.result!==undefined?rq.result:true);};tx.onerror=tx.onabort=function(){res(null);};}catch(e){res(null);}});},
   get:function(s,k){return IDB.op(s,'readonly',function(st){return st.get(k);});},
   put:function(s,k,v){return IDB.op(s,'readwrite',function(st){return st.put(v,k);});},

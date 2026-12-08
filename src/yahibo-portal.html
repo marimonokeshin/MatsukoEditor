@@ -179,6 +179,24 @@ function filterProjects(xs, q) {
   if (!k) return xs;
   return xs.filter((p) => (p.name + " " + p.roles.join(" ")).toLowerCase().includes(k));
 }
+const LEGACY_DB = "matsuko-editor";
+const FIRST_ID = "p0";
+function parseLib(s) {
+  let o = null;
+  try {
+    o = s ? JSON.parse(s) : null;
+  } catch {
+    o = null;
+  }
+  const L = o;
+  const list = L && Array.isArray(L.list) ? L.list.filter((e) => e && typeof e.id === "string" && typeof e.db === "string").map((e) => ({ id: e.id, db: e.db, name: typeof e.name === "string" ? e.name : "", at: +e.at || 0, ...typeof e.thumb === "string" ? { thumb: e.thumb } : {} })) : [];
+  if (!list.length) list.push({ id: FIRST_ID, db: LEGACY_DB, name: "", at: 0 });
+  const cur = L && list.some((e) => e.id === L.cur) ? L.cur : list[0].id;
+  return { cur, list };
+}
+function sorted(L) {
+  return L.list.slice().sort((a, b) => b.at - a.at);
+}
 const SW = new URL("../scenario/", location.href).href;
 const API = new URL("../api/", location.href).href;
 const EDITOR = new URL("../editor/", location.href).href;
@@ -256,14 +274,34 @@ function files(max) {
   if (!xs.length) return '<div class="empty">' + (st.q ? "見つかりません" : "まだありません") + "</div>";
   return '<div class="files">' + xs.slice(0, max).map((p) => '<a class="file" href="' + h(SW + "?p=" + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name))) + '"><span class="lg sw">S</span><span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join("・") || "—") + "・" + when(p.edited || p.created) + "</div></a>").join("") + "</div>";
 }
+function edList() {
+  let s = null;
+  try {
+    s = localStorage.getItem("matsuko.web.projects");
+  } catch {
+    s = null;
+  }
+  if (!s) return [];
+  const k = st.q.trim().toLowerCase();
+  return sorted(parseLib(s)).filter((e) => e.at && (!k || (e.name || "").toLowerCase().includes(k)));
+}
+function edFiles(max) {
+  const xs = edList();
+  if (!xs.length) return "";
+  return '<div class="sec"><span class="cat">Matsuko Editor（このブラウザ）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
+    const nm = e.name || "無題のプロジェクト";
+    const bg = e.thumb && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(e.thumb) ? "url(" + e.thumb + ") center/cover no-repeat" : thumb(nm);
+    return '<a class="file" href="' + h(EDITOR + "?open=" + encodeURIComponent(e.id)) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(bg) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + when(e.at) + "</div></a>";
+  }).join("") + "</div>";
+}
 function home() {
-  return "<h1>ホーム</h1>" + appSection("アプリ", "Web 版", WEB) + '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : "") + "</div>" + files(8) + appSection("デスクトップ版", "ダウンロード", DESK);
+  return "<h1>ホーム</h1>" + appSection("アプリ", "Web 版", WEB) + '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : "") + "</div>" + files(8) + edFiles(8) + appSection("デスクトップ版", "ダウンロード", DESK);
 }
 function apps() {
   return "<h1>アプリ</h1>" + appSection("Web 版", "ブラウザーで開く", WEB) + appSection("デスクトップ版", "ダウンロード", DESK);
 }
 function projects() {
-  return '<h1>プロジェクト</h1><div class="sec"><span class="cat">Scenario Writer</span>' + projActs() + "</div>" + files(500);
+  return '<h1>プロジェクト</h1><div class="sec"><span class="cat">Scenario Writer</span>' + projActs() + "</div>" + files(500) + edFiles(500);
 }
 function account() {
   if (st.srv !== "ok") return "";

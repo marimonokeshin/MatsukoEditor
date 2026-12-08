@@ -7,6 +7,7 @@
    - ブラウザ版では 4GB を超えるファイルは作れない（デスクトップ版は ZIP64 で作る。開くのはどちらも読める）
    - デスクトップ版（src-tauri/src/package.rs）と同じ形なので、互いに開ける
    ================================================================ */
+import { webFromFile } from './webProjects';
 import { P, migrate } from './project';
 import { S } from './state';
 import { IDB, saveP } from './store';
@@ -162,7 +163,7 @@ function download(name, blob) {
   saveJob({ n: name + '.matsuko', blob: blob, url: URL.createObjectURL(blob) });
 }
 
-/** ファイルを選んで、プロジェクトを開く（いまのプロジェクトと置き換える） */
+/** ファイルを選んで、プロジェクトを開く（このブラウザの新しいプロジェクトとして） */
 export function openProjectFile() {
   /* ファイルに直接書けるブラウザは、開いたファイルを保存先として覚える（「保存」でそのファイルに上書き） */
   if (canPick() && typeof window.showOpenFilePicker === 'function') {
@@ -185,7 +186,9 @@ function loadFile(f, handle) {
     var pj = z.map['project.json']; if (!pj) throw new Error('Matsuko Editor のプロジェクトファイルではありません');
     return z.blob(pj).text().then(function (t) {
       var o = JSON.parse(t); if (!o || !o.project || !o.meta || o.meta.app !== 'Matsuko Editor') throw new Error('Matsuko Editor のプロジェクトファイルではありません');
-      ask('プロジェクトを開く', '「' + f.name + '」を開きます。現在のプロジェクト（読み込んだ素材とタイムライン）は閉じられます。', '開く', function () { apply(o, z); if (handle) { remember(handle); saveP(); } });
+      /* このブラウザの新しいプロジェクトとして開く（今のプロジェクトは「プロジェクトを開く」の一覧に残る：webProjects.ts） */
+      var nm = (o.project && o.project.name) || f.name.replace(/\.(matsuko|zip)$/i, '');
+      ask('プロジェクトを開く', '「' + f.name + '」を、このブラウザの新しいプロジェクトとして開きます。', '開く', function () { webFromFile(nm, function () { apply(o, z); if (handle) { remember(handle); saveP(); } }); });
     });
   }).catch(function (e) { progressHide(); toast('開けませんでした：' + (e && e.message || e)); });
 }
