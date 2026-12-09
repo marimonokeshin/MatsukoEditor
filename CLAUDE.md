@@ -70,10 +70,15 @@
 5. push する：
    - 正本：`git push new HEAD:main`
    - セッションのブランチ：`git push origin HEAD:<セッションのブランチ>`
-6. Lite を同期する：
+6. Lite と Yahibo Studio のサイトを同期する：
    ```
    gh api -X POST repos/marimonokeshin/MatsukoEditorLite/actions/workflows/sync.yml/dispatches -f ref=main
    ```
+   ```
+   gh api -X POST repos/marimonokeshin/YahiboStudio/actions/workflows/sync.yml/dispatches -f ref=main
+   ```
+   - サイトの同期は、アプリが変わっていれば「使い方」（/guide/）の画像も自動で撮り直す。終わったら、実行に警告（撮れなかった画像）がないかを見る。警告があれば、YahiboStudio の `scripts/guide-shots.mjs` を今の画面に合わせて直す。
+   - 機能を足した・名前を変えたときは、YahiboStudio の `scripts/guide-content.mjs`（使い方の文）も直す。
 7. ブラウザ版のアーティファクトを更新する：Artifact ツールで、file_path `src/matsuko-editor.html`、url `https://claude.ai/artifact/AKnZspF79dLuZ7XB734G1t`。
 8. 日本語で報告する。
 
