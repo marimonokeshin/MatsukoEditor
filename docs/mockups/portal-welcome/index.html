@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portal のようこそ画面</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+:root{--bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--dv:#303030;--bd:#5a5a5a;--tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--ac:#378ef0;--ok:#33ab84}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0a;color:var(--tx);font:13px/1.5 "Noto Sans JP",sans-serif;padding:28px}
+h1{font-size:18px;margin-bottom:4px}.sub{color:var(--mu);font-size:12px;margin-bottom:22px}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start;margin-bottom:26px}
+.cap{width:640px;margin-top:8px;font-size:12px;color:var(--mu)}.cap b{display:block;color:var(--tx);font-size:13px}
+.pc{width:640px;height:440px;border-radius:10px;overflow:hidden;position:relative;background:var(--bg1);border:1px solid #2b2b2b}
+.ph{width:300px;height:620px;border-radius:30px;border:7px solid #2b2b2b;overflow:hidden;position:relative;background:var(--bg1)}
+/* 後ろの Portal（ぼかして暗く） */
+.bgp{position:absolute;inset:0;filter:blur(1.5px);opacity:.55}
+.bgp .t{height:40px;background:var(--bg2);border-bottom:1px solid #0d0d0d;display:flex;align-items:center;gap:8px;padding:0 12px;font-weight:700;font-size:12px}
+.bgp .n{position:absolute;left:0;top:40px;bottom:0;width:130px;background:var(--bg2);padding:10px}
+.bgp .n i{display:block;height:20px;border-radius:5px;background:var(--bg3);margin-bottom:8px}
+.bgp .c{position:absolute;left:150px;top:60px;right:20px}
+.bgp .c i{display:block;height:80px;border-radius:8px;background:var(--bg2);margin-bottom:12px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.mk{width:22px;height:22px;flex:none}
+.mk .yt{fill:#fff}.mk .yg{fill:#111}
+/* ようこそ画面 */
+.wl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;background:var(--bg2);border:1px solid var(--bd);border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden}
+.ph .wl{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;border-radius:14px 14px 0 0;border-bottom:0;max-height:92%}
+.wh{display:flex;align-items:center;gap:8px;padding:12px 14px 0 18px}
+.wh .st{flex:1;color:var(--mu);font-size:11px}
+.x{width:28px;height:28px;border-radius:4px;display:grid;place-items:center;color:var(--tx2)}
+.wb{padding:6px 28px 4px}
+.ph .wb{padding:6px 20px 4px}
+.hero{display:flex;align-items:center;gap:14px;margin:4px 0 14px}
+.hero .mk{width:52px;height:52px}
+.hero h2{font-size:20px;line-height:1.3}
+.hero p{color:var(--mu);font-size:12px}
+h3{font-size:17px;margin:6px 0 4px}
+.lead{color:var(--tx2);font-size:12.5px;margin-bottom:12px}
+.ft{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--dv)}
+.ft:first-of-type{border-top:0}
+.lg{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:16px;flex:none;color:#fff}
+.lg.me{background:linear-gradient(#1546ff,#1a7cff)}.lg.sw{background:#fff;color:#111}.lg.tm{background:var(--bg4);color:var(--tx)}
+.lg svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ft b{display:block;font-size:13px}.ft span{color:var(--mu);font-size:12px}
+.gd{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--dv);border-radius:8px;margin-bottom:8px;background:var(--bg1)}
+.gd b{flex:1;font-size:13px;font-weight:500}.gd i{font-style:normal;color:var(--mu)}
+.ms{display:flex;align-items:center;justify-content:center;gap:10px;height:40px;border-radius:20px;background:#fff;color:#111;font-weight:700;font-size:14px;margin:6px 0 8px}
+.ms .sq{display:grid;grid-template-columns:8px 8px;gap:1px}.ms .sq i{width:8px;height:8px}
+.ok{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:color-mix(in srgb,var(--ok) 18%,var(--bg2));font-size:12.5px;margin:6px 0 4px}
+.bl{list-style:none;margin:2px 0 10px}.bl li{padding:4px 0 4px 18px;position:relative;font-size:12.5px;color:var(--tx2)}
+.bl li::before{content:"";position:absolute;left:4px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--ac)}
+.ins{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid var(--dv);border-radius:8px;background:var(--bg1);margin-bottom:10px}
+.ins img,.ins .ic{width:52px;height:52px;border-radius:12px;flex:none}
+.ins b{display:block}.ins span{color:var(--mu);font-size:12px}
+.stp{counter-reset:s;list-style:none;margin:4px 0 8px}
+.stp li{counter-increment:s;display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--dv);font-size:12.5px}
+.stp li:first-child{border-top:0}
+.stp li::before{content:counter(s);width:22px;height:22px;border-radius:50%;background:var(--bg4);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
+.stp svg{width:18px;height:18px;fill:none;stroke:var(--ac);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+.wf{display:flex;align-items:center;gap:8px;padding:12px 18px 16px;border-top:1px solid var(--dv);margin-top:8px}
+.dots{display:flex;gap:6px;flex:1}.dots i{width:7px;height:7px;border-radius:50%;background:var(--bg4)}.dots i.on{background:var(--tx);width:18px;border-radius:4px}
+.b{height:32px;padding:0 14px;border-radius:16px;border:1px solid var(--bd);display:inline-flex;align-items:center;font-size:13px;font-weight:700;color:var(--tx)}
+.b.q{border-color:transparent;color:var(--tx2);font-weight:500}
+.b.p{background:var(--ac);border-color:var(--ac);color:#fff}
+.chk{display:flex;align-items:center;gap:8px;color:var(--tx2);font-size:12px;padding:0 28px}
+.chk i{width:14px;height:14px;border:2px solid var(--tx2);border-radius:2px}
+/* ヘッダーの ? */
+.help{position:absolute;right:12px;top:7px;width:26px;height:26px;border-radius:50%;border:1px solid var(--bd);display:grid;place-items:center;font-weight:700;color:var(--tx2);font-size:13px;background:var(--bg2)}
+.legend{max-width:1300px;color:var(--mu);font-size:12px;line-height:1.9}.legend b{color:var(--tx)}
+</style>
+</head>
+<body>
+<h1>Yahibo Studio Portal：ようこそ画面（イメージ図）</h1>
+<p class="sub">はじめて開いたときに出す。4 つの画面を「次へ」で進む。どこでも「スキップ」で閉じられる。あとから上の帯の「？」で、もう一度開ける。</p>
+
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg"><symbol id="logo" viewBox="0 0 485 485"><rect style="fill:var(--lt,#fff)" width="485" height="485" rx="107"/><path style="fill:var(--lg,#111)" d="M170.6 371.9 C170.0 371.7 170.0 371.8 170.0 352.8 C170.0 328.4 170.2 320.5 170.9 310.8 C171.4 303.7 172.8 295.8 174.5 290.0 C175.4 286.8 176.0 284.9 176.6 283.4 C176.9 282.5 177.2 281.8 177.2 281.7 C177.2 281.7 177.4 281.2 177.6 280.6 C179.3 276.8 179.3 276.6 181.2 272.6 C182.4 270.2 185.0 265.4 186.3 263.4 C189.3 258.8 193.4 253.7 197.3 249.9 C201.4 245.8 204.7 243.0 209.0 239.8 C214.6 235.7 217.8 233.6 227.8 227.7 C231.3 225.5 234.7 223.5 235.3 223.1 C235.9 222.7 238.4 221.2 240.8 219.7 C254.8 210.9 262.6 204.7 269.2 197.5 C275.4 190.8 279.6 184.9 283.1 178.2 C284.0 176.5 285.7 172.8 286.0 171.9 C286.2 171.4 286.4 170.9 286.5 170.7 C286.6 170.6 286.9 170.0 287.1 169.3 C287.3 168.6 287.8 167.5 288.0 166.8 C288.3 166.0 288.6 165.0 288.8 164.6 C288.9 164.1 289.3 163.1 289.5 162.3 C291.2 157.3 292.6 151.9 292.9 149.6 C293.0 149.1 293.2 147.9 293.4 146.9 C293.6 145.9 293.9 144.4 294.0 143.5 C294.1 142.6 294.3 140.9 294.5 139.6 C295.1 135.3 295.5 127.5 295.6 120.7 C295.6 114.7 295.6 114.5 295.9 114.2 C296.2 114.0 302.6 114.0 345.9 114.0 C385.6 114.0 395.7 114.1 395.9 114.2 C396.4 114.6 396.1 115.2 394.5 117.0 C393.7 117.9 391.4 120.6 389.2 123.0 C387.1 125.4 383.9 129.0 382.1 131.0 C378.3 135.2 374.7 139.4 370.2 144.7 C368.4 146.7 366.2 149.3 365.2 150.4 C364.2 151.5 360.3 155.9 356.6 160.1 C352.8 164.3 349.2 168.4 348.6 169.1 C347.9 169.8 346.5 171.4 345.5 172.6 C343.0 175.5 340.9 177.9 338.1 181.0 C332.2 187.5 330.1 189.9 328.5 191.8 C327.5 192.9 325.7 194.9 324.5 196.2 C321.8 199.3 313.4 209.0 308.7 214.7 C303.8 220.5 302.3 222.4 299.2 226.8 C297.2 229.6 296.7 230.4 295.3 232.6 C291.9 238.1 288.0 246.1 286.0 251.9 C285.3 254.0 285.1 254.6 284.5 256.5 C283.6 259.9 283.3 260.9 283.1 261.7 C283.1 262.1 282.8 263.2 282.6 264.2 C282.4 265.3 282.1 266.7 282.0 267.4 C281.9 268.1 281.7 269.6 281.5 270.6 C280.5 276.5 280.5 289.3 281.5 296.3 C281.7 297.6 281.9 299.2 282.0 300.0 C282.3 302.7 283.5 308.9 284.4 312.1 C284.6 312.8 284.8 314.0 285.0 314.7 C285.2 315.4 285.5 316.4 285.7 317.1 C285.9 317.7 286.2 319.0 286.5 319.9 C287.6 323.3 288.0 324.8 288.4 325.8 C288.6 326.4 288.9 327.3 289.1 327.7 C289.3 328.3 289.6 329.3 291.1 333.1 C291.7 334.6 293.2 338.4 294.1 340.3 C294.5 341.3 295.0 342.4 295.1 342.7 C295.2 343.1 295.4 343.5 295.5 343.6 C295.6 343.7 295.8 344.1 296.0 344.6 C296.4 345.6 300.2 353.4 301.7 356.1 C302.2 357.0 302.7 358.0 302.8 358.2 C303.8 360.3 305.6 363.4 308.5 368.3 C309.4 369.8 310.2 371.2 310.2 371.3 C310.2 371.4 310.1 371.5 309.9 371.6 C309.8 371.8 290.2 371.8 240.3 371.9 C202.1 371.9 170.7 371.9 170.6 371.9 Z M196.8 200.0 C193.6 197.3 191.8 195.9 186.7 191.9 C183.5 189.4 180.7 187.2 180.3 186.9 C180.0 186.6 179.2 186.1 178.7 185.7 C176.5 183.9 170.1 178.8 167.9 177.0 C162.7 172.7 156.8 167.9 155.5 166.9 C155.1 166.6 151.3 163.7 148.5 161.6 C147.8 161.0 146.8 160.3 146.3 159.8 C145.8 159.4 144.2 158.1 142.8 156.9 C139.9 154.7 137.4 152.6 134.9 150.5 C134.1 149.8 132.4 148.5 131.3 147.6 C130.1 146.7 128.7 145.5 128.1 145.1 C127.5 144.6 126.4 143.7 125.7 143.1 C122.4 140.6 120.8 139.3 119.2 138.0 C115.0 134.5 109.5 130.1 106.9 128.0 C105.3 126.8 102.7 124.7 101.1 123.4 C99.5 122.1 96.5 119.7 94.4 118.0 C90.7 115.2 90.1 114.5 90.5 114.1 C90.5 114.1 125.6 114.0 176.4 114.0 L262.2 114.1 L262.5 114.5 C262.8 114.9 262.9 115.1 262.8 117.1 C262.6 121.3 261.8 129.5 261.4 131.6 C261.3 132.3 261.1 133.8 260.9 134.8 C260.8 135.9 260.5 137.1 260.4 137.6 C260.3 138.0 260.1 139.0 260.0 139.7 C259.9 140.4 259.7 141.2 259.6 141.5 C259.5 141.8 259.3 142.4 259.2 143.0 C258.9 144.6 257.8 147.8 256.1 152.2 C255.0 155.2 252.7 159.7 251.0 162.5 C247.5 168.4 244.4 172.3 239.3 177.3 C234.1 182.6 228.8 186.7 222.1 190.7 C220.5 191.6 214.6 194.7 213.3 195.2 C212.9 195.3 212.0 195.7 211.3 196.0 C207.2 197.8 199.8 200.4 198.3 200.6 C197.8 200.7 197.6 200.6 196.8 200.0 Z"/></symbol></svg>
+
+<div class="row">
+<!-- 1 ようこそ -->
+<div><div class="pc">
+  <div class="bgp"><div class="t"><svg class="mk"><use href="#logo"/></svg>Yahibo Studio Portal</div><div class="n"><i></i><i></i><i></i></div><div class="c"><i></i><i></i><i></i></div></div><div class="dim"></div>
+  <div class="wl">
+    <div class="wh"><span class="st">1 / 4</span><span class="x">✕</span></div>
+    <div class="wb">
+      <div class="hero"><svg class="mk"><use href="#logo"/></svg><div><h2>Yahibo Studio へようこそ</h2><p>企画から編集まで、チームで作る映像制作</p></div></div>
+      <div class="ft"><span class="lg sw">S</span><div><b>Scenario Writer</b><span>企画書・構成・絵コンテ・台本を作る</span></div></div>
+      <div class="ft"><span class="lg me">M</span><div><b>Matsuko Editor</b><span>動画を編集して書き出す。台本とつなげられる</span></div></div>
+      <div class="ft"><span class="lg tm"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14 15.5c.9-.6 1.9-.9 3-.9 2.8 0 4.5 2 4.5 5"/></svg></span><div><b>チームで同時に編集</b><span>招待コードでメンバーを呼び、役割ごとに作業する</span></div></div>
+    </div>
+    <div class="wf"><span class="dots"><i class="on"></i><i></i><i></i><i></i></span><span class="b q">スキップ</span><span class="b p">次へ</span></div>
+  </div>
+</div><p class="cap"><b>① ようこそ・機能の紹介</b>アプリとできることを 3 つだけ紹介する。</p></div>
+
+<!-- 2 使い方 -->
+<div><div class="pc">
+  <div class="bgp"><div class="t"><svg class="mk"><use href="#logo"/></svg>Yahibo Studio Portal</div><div class="n"><i></i><i></i><i></i></div><div class="c"><i></i><i></i><i></i></div></div><div class="dim"></div>
+  <div class="wl">
+    <div class="wh"><span class="st">2 / 4</span><span class="x">✕</span></div>
+    <div class="wb">
+      <h3>使い方</h3>
+      <p class="lead">はじめての人向けの手順と、アプリごとの使い方</p>
+      <div class="gd"><span class="lg tm" style="width:30px;height:30px">1</span><b>はじめての方へ（5 分）</b><i>↗</i></div>
+      <div class="gd"><span class="lg sw" style="width:30px;height:30px;font-size:13px">S</span><b>Scenario Writer の使い方</b><i>↗</i></div>
+      <div class="gd"><span class="lg me" style="width:30px;height:30px;font-size:13px">M</span><b>Matsuko Editor の使い方</b><i>↗</i></div>
+      <div class="gd"><span class="lg tm" style="width:30px;height:30px"><svg viewBox="0 0 24 24" style="width:16px;height:16px"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></span><b>チームとプロジェクトの使い方</b><i>↗</i></div>
+    </div>
+    <div class="wf"><span class="dots"><i></i><i class="on"></i><i></i><i></i></span><span class="b q">戻る</span><span class="b p">次へ</span></div>
+  </div>
+</div><p class="cap"><b>② 使い方のドキュメントへの案内</b>サイトの「使い方」（新しく作る /guide/）を、新しいタブで開く。</p></div>
+</div>
+
+<div class="row">
+<!-- 3 ログイン -->
+<div><div class="pc">
+  <div class="bgp"><div class="t"><svg class="mk"><use href="#logo"/></svg>Yahibo Studio Portal</div><div class="n"><i></i><i></i><i></i></div><div class="c"><i></i><i></i><i></i></div></div><div class="dim"></div>
+  <div class="wl">
+    <div class="wh"><span class="st">3 / 4</span><span class="x">✕</span></div>
+    <div class="wb">
+      <h3>ログイン</h3>
+      <p class="lead">学校・職場・個人の Microsoft アカウントで使えます</p>
+      <ul class="bl"><li>プロジェクトをチームで共有して、同時に編集</li><li>別のパソコンやスマホから、同じプロジェクトを開く</li><li>招待コードでプロジェクトに参加</li></ul>
+      <div class="ms"><span class="sq"><i style="background:#f25022"></i><i style="background:#7fba00"></i><i style="background:#00a4ef"></i><i style="background:#ffb900"></i></span>Microsoft でログイン</div>
+    </div>
+    <div class="wf"><span class="dots"><i></i><i></i><i class="on"></i><i></i></span><span class="b q">戻る</span><span class="b">あとで</span></div>
+  </div>
+</div><p class="cap"><b>③ ログインの案内</b>ログインすると、ログインのあとこの画面の続き（④）に戻る。ログイン済みなら「ログインしています：名前」と出して「次へ」。</p></div>
+
+<!-- 3' ログイン済み -->
+<div><div class="pc">
+  <div class="bgp"><div class="t"><svg class="mk"><use href="#logo"/></svg>Yahibo Studio Portal</div><div class="n"><i></i><i></i><i></i></div><div class="c"><i></i><i></i><i></i></div></div><div class="dim"></div>
+  <div class="wl">
+    <div class="wh"><span class="st">3 / 4</span><span class="x">✕</span></div>
+    <div class="wb">
+      <h3>ログイン</h3>
+      <p class="lead">学校・職場・個人の Microsoft アカウントで使えます</p>
+      <ul class="bl"><li>プロジェクトをチームで共有して、同時に編集</li><li>別のパソコンやスマホから、同じプロジェクトを開く</li><li>招待コードでプロジェクトに参加</li></ul>
+      <div class="ok"><span style="color:var(--ok);font-weight:700">✓</span>ログインしています：山田 太郎（taro@example.jp）</div>
+    </div>
+    <div class="wf"><span class="dots"><i></i><i></i><i class="on"></i><i></i></span><span class="b q">戻る</span><span class="b p">次へ</span></div>
+  </div>
+</div><p class="cap"><b>③ ログイン済みのとき</b></p></div>
+</div>
+
+<div class="row">
+<!-- 4 インストール（パソコン・Android） -->
+<div><div class="pc">
+  <div class="bgp"><div class="t"><svg class="mk"><use href="#logo"/></svg>Yahibo Studio Portal</div><div class="n"><i></i><i></i><i></i></div><div class="c"><i></i><i></i><i></i></div></div><div class="dim"></div>
+  <div class="wl">
+    <div class="wh"><span class="st">4 / 4</span><span class="x">✕</span></div>
+    <div class="wb">
+      <h3>アプリとしてインストール</h3>
+      <p class="lead">ブラウザの枠なしで、ほかのアプリと同じように開けます</p>
+      <div class="ins"><svg class="ic" viewBox="0 0 485 485"><rect width="485" height="485" rx="107" fill="#111"/><path fill="#fff" d="M170.6 371.9 C170.0 371.7 170.0 371.8 170.0 352.8 C170.0 328.4 170.2 320.5 170.9 310.8 C171.4 303.7 172.8 295.8 174.5 290.0 C175.4 286.8 176.0 284.9 176.6 283.4 C176.9 282.5 177.2 281.8 177.2 281.7 C177.2 281.7 177.4 281.2 177.6 280.6 C179.3 276.8 179.3 276.6 181.2 272.6 C182.4 270.2 185.0 265.4 186.3 263.4 C189.3 258.8 193.4 253.7 197.3 249.9 C201.4 245.8 204.7 243.0 209.0 239.8 C214.6 235.7 217.8 233.6 227.8 227.7 C231.3 225.5 234.7 223.5 235.3 223.1 C235.9 222.7 238.4 221.2 240.8 219.7 C254.8 210.9 262.6 204.7 269.2 197.5 C275.4 190.8 279.6 184.9 283.1 178.2 C284.0 176.5 285.7 172.8 286.0 171.9 C286.2 171.4 286.4 170.9 286.5 170.7 C286.6 170.6 286.9 170.0 287.1 169.3 C287.3 168.6 287.8 167.5 288.0 166.8 C288.3 166.0 288.6 165.0 288.8 164.6 C288.9 164.1 289.3 163.1 289.5 162.3 C291.2 157.3 292.6 151.9 292.9 149.6 C293.0 149.1 293.2 147.9 293.4 146.9 C293.6 145.9 293.9 144.4 294.0 143.5 C294.1 142.6 294.3 140.9 294.5 139.6 C295.1 135.3 295.5 127.5 295.6 120.7 C295.6 114.7 295.6 114.5 295.9 114.2 C296.2 114.0 302.6 114.0 345.9 114.0 C385.6 114.0 395.7 114.1 395.9 114.2 C396.4 114.6 396.1 115.2 394.5 117.0 C393.7 117.9 391.4 120.6 389.2 123.0 C387.1 125.4 383.9 129.0 382.1 131.0 C378.3 135.2 374.7 139.4 370.2 144.7 C368.4 146.7 366.2 149.3 365.2 150.4 C364.2 151.5 360.3 155.9 356.6 160.1 C352.8 164.3 349.2 168.4 348.6 169.1 C347.9 169.8 346.5 171.4 345.5 172.6 C343.0 175.5 340.9 177.9 338.1 181.0 C332.2 187.5 330.1 189.9 328.5 191.8 C327.5 192.9 325.7 194.9 324.5 196.2 C321.8 199.3 313.4 209.0 308.7 214.7 C303.8 220.5 302.3 222.4 299.2 226.8 C297.2 229.6 296.7 230.4 295.3 232.6 C291.9 238.1 288.0 246.1 286.0 251.9 C285.3 254.0 285.1 254.6 284.5 256.5 C283.6 259.9 283.3 260.9 283.1 261.7 C283.1 262.1 282.8 263.2 282.6 264.2 C282.4 265.3 282.1 266.7 282.0 267.4 C281.9 268.1 281.7 269.6 281.5 270.6 C280.5 276.5 280.5 289.3 281.5 296.3 C281.7 297.6 281.9 299.2 282.0 300.0 C282.3 302.7 283.5 308.9 284.4 312.1 C284.6 312.8 284.8 314.0 285.0 314.7 C285.2 315.4 285.5 316.4 285.7 317.1 C285.9 317.7 286.2 319.0 286.5 319.9 C287.6 323.3 288.0 324.8 288.4 325.8 C288.6 326.4 288.9 327.3 289.1 327.7 C289.3 328.3 289.6 329.3 291.1 333.1 C291.7 334.6 293.2 338.4 294.1 340.3 C294.5 341.3 295.0 342.4 295.1 342.7 C295.2 343.1 295.4 343.5 295.5 343.6 C295.6 343.7 295.8 344.1 296.0 344.6 C296.4 345.6 300.2 353.4 301.7 356.1 C302.2 357.0 302.7 358.0 302.8 358.2 C303.8 360.3 305.6 363.4 308.5 368.3 C309.4 369.8 310.2 371.2 310.2 371.3 C310.2 371.4 310.1 371.5 309.9 371.6 C309.8 371.8 290.2 371.8 240.3 371.9 C202.1 371.9 170.7 371.9 170.6 371.9 Z M196.8 200.0 C193.6 197.3 191.8 195.9 186.7 191.9 C183.5 189.4 180.7 187.2 180.3 186.9 C180.0 186.6 179.2 186.1 178.7 185.7 C176.5 183.9 170.1 178.8 167.9 177.0 C162.7 172.7 156.8 167.9 155.5 166.9 C155.1 166.6 151.3 163.7 148.5 161.6 C147.8 161.0 146.8 160.3 146.3 159.8 C145.8 159.4 144.2 158.1 142.8 156.9 C139.9 154.7 137.4 152.6 134.9 150.5 C134.1 149.8 132.4 148.5 131.3 147.6 C130.1 146.7 128.7 145.5 128.1 145.1 C127.5 144.6 126.4 143.7 125.7 143.1 C122.4 140.6 120.8 139.3 119.2 138.0 C115.0 134.5 109.5 130.1 106.9 128.0 C105.3 126.8 102.7 124.7 101.1 123.4 C99.5 122.1 96.5 119.7 94.4 118.0 C90.7 115.2 90.1 114.5 90.5 114.1 C90.5 114.1 125.6 114.0 176.4 114.0 L262.2 114.1 L262.5 114.5 C262.8 114.9 262.9 115.1 262.8 117.1 C262.6 121.3 261.8 129.5 261.4 131.6 C261.3 132.3 261.1 133.8 260.9 134.8 C260.8 135.9 260.5 137.1 260.4 137.6 C260.3 138.0 260.1 139.0 260.0 139.7 C259.9 140.4 259.7 141.2 259.6 141.5 C259.5 141.8 259.3 142.4 259.2 143.0 C258.9 144.6 257.8 147.8 256.1 152.2 C255.0 155.2 252.7 159.7 251.0 162.5 C247.5 168.4 244.4 172.3 239.3 177.3 C234.1 182.6 228.8 186.7 222.1 190.7 C220.5 191.6 214.6 194.7 213.3 195.2 C212.9 195.3 212.0 195.7 211.3 196.0 C207.2 197.8 199.8 200.4 198.3 200.6 C197.8 200.7 197.6 200.6 196.8 200.0 Z"/></svg><div style="flex:1"><b>Yahibo Studio Portal</b><span>yahibostudio.pages.dev</span></div><span class="b p">インストール</span></div>
+      <p class="lead" style="margin:0">デスクトップ版（Windows・Mac・Linux）は <span style="color:var(--ac)">ダウンロード</span> から</p>
+    </div>
+    <div class="wf"><span class="dots"><i></i><i></i><i></i><i class="on"></i></span><span class="b q">戻る</span><span class="b p">はじめる</span></div>
+  </div>
+</div><p class="cap"><b>④ インストールの案内（パソコン・Android）</b>ブラウザがインストールできるときは「インストール」ボタン。インストール済み・アプリとして開いているときは「インストールしています」。</p></div>
+
+<!-- 4 スマホ（iPhone） -->
+<div><div class="ph">
+  <div class="bgp"><div class="t"><svg class="mk"><use href="#logo"/></svg>Yahibo Studio Portal</div><div class="c" style="left:12px;right:12px"><i></i><i></i><i></i><i></i></div></div><div class="dim"></div>
+  <div class="wl">
+    <div class="wh"><span class="st">4 / 4</span><span class="x">✕</span></div>
+    <div class="wb">
+      <h3>ホーム画面に追加</h3>
+      <p class="lead">iPhone・iPad の Safari</p>
+      <ol class="stp">
+        <li><span>下の <svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v9h14v-9"/></svg>（共有）を押す</span></li>
+        <li><span>「ホーム画面に追加」を選ぶ</span></li>
+        <li><span>右上の「追加」を押す</span></li>
+      </ol>
+    </div>
+    <div class="wf"><span class="dots"><i></i><i></i><i></i><i class="on"></i></span><span class="b q">戻る</span><span class="b p">はじめる</span></div>
+  </div>
+</div><p class="cap" style="width:300px"><b>④ iPhone・iPad</b>Safari はボタンでインストールできないので、手順を出す。</p></div>
+
+<!-- 1 スマホ -->
+<div><div class="ph">
+  <div class="bgp"><div class="t"><svg class="mk"><use href="#logo"/></svg>Yahibo Studio Portal</div><div class="c" style="left:12px;right:12px"><i></i><i></i><i></i><i></i></div></div><div class="dim"></div>
+  <div class="wl">
+    <div class="wh"><span class="st">1 / 4</span><span class="x">✕</span></div>
+    <div class="wb">
+      <div class="hero"><svg class="mk" style="width:44px;height:44px"><use href="#logo"/></svg><div><h2 style="font-size:17px">Yahibo Studio へようこそ</h2><p>企画から編集まで、チームで作る映像制作</p></div></div>
+      <div class="ft"><span class="lg sw">S</span><div><b>Scenario Writer</b><span>企画書・構成・絵コンテ・台本を作る</span></div></div>
+      <div class="ft"><span class="lg me">M</span><div><b>Matsuko Editor</b><span>動画を編集して書き出す</span></div></div>
+      <div class="ft"><span class="lg tm"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></span><div><b>チームで同時に編集</b><span>招待コードでメンバーを呼ぶ</span></div></div>
+    </div>
+    <div class="wf"><span class="dots"><i class="on"></i><i></i><i></i><i></i></span><span class="b q">スキップ</span><span class="b p">次へ</span></div>
+  </div>
+</div><p class="cap" style="width:300px"><b>① スマホ</b>下から出るシートにする。</p></div>
+</div>
+
+<div class="row">
+<div><div class="pc" style="height:120px">
+  <div style="height:44px;background:var(--bg2);border-bottom:1px solid #0d0d0d;display:flex;align-items:center;gap:8px;padding:0 12px;font-weight:700;position:relative"><svg class="mk"><use href="#logo"/></svg>Yahibo Studio Portal<span style="flex:1"></span><span class="b" style="height:28px">インストール</span><span class="b" style="height:28px">ログイン</span><span style="width:28px;height:28px;border-radius:50%;border:1px solid var(--bd);display:grid;place-items:center;font-weight:700;color:var(--tx2)">?</span></div>
+</div><p class="cap"><b>上の帯の「？」</b>ようこそ画面を、もう一度開く。</p></div>
+</div>
+
+<div class="legend">
+<b>決まり</b><br>
+・はじめて開いたときだけ出す（このブラウザに「見た」を覚える）。「スキップ」「✕」「はじめる」のどれで閉じても、次からは出さない。<br>
+・ログインしてサイトに戻ってきたときは、③ の続きから出す。<br>
+・プロジェクトの招待リンクやゲストのリンクから来たときは出さない（そのまま目的のページへ）。<br>
+・使い方は、サイトに新しく「使い方」のページ（/guide/）を作ってつなぐ。
+</div>
+</body>
+</html>
