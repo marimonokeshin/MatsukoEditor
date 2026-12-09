@@ -48,15 +48,15 @@ const OUT = SV('<path d="M7 17 17 7M9 7h8v8"/>');
 
 function intro(): string {
   const ft = (ic: string, t: string, s: string) => '<div class="wl-ft">' + ic + '<div><b>' + t + '</b><span>' + s + '</span></div></div>';
-  return '<div class="wl-hero">' + logo('wl-lgo') + '<div><h2 id="wlT">Yahibo Studio へようこそ</h2><p>企画から編集まで、チームで作る映像制作</p></div></div>' +
-    ft('<span class="lg sw wl-ic" aria-hidden="true">S</span>', 'Scenario Writer', '企画書・構成・絵コンテ・台本を作る') +
-    ft('<span class="lg me wl-ic" aria-hidden="true">M</span>', 'Matsuko Editor', '動画を編集して書き出す。台本とつなげられる') +
-    ft('<span class="lg wl-ic wl-tm">' + TEAM + '</span>', 'チームで同時に編集', '招待コードでメンバーを呼び、役割ごとに作業する');
+  return '<div class="wl-hero">' + logo('wl-lgo') + '<div><h2 id="wlT">Yahibo Studio へようこそ</h2><p>企画から編集まで、チームで映像を制作できます</p></div></div>' +
+    ft('<span class="lg sw wl-ic" aria-hidden="true">S</span>', 'Scenario Writer', '企画書・構成・絵コンテ・台本を作成します') +
+    ft('<span class="lg me wl-ic" aria-hidden="true">M</span>', 'Matsuko Editor', '動画を編集して書き出します。台本と紐づけられます') +
+    ft('<span class="lg wl-ic wl-tm">' + TEAM + '</span>', 'チームで同時に編集', '招待コードでメンバーを招待し、役割ごとに作業できます');
 }
 
 function guide(c: WCtx): string {
   const g = (hash: string, ic: string, t: string) => '<a class="wl-gd" href="' + h(c.guide + hash) + '" target="_blank" rel="noopener">' + ic + '<b>' + t + '</b>' + OUT + '</a>';
-  return '<h3 id="wlT">使い方</h3><p class="wl-lead">はじめての人向けの手順と、アプリごとの使い方</p>' +
+  return '<h3 id="wlT">使い方</h3><p class="wl-lead">はじめての方向けの手順と、アプリごとの使い方を確認できます</p>' +
     g('#start', '<span class="lg wl-ic s wl-tm" aria-hidden="true">1</span>', 'はじめての方へ') +
     g('#scenario', '<span class="lg sw wl-ic s" aria-hidden="true">S</span>', 'Scenario Writer の使い方') +
     g('#editor', '<span class="lg me wl-ic s" aria-hidden="true">M</span>', 'Matsuko Editor の使い方') +
@@ -66,7 +66,7 @@ function guide(c: WCtx): string {
 function login(c: WCtx): string {
   const u = c.user;
   return '<h3 id="wlT">ログイン</h3><p class="wl-lead">学校・職場・個人の Microsoft アカウントで使えます</p>' +
-    '<ul class="wl-bl"><li>プロジェクトをチームで共有して、同時に編集</li><li>別のパソコンやスマホから、同じプロジェクトを開く</li><li>招待コードでプロジェクトに参加</li></ul>' +
+    '<ul class="wl-bl"><li>プロジェクトをチームで共有し、同時に編集できます</li><li>別のパソコンやスマホから、同じプロジェクトを開けます</li><li>招待コードでプロジェクトに参加できます</li></ul>' +
     (u.ms
       ? '<div class="wl-ok"><span aria-hidden="true">✓</span>ログインしています：' + h(u.name || '') + (u.email ? '（' + h(u.email) + '）' : '') + '</div>'
       : '<button class="wl-ms" data-a="wl-login"><span class="wl-sq" aria-hidden="true"><i style="background:#f25022"></i><i style="background:#7fba00"></i><i style="background:#00a4ef"></i><i style="background:#ffb900"></i></span>Microsoft でログイン</button>');
@@ -77,12 +77,12 @@ function install(c: WCtx): string {
   let body: string;
   if (c.standalone) body = row('<span class="chip">インストールしています</span>');
   else if (c.ios) {
-    return '<h3 id="wlT">ホーム画面に追加</h3><p class="wl-lead">iPhone・iPad の Safari</p>' +
-      '<ol class="wl-stp"><li>下の ' + SHARE + '（共有）を押す</li><li>「ホーム画面に追加」を選ぶ</li><li>右上の「追加」を押す</li></ol>';
+    return '<h3 id="wlT">ホーム画面に追加</h3><p class="wl-lead">iPhone・iPad の Safari で追加します</p>' +
+      '<ol class="wl-stp"><li>下の ' + SHARE + '（共有）をタップします</li><li>「ホーム画面に追加」を選択します</li><li>右上の「追加」をタップします</li></ol>';
   } else if (c.inst) body = row('<button class="b pri" data-a="install">インストール</button>');
-  else body = row('<span class="wl-mu">ブラウザのメニューの「インストール」から</span>');
-  return '<h3 id="wlT">アプリとしてインストール</h3><p class="wl-lead">ブラウザの枠なしで、ほかのアプリと同じように開けます</p>' + body +
-    '<p class="wl-dl">デスクトップ版（Windows・Mac・Linux）は <a href="' + h(c.download) + '" target="_blank" rel="noopener">ダウンロード</a> から</p>';
+  else body = row('<span class="wl-mu">ブラウザのメニューの「インストール」から追加できます</span>');
+  return '<h3 id="wlT">アプリとしてインストール</h3><p class="wl-lead">ブラウザの枠なしで、ほかのアプリと同じように起動できます</p>' + body +
+    '<p class="wl-dl">デスクトップ版（Windows・Mac・Linux）は「<a href="' + h(c.download) + '" target="_blank" rel="noopener">ダウンロード</a>」から入手します</p>';
 }
 
 export function welcome(c: WCtx): string {

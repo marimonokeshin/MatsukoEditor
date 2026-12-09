@@ -51,7 +51,7 @@ a.b.pri{color:#fff}
 .wl-ins .lg.wl-pwa{width:48px;height:48px;border-radius:11px}
 .wl-ins .wl-pwa .yt{fill:#111}.wl-ins .wl-pwa .yg{fill:#fff}
 .wl-ins b{display:block}.wl-ins .grow span{color:var(--mu);font-size:12px}
-.wl-mu{color:var(--mu);font-size:12px;text-align:right;max-width:44%}
+.wl-mu{color:var(--mu);font-size:12px;text-align:right;max-width:50%}
 .wl-dl{color:var(--tx2);font-size:12.5px;margin:0 0 4px}.wl-dl a{color:var(--ac)}
 .wl-stp{counter-reset:s;list-style:none;margin:4px 0 8px;padding:0}
 .wl-stp li{counter-increment:s;display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--dv);font-size:12.5px}

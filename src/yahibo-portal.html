@@ -165,7 +165,7 @@ a.b.pri{color:#fff}
 .wl-ins .lg.wl-pwa{width:48px;height:48px;border-radius:11px}
 .wl-ins .wl-pwa .yt{fill:#111}.wl-ins .wl-pwa .yg{fill:#fff}
 .wl-ins b{display:block}.wl-ins .grow span{color:var(--mu);font-size:12px}
-.wl-mu{color:var(--mu);font-size:12px;text-align:right;max-width:44%}
+.wl-mu{color:var(--mu);font-size:12px;text-align:right;max-width:50%}
 .wl-dl{color:var(--tx2);font-size:12.5px;margin:0 0 4px}.wl-dl a{color:var(--ac)}
 .wl-stp{counter-reset:s;list-style:none;margin:4px 0 8px;padding:0}
 .wl-stp li{counter-increment:s;display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--dv);font-size:12.5px}
@@ -285,25 +285,25 @@ const SHARE = SV('<path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1"/>');
 const OUT = SV('<path d="M7 17 17 7M9 7h8v8"/>');
 function intro() {
   const ft = (ic, t, s) => '<div class="wl-ft">' + ic + "<div><b>" + t + "</b><span>" + s + "</span></div></div>";
-  return '<div class="wl-hero">' + logo("wl-lgo") + '<div><h2 id="wlT">Yahibo Studio へようこそ</h2><p>企画から編集まで、チームで作る映像制作</p></div></div>' + ft('<span class="lg sw wl-ic" aria-hidden="true">S</span>', "Scenario Writer", "企画書・構成・絵コンテ・台本を作る") + ft('<span class="lg me wl-ic" aria-hidden="true">M</span>', "Matsuko Editor", "動画を編集して書き出す。台本とつなげられる") + ft('<span class="lg wl-ic wl-tm">' + TEAM + "</span>", "チームで同時に編集", "招待コードでメンバーを呼び、役割ごとに作業する");
+  return '<div class="wl-hero">' + logo("wl-lgo") + '<div><h2 id="wlT">Yahibo Studio へようこそ</h2><p>企画から編集まで、チームで映像を制作できます</p></div></div>' + ft('<span class="lg sw wl-ic" aria-hidden="true">S</span>', "Scenario Writer", "企画書・構成・絵コンテ・台本を作成します") + ft('<span class="lg me wl-ic" aria-hidden="true">M</span>', "Matsuko Editor", "動画を編集して書き出します。台本と紐づけられます") + ft('<span class="lg wl-ic wl-tm">' + TEAM + "</span>", "チームで同時に編集", "招待コードでメンバーを招待し、役割ごとに作業できます");
 }
 function guide(c) {
   const g = (hash, ic, t) => '<a class="wl-gd" href="' + h(c.guide + hash) + '" target="_blank" rel="noopener">' + ic + "<b>" + t + "</b>" + OUT + "</a>";
-  return '<h3 id="wlT">使い方</h3><p class="wl-lead">はじめての人向けの手順と、アプリごとの使い方</p>' + g("#start", '<span class="lg wl-ic s wl-tm" aria-hidden="true">1</span>', "はじめての方へ") + g("#scenario", '<span class="lg sw wl-ic s" aria-hidden="true">S</span>', "Scenario Writer の使い方") + g("#editor", '<span class="lg me wl-ic s" aria-hidden="true">M</span>', "Matsuko Editor の使い方") + g("#team", '<span class="lg wl-ic s wl-tm">' + USER + "</span>", "チームとプロジェクトの使い方");
+  return '<h3 id="wlT">使い方</h3><p class="wl-lead">はじめての方向けの手順と、アプリごとの使い方を確認できます</p>' + g("#start", '<span class="lg wl-ic s wl-tm" aria-hidden="true">1</span>', "はじめての方へ") + g("#scenario", '<span class="lg sw wl-ic s" aria-hidden="true">S</span>', "Scenario Writer の使い方") + g("#editor", '<span class="lg me wl-ic s" aria-hidden="true">M</span>', "Matsuko Editor の使い方") + g("#team", '<span class="lg wl-ic s wl-tm">' + USER + "</span>", "チームとプロジェクトの使い方");
 }
 function login(c) {
   const u = c.user;
-  return '<h3 id="wlT">ログイン</h3><p class="wl-lead">学校・職場・個人の Microsoft アカウントで使えます</p><ul class="wl-bl"><li>プロジェクトをチームで共有して、同時に編集</li><li>別のパソコンやスマホから、同じプロジェクトを開く</li><li>招待コードでプロジェクトに参加</li></ul>' + (u.ms ? '<div class="wl-ok"><span aria-hidden="true">✓</span>ログインしています：' + h(u.name || "") + (u.email ? "（" + h(u.email) + "）" : "") + "</div>" : '<button class="wl-ms" data-a="wl-login"><span class="wl-sq" aria-hidden="true"><i style="background:#f25022"></i><i style="background:#7fba00"></i><i style="background:#00a4ef"></i><i style="background:#ffb900"></i></span>Microsoft でログイン</button>');
+  return '<h3 id="wlT">ログイン</h3><p class="wl-lead">学校・職場・個人の Microsoft アカウントで使えます</p><ul class="wl-bl"><li>プロジェクトをチームで共有し、同時に編集できます</li><li>別のパソコンやスマホから、同じプロジェクトを開けます</li><li>招待コードでプロジェクトに参加できます</li></ul>' + (u.ms ? '<div class="wl-ok"><span aria-hidden="true">✓</span>ログインしています：' + h(u.name || "") + (u.email ? "（" + h(u.email) + "）" : "") + "</div>" : '<button class="wl-ms" data-a="wl-login"><span class="wl-sq" aria-hidden="true"><i style="background:#f25022"></i><i style="background:#7fba00"></i><i style="background:#00a4ef"></i><i style="background:#ffb900"></i></span>Microsoft でログイン</button>');
 }
 function install(c) {
   const row = (right) => '<div class="wl-ins">' + logo("wl-pwa") + '<div class="grow"><b>Yahibo Studio Portal</b><span>' + h(location.host) + "</span></div>" + right + "</div>";
   let body;
   if (c.standalone) body = row('<span class="chip">インストールしています</span>');
   else if (c.ios) {
-    return '<h3 id="wlT">ホーム画面に追加</h3><p class="wl-lead">iPhone・iPad の Safari</p><ol class="wl-stp"><li>下の ' + SHARE + "（共有）を押す</li><li>「ホーム画面に追加」を選ぶ</li><li>右上の「追加」を押す</li></ol>";
+    return '<h3 id="wlT">ホーム画面に追加</h3><p class="wl-lead">iPhone・iPad の Safari で追加します</p><ol class="wl-stp"><li>下の ' + SHARE + "（共有）をタップします</li><li>「ホーム画面に追加」を選択します</li><li>右上の「追加」をタップします</li></ol>";
   } else if (c.inst) body = row('<button class="b pri" data-a="install">インストール</button>');
-  else body = row('<span class="wl-mu">ブラウザのメニューの「インストール」から</span>');
-  return '<h3 id="wlT">アプリとしてインストール</h3><p class="wl-lead">ブラウザの枠なしで、ほかのアプリと同じように開けます</p>' + body + '<p class="wl-dl">デスクトップ版（Windows・Mac・Linux）は <a href="' + h(c.download) + '" target="_blank" rel="noopener">ダウンロード</a> から</p>';
+  else body = row('<span class="wl-mu">ブラウザのメニューの「インストール」から追加できます</span>');
+  return '<h3 id="wlT">アプリとしてインストール</h3><p class="wl-lead">ブラウザの枠なしで、ほかのアプリと同じように起動できます</p>' + body + '<p class="wl-dl">デスクトップ版（Windows・Mac・Linux）は「<a href="' + h(c.download) + '" target="_blank" rel="noopener">ダウンロード</a>」から入手します</p>';
 }
 function welcome(c) {
   const i = c.steps.indexOf(c.step), n = c.steps.length, last = i === n - 1;
