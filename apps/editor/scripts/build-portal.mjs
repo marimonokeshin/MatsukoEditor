@@ -16,7 +16,7 @@ html = html.replace(/<script type="module"[^>]*src="(\/assets\/[^"]+\.js)"[^>]*>
 if (!css || !js) throw new Error('dist-portal/portal-web.html から CSS か JavaScript を見つけられませんでした');
 /* PWA（ホーム画面・アプリとしてインストール）：manifest とアイコンは apps/editor/public-portal/。サイトの同期が /app/ に置く */
 const pwa = '<meta name="theme-color" content="#141414">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="Studio Portal">\n' +
-  '<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">\n<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">\n';
+  '<link rel="manifest" href="manifest.webmanifest?v=2">\n<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2">\n<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2">\n';
 html = html.replace('</title>\n', '</title>\n' + pwa);
 if (!html.includes('rel="manifest"')) throw new Error('PWA の設定を入れられませんでした');
 html = html
