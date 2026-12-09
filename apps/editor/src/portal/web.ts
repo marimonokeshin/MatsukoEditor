@@ -8,6 +8,7 @@ import './web.css';
 import { h, when, thumb, ICON, logo } from './view';
 import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdata';
 import { parseLib, sorted as sortedLib } from '../core/webLib';
+import { welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, type WStep } from './welcome';
 
 type Page = 'home' | 'apps' | 'projects';
 interface Id { pid: string; tok: string; name?: string; email?: string; ms?: boolean }
@@ -17,6 +18,7 @@ const SW = new URL('../scenario/', location.href).href;
 const API = new URL('../api/', location.href).href;
 const EDITOR = new URL('../editor/', location.href).href;
 const DOWNLOAD = new URL('../downloads/', location.href).href;
+const GUIDE = new URL('../guide/', location.href).href;
 
 const st = {
   page: 'home' as Page,
@@ -28,6 +30,7 @@ const st = {
   dlg: '' as '' | 'new' | 'join',
   err: '',
   busy: false,
+  wl: '' as WStep | '',
 };
 
 function rnd(n: number): string {
@@ -151,6 +154,26 @@ function dialog(): string {
 /* PWA：ブラウザがインストールできると知らせたら「インストール」を出す（インストールしたあとや、アプリとして開いているときは出ない） */
 type InstallEv = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 let INST: InstallEv | null = null;
+
+/* ようこそ画面（welcome.ts） */
+const saved = (): string | null => { try { return localStorage.getItem(WKEY); } catch { return 'x'; } };
+const keep = (v: string) => { try { localStorage.setItem(WKEY, v); } catch { /* 保存できない */ } };
+const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+const ios = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const canLogin = () => (st.srv === 'ok' && !!st.cfg.clientId) || !!me().ms;
+const steps = () => wlSteps(canLogin());
+function wlDlg(): string {
+  if (!st.wl) return '';
+  const ss = steps();
+  if (!ss.includes(st.wl)) st.wl = ss[ss.length - 1];
+  return welcome({ step: st.wl, steps: ss, user: me(), inst: !!INST, standalone: standalone(), ios: ios(), guide: GUIDE, download: DOWNLOAD });
+}
+function wlClose(): void { st.wl = ''; keep('done'); render(); }
+function wlGo(s: WStep | ''): void {
+  if (!s) { wlClose(); return; }
+  st.wl = s; render();
+  (document.querySelector('.wl .wl-f .b:last-child') as HTMLElement | null)?.focus();
+}
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INST = e as InstallEv; render(); });
 addEventListener('appinstalled', () => { INST = null; render(); });
 
@@ -161,10 +184,10 @@ function render(): void {
   const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : projects();
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio Portal</span></div><label class="srch">' + ICON.search +
-    '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="b" data-a="install">インストール</button>' : '') + account() + '</div></header>' +
+    '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="b" data-a="install">インストール</button>' : '') + account() + HELP_BTN + '</div></header>' +
     '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') +
     '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
-    '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog();
+    '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog() + wlDlg();
   if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
@@ -179,6 +202,7 @@ async function load(): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  st.wl = wlStart(saved(), location.search);
   render();
   try {
     const r = await fetch(API + 'ping', { cache: 'no-store' });
@@ -198,10 +222,16 @@ document.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   const g = t.closest('[data-go]') as HTMLElement | null;
   if (g) { st.page = g.dataset.go as Page; render(); return; }
+  if (t.classList.contains('wl-ov')) { wlClose(); return; }
   const a = (t.closest('[data-a]') as HTMLElement | null)?.dataset.a;
   if (a === 'new' || a === 'join') openDlg(a);
   else if (a === 'cancel') { st.dlg = ''; render(); }
   else if (a === 'install' && INST) { const ev = INST; INST = null; render(); ev.prompt().catch(() => null); }
+  else if (a === 'wl-open') wlGo('intro');
+  else if (a === 'wl-close') wlClose();
+  else if (a === 'wl-next' && st.wl) wlGo(wlMove(steps(), st.wl, 1));
+  else if (a === 'wl-back' && st.wl) wlGo(wlMove(steps(), st.wl, -1));
+  else if (a === 'wl-login') { keep('login'); location.href = SW + '?login=1&ret=' + encodeURIComponent(location.pathname); }
   else if (a === 'login') location.href = SW + '?login=1&ret=' + encodeURIComponent(location.pathname);
   else if (a === 'logout') {
     api('logout', {}).catch(() => null).then(() => {
@@ -227,7 +257,10 @@ document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   if (t.id === 'q') { st.q = t.value; render(); }
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.dlg) { st.dlg = ''; render(); } });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (st.dlg) { st.dlg = ''; render(); } else if (st.wl) wlClose();
+});
 addEventListener('focus', () => { if (st.srv === 'ok') load(); });
 
 start();
