@@ -54,6 +54,7 @@
 !macro NSIS_HOOK_PREINSTALL
   ; The copies are not the main program, so close them here before files are replaced
   nsExec::Exec 'taskkill /F /IM "Scenario Writer.exe"'
+  nsExec::Exec 'taskkill /F /IM "Yahibo Studio Portal.exe"'
   nsExec::Exec 'taskkill /F /IM "Yahibo Portal.exe"'
 !macroend
 
@@ -63,8 +64,8 @@
   ; Refresh the Windows icon cache so the taskbar, Start menu and shortcuts show the current app icon after an update
   IfFileExists "$SYSDIR\ie4uinit.exe" 0 +2
     nsExec::Exec '"$SYSDIR\ie4uinit.exe" -show'
-  ; Scenario Writer and Yahibo Portal are separate apps (docs/suite-plan.md): the same program is copied as
-  ; "Scenario Writer.exe" and "Yahibo Portal.exe", each runs in its own process with its own icon,
+  ; Scenario Writer and Yahibo Studio Portal are separate apps (docs/suite-plan.md): the same program is copied as
+  ; "Scenario Writer.exe" and "Yahibo Studio Portal.exe", each runs in its own process with its own icon,
   ; its own Start menu shortcut and its own entry in Windows "Apps" (removing one runs "<exe> --remove-app").
   ; Also done for people who get this version through the auto-updater.
   CreateDirectory "$SMPROGRAMS\${SUITE_DIR}"
@@ -83,30 +84,42 @@
   ${If} $R9 != "1"
     !insertmacro SUITE_APP "Scenario Writer" "scenario" "jp.yahibo.scenario-writer"
   ${EndIf}
+  ; Yahibo Portal was renamed to Yahibo Studio Portal: remove the old program and shortcuts.
+  ; Keep the desktop shortcut if there was one ($R8 is used only by the SUITE_APP below)
+  Delete "$INSTDIR\Yahibo Portal.exe"
+  Delete "$SMPROGRAMS\${SUITE_DIR}\Yahibo Portal.lnk"
+  ${If} ${FileExists} "$DESKTOP\Yahibo Portal.lnk"
+    Delete "$DESKTOP\Yahibo Portal.lnk"
+    StrCpy $R8 ""
+  ${EndIf}
   ReadRegStr $R9 HKCU "Software\Yahibo\Suite" "NoPortal"
   ${If} $R9 != "1"
-    !insertmacro SUITE_APP "Yahibo Portal" "portal" "jp.yahibo.portal"
+    !insertmacro SUITE_APP "Yahibo Studio Portal" "portal" "jp.yahibo.portal"
   ${EndIf}
   WriteRegStr HKCU "${MANUPRODUCTKEY}" "SuiteShortcuts" "1"
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
   nsExec::Exec 'taskkill /F /IM "Scenario Writer.exe"'
+  nsExec::Exec 'taskkill /F /IM "Yahibo Studio Portal.exe"'
   nsExec::Exec 'taskkill /F /IM "Yahibo Portal.exe"'
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
-  ; Remove Scenario Writer and Yahibo Portal too (not when updating)
+  ; Remove Scenario Writer and Yahibo Studio Portal too (not when updating). The old name Yahibo Portal too
   ${If} $UpdateMode <> 1
     Delete "$INSTDIR\Scenario Writer.exe"
+    Delete "$INSTDIR\Yahibo Studio Portal.exe"
     Delete "$INSTDIR\Yahibo Portal.exe"
     Delete "$SMPROGRAMS\Scenario Writer.lnk"
     Delete "$SMPROGRAMS\Yahibo Portal.lnk"
     Delete "$SMPROGRAMS\${SUITE_DIR}\Scenario Writer.lnk"
+    Delete "$SMPROGRAMS\${SUITE_DIR}\Yahibo Studio Portal.lnk"
     Delete "$SMPROGRAMS\${SUITE_DIR}\Yahibo Portal.lnk"
     Delete "$SMPROGRAMS\${SUITE_DIR}\${PRODUCTNAME}.lnk"
     RMDir "$SMPROGRAMS\${SUITE_DIR}"
     Delete "$DESKTOP\Scenario Writer.lnk"
+    Delete "$DESKTOP\Yahibo Studio Portal.lnk"
     Delete "$DESKTOP\Yahibo Portal.lnk"
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\jp.yahibo.scenario-writer"
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\jp.yahibo.portal"

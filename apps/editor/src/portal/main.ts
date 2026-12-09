@@ -1,4 +1,4 @@
-// Yahibo Portal（docs/suite-plan.md）
+// Yahibo Studio Portal（docs/suite-plan.md）
 // S1：アプリを開くホームと版の表示。S3：最近のプロジェクト、更新の確認とインストール
 // 形は Creative Cloud 風（docs/mockups/suite-design/portal.html）。アプリはデスクトップ版と Web 版に分ける
 import '@fontsource-variable/noto-sans-jp';
@@ -6,7 +6,7 @@ import './portal.css';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { scenarioProjects, type Recent } from './recent';
-import { h, when, thumb, ICON } from './view';
+import { h, when, thumb, ICON, logo } from './view';
 
 export { h, when, thumb };
 
@@ -101,8 +101,8 @@ function update(): string {
   } else { t = '更新'; btn = '<button class="b" data-a="check">確認</button>'; }
   const next = u.state === 'found' && u.found ? h(st.ver) + ' → ' + h(u.found.version) : h(st.ver);
   const chip = u.state === 'found' ? '<span class="chip up">更新があります</span>' : u.state === 'none' ? '<span class="chip">最新</span>' : '';
-  const rows = [['me', 'M', 'Matsuko Editor'], ['sw', 'S', 'Scenario Writer'], ['po', 'P', 'Yahibo Portal']].map((a) =>
-    '<div class="urow"><span class="lg l ' + a[0] + '" style="width:40px;height:40px;font-size:20px">' + a[1] + '</span><div class="grow"><div class="nm">' + a[2] + '</div><div class="ds">' + next + '</div></div>' + chip + '</div>').join('');
+  const rows = [['me', 'M', 'Matsuko Editor'], ['sw', 'S', 'Scenario Writer'], ['po', 'P', 'Yahibo Studio Portal']].map((a) =>
+    '<div class="urow">' + (a[0] === 'po' ? logo('l', 'width:40px;height:40px') : '<span class="lg l ' + a[0] + '" style="width:40px;height:40px;font-size:20px">' + a[1] + '</span>') + '<div class="grow"><div class="nm">' + a[2] + '</div><div class="ds">' + next + '</div></div>' + chip + '</div>').join('');
   const notes = u.state === 'found' && u.found?.notes ? '<div class="sec"><h2>' + h(u.found.version) + ' の内容</h2></div><pre class="card notes">' + h(u.found.notes) + '</pre>' : '';
   return '<h1>更新</h1><div class="hero"><span class="lg l po">↑</span><div class="grow"><div class="t">' + t + '</div><div class="ds">' + ds + '</div></div>' + btn + '</div>' +
     '<div class="sec"><h2>入っているアプリ</h2></div><div class="card">' + rows + '</div>' + notes;
@@ -111,7 +111,7 @@ function update(): string {
 function ask(): string {
   if (!st.upd.ask) return '';
   return '<div class="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><b id="dlgT">更新してアプリを再起動しますか？</b>' +
-    '<p>Matsuko Editor・Scenario Writer・Yahibo Portal をすべて閉じてから更新します。</p>' +
+    '<p>Matsuko Editor・Scenario Writer・Yahibo Studio Portal をすべて閉じてから更新します。</p>' +
     '<div class="r"><button class="b" data-a="cancel">キャンセル</button><button class="b pri" data-a="go">更新する</button></div></div></div>';
 }
 
@@ -122,7 +122,7 @@ function render(): void {
     (id === 'update' && found() ? '<span class="n" aria-label="新しい版があります">1</span>' : '') + '</button>';
   const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'projects' ? projects() : update();
   app.innerHTML =
-    '<header class="top"><div class="hd"><span class="lg po">P</span>Yahibo Portal</div><label class="srch">' + ICON.search +
+    '<header class="top"><div class="hd">' + logo() + 'Yahibo Studio Portal</div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver">版 ' + h(st.ver) + '</div></header>' +
     '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + nav('update', '更新') +
     '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +

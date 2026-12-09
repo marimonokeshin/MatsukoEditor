@@ -2,13 +2,13 @@
 
 ## 目標
 
-- サービス名は **Yahibo Studio**（2026-12-08 に決定）。アプリ群（Matsuko Editor・Scenario Writer・Yahibo Portal）をまとめた名前。
+- サービス名は **Yahibo Studio**（2026-12-08 に決定）。アプリ群（Matsuko Editor・Scenario Writer・Yahibo Studio Portal）をまとめた名前。
 - サービス名をドメインにした **1 つのサイト** を作る。
 - そのサイトに、次の全部をまとめる：
   - サービスとアプリの紹介（トップ）
   - 使い方のドキュメント
   - デスクトップ版のダウンロード
-  - Web 版のアプリ（Yahibo Portal・Scenario Writer・Matsuko Editor）
+  - Web 版のアプリ（Yahibo Studio Portal・Scenario Writer・Matsuko Editor）
 - どのアプリにも、アプリ名の左に **ホームのアイコン**。押すと Portal に戻る。
 - ログイン（Microsoft アカウント）・プロジェクト・共同作成は、サイト全体で 1 つ。
 
@@ -32,7 +32,7 @@
 | `/downloads/` | ダウンロード：使っている OS の版を大きく。Windows・Mac（Apple シリコン・Intel）・Linux（AppImage・.deb）。版の番号とリリースノート | 最新のリリースから自動で作る |
 | `/docs/` | 使い方：はじめに・Scenario Writer・Matsuko Editor・よくある質問・リリースノート。左に目次、右に「このページ」、検索 | Markdown から作る |
 | `/news/` | お知らせ（リリースの知らせなど） | Markdown から作る |
-| `/app/` | Yahibo Portal（ログイン後のホーム：アプリ・プロジェクト） | `src/yahibo-portal.html` |
+| `/app/` | Yahibo Studio Portal（ログイン後のホーム：アプリ・プロジェクト） | `src/yahibo-portal.html` |
 | `/scenario/` | Scenario Writer（`?p=プロジェクト`・`?v=ゲストのキー`） | `src/yahibo-scenario-writer.html` |
 | `/editor/` | Matsuko Editor | `apps/editor` の `dist-pages` |
 | `/api/` | ログイン・プロジェクト・共同作成 | Pages Functions・D1・Worker（今の Yahibo-Scenario-Writer のもの） |
@@ -56,7 +56,7 @@
 - **使い方・お知らせ**：MatsukoEditor の `docs/guide/`（新しく作る）に Markdown で書く。同期のときに HTML にする。
   - リリースノートは、今の `docs/release-notes/` をそのまま使う。
   - 画面の図は、Playwright で撮ったものを使う。
-- **見た目**：色とボタンは Yahibo Portal・Matsuko Editor と同じ（暗い色が基本、明るい色にも合わせる）。スマホでも見られるようにする。
+- **見た目**：色とボタンは Yahibo Studio Portal・Matsuko Editor と同じ（暗い色が基本、明るい色にも合わせる）。スマホでも見られるようにする。
 
 ## 段階
 

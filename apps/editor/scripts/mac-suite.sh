@@ -1,5 +1,5 @@
 #!/bin/bash
-# Mac：Scenario Writer.app と Yahibo Portal.app（起動用の小さなアプリ）を作り、3 つを入れた dmg を作り直す
+# Mac：Scenario Writer.app と Yahibo Studio Portal.app（起動用の小さなアプリ）を作り、3 つを入れた dmg を作り直す
 # （docs/suite-plan.md の段階 S2）。CI で tauri build のあとに動かす
 # 使い方：scripts/mac-suite.sh <ターゲット（aarch64-apple-darwin など）>
 set -euo pipefail
@@ -38,7 +38,7 @@ PL
   codesign --force --sign "${APPLE_SIGNING_IDENTITY:--}" "$a"
 }
 make_app "Scenario Writer" scenario jp.yahibo.scenario-writer
-make_app "Yahibo Portal" portal jp.yahibo.portal
+make_app "Yahibo Studio Portal" portal jp.yahibo.portal
 
 dmg="$(ls "$bundle"/dmg/*.dmg | head -n 1)"
 rm -f "$dmg"
@@ -50,10 +50,10 @@ create-dmg \
   --icon-size 80 \
   --icon "Matsuko Editor.app" 180 135 \
   --icon "Scenario Writer.app" 180 255 \
-  --icon "Yahibo Portal.app" 180 375 \
+  --icon "Yahibo Studio Portal.app" 180 375 \
   --hide-extension "Matsuko Editor.app" \
   --hide-extension "Scenario Writer.app" \
-  --hide-extension "Yahibo Portal.app" \
+  --hide-extension "Yahibo Studio Portal.app" \
   --app-drop-link 480 255 \
   "$dmg" "$src"
 echo "mac-suite: $dmg"

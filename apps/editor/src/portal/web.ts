@@ -1,11 +1,11 @@
-// Yahibo Portal の Web 版
+// Yahibo Studio Portal の Web 版
 // - Yahibo Studio のサイト（marimonokeshin/Yahibostudio）の /app/ に置く。docs/web-suite-plan.md
 //   同じサイトの /scenario/・/editor/・/downloads/ と、ログイン（localStorage の ysw.team）・API（/api/）を共有する
 // - アプリ：Web 版を開く。デスクトップ版はダウンロード
 // - プロジェクト：サーバーの Scenario Writer のプロジェクト。作る・招待コードで参加・開く
 import './portal.css';
 import './web.css';
-import { h, when, thumb, ICON } from './view';
+import { h, when, thumb, ICON, logo } from './view';
 import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdata';
 import { parseLib, sorted as sortedLib } from '../core/webLib';
 
@@ -65,7 +65,7 @@ const WEB: App[] = [
   { name: 'Matsuko Editor', sub: '動画編集', mark: 'M', cls: 'me', url: EDITOR, web: true },
 ];
 const DESK: App[] = [
-  { name: 'Matsuko Editor', sub: 'Windows・Mac・Linux（Scenario Writer・Yahibo Portal つき）', mark: 'M', cls: 'me', url: DOWNLOAD, web: false },
+  { name: 'Matsuko Editor', sub: 'Windows・Mac・Linux（Scenario Writer・Yahibo Studio Portal つき）', mark: 'M', cls: 'me', url: DOWNLOAD, web: false },
 ];
 
 const hit = (s: string) => !st.q || s.toLowerCase().includes(st.q.toLowerCase());
@@ -154,7 +154,7 @@ function render(): void {
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + '<span>' + t + '</span></button>';
   const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : projects();
   app.innerHTML =
-    '<header class="top"><div class="hd"><span class="lg po">P</span><span class="tt">Yahibo Portal</span></div><label class="srch">' + ICON.search +
+    '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio Portal</span></div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + account() + '</div></header>' +
     '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') +
     '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +

@@ -102,7 +102,7 @@ export interface Host {
     unpack(path: string | null): Promise<Opened | null>;
     /** OS から開くように頼まれた .matsuko（なければ null） */
     takePending(): Promise<string | null>;
-    /** Yahibo Portal から開くように頼まれたプロジェクトのフォルダー（なければ null） */
+    /** Yahibo Studio Portal から開くように頼まれたプロジェクトのフォルダー（なければ null） */
     takePortal(): Promise<string | null>;
     /** OS から .matsuko を開くように頼まれたとき（アプリを開いている間） */
     onOpenPackage(fn: () => void): Promise<UnlistenFn>;

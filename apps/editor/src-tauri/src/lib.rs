@@ -83,7 +83,7 @@ pub fn run() {
         .setup(move |app| {
             // ファイルのダブルクリックで起動したとき（Windows・Linux）：開く .matsuko を覚えておく
             package::take_args();
-            // 引数で開くアプリを決める（Matsuko Editor・Scenario Writer・Yahibo Portal）
+            // 引数で開くアプリを決める（Matsuko Editor・Scenario Writer・Yahibo Studio Portal）
             apps::start(app.handle(), kind)?;
             // 開発版だけ：MATSUKO_DEVTOOLS=1 で開発者ツールを開く（画面の不具合を調べるため）
             #[cfg(debug_assertions)]

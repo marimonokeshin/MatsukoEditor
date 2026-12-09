@@ -1,4 +1,4 @@
-/* Yahibo Portal の Web 版だけの見た目（デスクトップ版は portal.css だけ） */
+/* Yahibo Studio Portal の Web 版だけの見た目（デスクトップ版は portal.css だけ） */
 a.b,a.na,a.file{text-decoration:none;color:inherit}
 a.b.pri{color:#fff}
 .acc{display:flex;align-items:center;justify-content:flex-end;gap:10px}

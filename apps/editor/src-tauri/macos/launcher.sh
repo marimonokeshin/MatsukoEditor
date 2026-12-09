@@ -1,5 +1,5 @@
 #!/bin/sh
-# Scenario Writer.app・Yahibo Portal.app の中身（docs/suite-plan.md の段階 S2）
+# Scenario Writer.app・Yahibo Studio Portal.app の中身（docs/suite-plan.md の段階 S2）
 # 同じフォルダーにある Matsuko Editor.app のプログラムを、--app=名前 を付けて起動する。
 # Matsuko Editor がもう動いていれば、そちらに渡して、その窓を前に出す
 here="$(cd "$(dirname "$0")/../../.." && pwd)"

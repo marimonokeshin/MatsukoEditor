@@ -1,12 +1,12 @@
 //! 1 つのプログラムで 3 つのアプリ（docs/suite-plan.md の段階 S1）
 //! - そのまま起動：Matsuko Editor（窓 "main"）
 //! - `--app=scenario`：Scenario Writer（窓 "scenario"、画面は scenario.html）
-//! - `--app=portal`：Yahibo Portal（窓 "portal"、画面は portal.html）
+//! - `--app=portal`：Yahibo Studio Portal（窓 "portal"、画面は portal.html）
 //!
 //! 2 回目に起動したときは、動いているほうに引数を渡して、その窓を前に出す（tauri-plugin-single-instance）
 //!
 //! Windows では 3 つを別々のアプリにする：インストーラーが同じプログラムを「Scenario Writer.exe」
-//! 「Yahibo Portal.exe」の名前でも置き（windows/hooks.nsh）、それぞれ別のプロセス・別のアイコンで動く。
+//! 「Yahibo Studio Portal.exe」の名前でも置き（windows/hooks.nsh）、それぞれ別のプロセス・別のアイコンで動く。
 //! ファイルの名前から開くアプリを決め、ほかのアプリを開くときは、そのプログラムを起動する
 
 use std::ffi::OsString;
@@ -39,7 +39,14 @@ impl Kind {
         match self {
             Kind::Editor => "Matsuko Editor",
             Kind::Scenario => "Scenario Writer",
-            Kind::Portal => "Yahibo Portal",
+            Kind::Portal => "Yahibo Studio Portal",
+        }
+    }
+    /// 前の名前（改名する前の版で入れた Windows のプログラム・ショートカットの名前）
+    pub fn old_title(self) -> Option<&'static str> {
+        match self {
+            Kind::Portal => Some("Yahibo Portal"),
+            _ => None,
         }
     }
     fn parse(s: &str) -> Option<Kind> {
@@ -73,7 +80,7 @@ pub fn from_args<I: IntoIterator<Item = S>, S: Into<OsString>>(args: I) -> Kind 
 }
 
 /// 起動したときに開くアプリ。Linux の AppImage は 1 つのファイルでショートカットがないので、
-/// 引数（--app・.matsuko）がなければ Yahibo Portal を開き、そこからほかのアプリを開く
+/// 引数（--app・.matsuko）がなければ Yahibo Studio Portal を開き、そこからほかのアプリを開く
 pub fn at_start() -> Kind {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let mut k = from_args(args.iter().cloned());
@@ -99,13 +106,18 @@ pub fn at_start() -> Kind {
     k
 }
 
-/// プログラムのファイルの名前から決まるアプリ（Scenario Writer.exe・Yahibo Portal.exe）
+/// プログラムのファイルの名前から決まるアプリ（Scenario Writer.exe・Yahibo Studio Portal.exe。前の名前の Yahibo Portal.exe も）
 fn exe_kind() -> Option<Kind> {
     let p = std::env::current_exe().ok()?;
     let stem = p.file_stem()?.to_string_lossy().to_string();
-    [Kind::Scenario, Kind::Portal]
-        .into_iter()
-        .find(|k| k.title().eq_ignore_ascii_case(&stem))
+    kind_of_stem(&stem)
+}
+
+fn kind_of_stem(stem: &str) -> Option<Kind> {
+    [Kind::Scenario, Kind::Portal].into_iter().find(|k| {
+        k.title().eq_ignore_ascii_case(stem)
+            || k.old_title().is_some_and(|o| o.eq_ignore_ascii_case(stem))
+    })
 }
 
 fn exe_dir() -> Option<PathBuf> {
@@ -123,7 +135,9 @@ pub fn separate() -> bool {
     }
     cfg!(windows)
         && exe_dir().is_some_and(|d| {
-            d.join("Scenario Writer.exe").is_file() || d.join("Yahibo Portal.exe").is_file()
+            d.join("Scenario Writer.exe").is_file()
+                || d.join("Yahibo Studio Portal.exe").is_file()
+                || d.join("Yahibo Portal.exe").is_file()
         })
 }
 
@@ -137,7 +151,11 @@ fn exe_of(kind: Kind) -> Option<PathBuf> {
     let d = exe_dir()?;
     if kind != Kind::Editor {
         let p = d.join(format!("{}.exe", kind.title()));
-        return p.is_file().then_some(p);
+        if p.is_file() {
+            return Some(p);
+        }
+        let o = d.join(format!("{}.exe", kind.old_title()?));
+        return o.is_file().then_some(o);
     }
     // Matsuko Editor：インストール先の exe のうち、ほかの 2 つとアンインストーラーでないもの
     std::fs::read_dir(&d)
@@ -152,6 +170,7 @@ fn exe_of(kind: Kind) -> Option<PathBuf> {
             n.ends_with(".exe")
                 && !n.starts_with("uninstall")
                 && n != "scenario writer.exe"
+                && n != "yahibo studio portal.exe"
                 && n != "yahibo portal.exe"
         })
 }
@@ -255,7 +274,7 @@ pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
         }
         Kind::Portal => {
             WebviewWindowBuilder::new(app, "portal", WebviewUrl::App("portal.html".into()))
-                .title("Yahibo Portal")
+                .title("Yahibo Studio Portal")
                 .inner_size(1100.0, 720.0)
                 .min_inner_size(800.0, 560.0)
                 .center()
@@ -316,7 +335,7 @@ pub fn app_take_project() -> Option<String> {
     PENDING_DIR.lock().unwrap().take()
 }
 
-/// Web 版のアプリ（Yahibo Portal の「Web 版」に出すもの）。ここにあるアドレスだけを開く
+/// Web 版のアプリ（Yahibo Studio Portal の「Web 版」に出すもの）。ここにあるアドレスだけを開く
 pub const WEB_APPS: [&str; 2] = [
     "https://matsuko-editor.pages.dev/",
     "https://yahibo-scenario-writer.pages.dev/",
@@ -429,18 +448,19 @@ mod win {
     /// Windows の「アプリ」の一覧からの削除：ショートカット・一覧の項目・プログラムを削除し、
     /// 次の更新で作り直さないように印を残す
     pub fn remove_app(kind: Kind) {
-        let t = kind.title();
-        if let Some(a) = std::env::var_os("APPDATA") {
-            let d = std::path::Path::new(&a).join(r"Microsoft\Windows\Start Menu\Programs");
-            let _ = std::fs::remove_file(d.join("Matsuko Editor").join(format!("{t}.lnk")));
-            let _ = std::fs::remove_file(d.join(format!("{t}.lnk")));
-        }
-        if let Some(u) = std::env::var_os("USERPROFILE") {
-            let _ = std::fs::remove_file(
-                std::path::Path::new(&u)
-                    .join("Desktop")
-                    .join(format!("{t}.lnk")),
-            );
+        for t in std::iter::once(kind.title()).chain(kind.old_title()) {
+            if let Some(a) = std::env::var_os("APPDATA") {
+                let d = std::path::Path::new(&a).join(r"Microsoft\Windows\Start Menu\Programs");
+                let _ = std::fs::remove_file(d.join("Matsuko Editor").join(format!("{t}.lnk")));
+                let _ = std::fs::remove_file(d.join(format!("{t}.lnk")));
+            }
+            if let Some(u) = std::env::var_os("USERPROFILE") {
+                let _ = std::fs::remove_file(
+                    std::path::Path::new(&u)
+                        .join("Desktop")
+                        .join(format!("{t}.lnk")),
+                );
+            }
         }
         let key = format!(
             r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{}",
@@ -478,6 +498,13 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stem() {
+        assert_eq!(kind_of_stem("Yahibo Studio Portal"), Some(Kind::Portal));
+        assert_eq!(kind_of_stem("Yahibo Portal"), Some(Kind::Portal));
+        assert_eq!(kind_of_stem("scenario writer"), Some(Kind::Scenario));
+        assert_eq!(kind_of_stem("Matsuko Editor"), None);
+    }
     #[test]
     fn args() {
         assert_eq!(from_args(["x"]), Kind::Editor);

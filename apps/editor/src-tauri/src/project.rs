@@ -217,7 +217,7 @@ pub fn project_recent(app: AppHandle) -> Vec<Value> {
         .into_iter()
         .filter(|d| d.join(PROJECT_FILE).is_file())
         .map(|d| {
-            // mt：プロジェクトのファイルを最後に変えた時刻（ミリ秒。Yahibo Portal の一覧に出す）
+            // mt：プロジェクトのファイルを最後に変えた時刻（ミリ秒。Yahibo Studio Portal の一覧に出す）
             let mt = std::fs::metadata(d.join(PROJECT_FILE))
                 .and_then(|m| m.modified())
                 .ok()

@@ -3,7 +3,7 @@
    ブラウザ版：このブラウザに保存したプロジェクト（いくつでも）
    - 一覧は localStorage（core/webLib.ts）。中身はプロジェクトごとに別の IndexedDB のデータベース
    - 新規プロジェクト・プロジェクトを開く（一覧から／ファイルから）・削除
-   - Yahibo Portal の Web 版（同じサイトの /app/）も、この一覧を読んで並べる。?open=ID で開く
+   - Yahibo Studio Portal の Web 版（同じサイトの /app/）も、この一覧を読んで並べる。?open=ID で開く
    ================================================================ */
 import { parseLib, current, addEntry, select, removeEntry, touch, sorted } from '../core/webLib';
 import { IDB, flushWeb } from './store';

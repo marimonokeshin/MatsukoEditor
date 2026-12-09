@@ -1,4 +1,4 @@
-// Yahibo Portal の Web 版：サーバーの Scenario Writer のプロジェクト（/api/projects）を並べる・絞り込む
+// Yahibo Studio Portal の Web 版：サーバーの Scenario Writer のプロジェクト（/api/projects）を並べる・絞り込む
 
 export interface WebProject { id: string; name: string; created: number; roles: string[]; members: number; thumb?: string; edited?: number }
 

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "apps",
-  "description": "Scenario Writer と Yahibo Portal の窓：基本の機能だけ（ファイルは Rust 側の命令から）",
+  "description": "Scenario Writer と Yahibo Studio Portal の窓：基本の機能だけ（ファイルは Rust 側の命令から）",
   "windows": [
     "scenario",
     "portal"

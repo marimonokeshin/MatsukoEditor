@@ -83,7 +83,7 @@ function ib(act, v, icon, name) { return '<button class="phi" data-a="' + act + 
 /* o：{ portal, name, saved, title（ページの名前）, bare（プロジェクトのないページ） } */
 export function phoneHead(o) {
   var edit = S.page === 'edit';
-  var left = edit ? '<a class="phi" href="' + o.portal + '" title="Yahibo Portal" aria-label="Yahibo Portal">' + phIc('home') + '</a>'
+  var left = edit ? '<a class="phi" href="' + o.portal + '" title="Yahibo Studio Portal" aria-label="Yahibo Studio Portal">' + phIc('home') + '</a>'
     : ib('go', 'edit', 'back', '編集に戻る');
   var mid = edit ? '<button class="pjn" data-a="projRename" title="プロジェクト名を変更" aria-label="プロジェクト名を変更">' + h(o.name) + '</button>' + (o.bare ? '' : '<span class="t-ok" data-saved>● ' + h(o.saved) + '</span>')
     : '<span class="phti">' + h(o.title) + '</span>';

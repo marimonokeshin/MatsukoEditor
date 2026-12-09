@@ -1,4 +1,4 @@
-# Scenario Writer のデスクトップ版と Yahibo Portal（同梱の計画）
+# Scenario Writer のデスクトップ版と Yahibo Studio Portal（同梱の計画）
 
 Matsuko Editor のインストーラーで、次の 3 つを一度にインストールできるようにする。
 
@@ -6,13 +6,13 @@ Matsuko Editor のインストーラーで、次の 3 つを一度にインス�
 |---|---|
 | Matsuko Editor | 動画編集（今までどおり） |
 | Scenario Writer | 企画書・構成・絵コンテ・台本を書く。チームで共有する |
-| Yahibo Portal | 管理アプリ。アプリの起動と更新、チームとプロジェクトの管理 |
+| Yahibo Studio Portal | 管理アプリ。アプリの起動と更新、チームとプロジェクトの管理 |
 
 イメージ図は `docs/mockups/suite/`（`mock.html` と各画面の PNG）。
 
 ## 決めたこと
 
-- Yahibo Portal は新しく作る。役割は「アプリの起動と更新」と「チームとプロジェクトの管理」。
+- Yahibo Studio Portal は新しく作る。役割は「アプリの起動と更新」と「チームとプロジェクトの管理」。
 - Scenario Writer のデスクトップ版のデータは、ブラウザ版と同じ Cloudflare（Pages Functions ＋ D1）で共有する。つながらないときは手元に保存し、つながったら送る。
 
 ## 作り（案）
@@ -22,7 +22,7 @@ Matsuko Editor のインストーラーで、次の 3 つを一度にインス�
 - 3 つは、Matsuko Editor と同じ 1 つのプログラム（Tauri）にまとめ、起動するときの引数で分ける。
   - `Matsuko Editor.exe`：動画編集
   - `Matsuko Editor.exe --app=scenario`：Scenario Writer
-  - `Matsuko Editor.exe --app=portal`：Yahibo Portal
+  - `Matsuko Editor.exe --app=portal`：Yahibo Studio Portal
 - アプリごとに窓・タスクバーのアイコン・名前を変える。同じアプリを 2 回起動したときは、開いている窓を前に出す。
 - まとめる理由：
   - インストーラーが 1 つで済み、大きさもほとんど増えない（WebView と Rust の部分を共有するため）。
@@ -36,13 +36,13 @@ Matsuko Editor のインストーラーで、次の 3 つを一度にインス�
 | OS | すること |
 |---|---|
 | Windows（NSIS） | スタートメニューに 3 つ、デスクトップに 3 つのショートカットを作る（引数つき）。インストールの最後の画面で、どれをデスクトップに置くか選べる。削除のときは 3 つとも消す |
-| Mac（dmg） | `Matsuko Editor.app` のほかに、`Scenario Writer.app` と `Yahibo Portal.app` を入れる。2 つは小さな起動用のアプリで、`Matsuko Editor.app` を引数つきで開く |
+| Mac（dmg） | `Matsuko Editor.app` のほかに、`Scenario Writer.app` と `Yahibo Studio Portal.app` を入れる。2 つは小さな起動用のアプリで、`Matsuko Editor.app` を引数つきで開く |
 | Linux（deb） | 3 つの `.desktop`（アプリの一覧に出る項目）を入れる |
 | Linux（AppImage） | 1 つのファイルのまま。起動すると Portal が開き、そこからほかの 2 つを開く |
 
 - インストーラーの名前は今のまま（`Matsuko-Editor_X.Y.Z_…`）にして、今入れている人の自動更新が続くようにする。
 
-### Yahibo Portal
+### Yahibo Studio Portal
 
 - **ホーム**：Matsuko Editor・Scenario Writer を開くボタン、最近のプロジェクト、版と更新。
 - **更新**：3 つの版（同じ番号）、更新の確認・インストール。更新するときは、開いているアプリを閉じるよう知らせる。
@@ -93,10 +93,10 @@ Matsuko Editor のインストーラーで、次の 3 つを一度にインス�
 
 ## 段階 S2 でしたこと
 
-- Windows（`src-tauri/windows/hooks.nsh`）：スタートメニューとデスクトップに「Scenario Writer」「Yahibo Portal」のショートカット（`--app=…` 付き）を作る。自動更新で入れた人にも 1 回だけ作る（レジストリの `SuiteShortcuts` で覚える）。削除のときは消す。最後の画面で選ぶ形は、まだ作っていない（いつも作る）
-- Mac（`scripts/mac-suite.sh`、CI で tauri build のあと）：起動用の `Scenario Writer.app`・`Yahibo Portal.app`（中身は `src-tauri/macos/launcher.sh`）を作り、3 つを入れた dmg を create-dmg で作り直す。背景は `installer/dmg-background-suite.png`。起動用のアプリは、同じフォルダーの Matsuko Editor.app を `--app=…` で起動する。自動更新は Matsuko Editor.app だけを新しくする（起動用のアプリは変わらない）
+- Windows（`src-tauri/windows/hooks.nsh`）：スタートメニューとデスクトップに「Scenario Writer」「Yahibo Studio Portal」のショートカット（`--app=…` 付き）を作る。自動更新で入れた人にも 1 回だけ作る（レジストリの `SuiteShortcuts` で覚える）。削除のときは消す。最後の画面で選ぶ形は、まだ作っていない（いつも作る）
+- Mac（`scripts/mac-suite.sh`、CI で tauri build のあと）：起動用の `Scenario Writer.app`・`Yahibo Studio Portal.app`（中身は `src-tauri/macos/launcher.sh`）を作り、3 つを入れた dmg を create-dmg で作り直す。背景は `installer/dmg-background-suite.png`。起動用のアプリは、同じフォルダーの Matsuko Editor.app を `--app=…` で起動する。自動更新は Matsuko Editor.app だけを新しくする（起動用のアプリは変わらない）
 - Linux（deb）：`src-tauri/linux/matsuko-*.desktop` を `/usr/share/applications/` に入れる
-- Linux（AppImage）：引数がなければ Yahibo Portal を開く（`apps::at_start`）
+- Linux（AppImage）：引数がなければ Yahibo Studio Portal を開く（`apps::at_start`）
 - アイコンは、まだ 3 つとも Matsuko Editor のもの
 
 ## 段階 S3 でしたこと
@@ -111,14 +111,14 @@ Matsuko Editor のインストーラーで、次の 3 つを一度にインス�
 
 ## Windows で別々のアプリにする（S3 のあと）
 
-- インストーラーは 1 つのまま。同じプログラムを「Scenario Writer.exe」「Yahibo Portal.exe」の名前でも置く（windows/hooks.nsh）。
+- インストーラーは 1 つのまま。同じプログラムを「Scenario Writer.exe」「Yahibo Studio Portal.exe」の名前でも置く（windows/hooks.nsh）。
 - プログラムの名前から開くアプリを決める。それぞれ別のプロセスで動き、タスクバーも別になる（apps.rs）。ほかのアプリを開くときは、そのプログラムを起動する。
-- スタートメニューは「Matsuko Editor」フォルダに 3 つ。Windows の「アプリ」の一覧にも 3 つ並ぶ。Scenario Writer・Yahibo Portal を一覧から削除すると、そのアプリだけが消え、次の更新でも作り直さない。
-- アイコンは仮：Scenario Writer は白の地に黒の S、Yahibo Portal は紫の地に白の P（icons/scenario・icons/portal）。Mac の起動用アプリ・Linux の .desktop・窓のアイコンにも使う。
+- スタートメニューは「Matsuko Editor」フォルダに 3 つ。Windows の「アプリ」の一覧にも 3 つ並ぶ。Scenario Writer・Yahibo Studio Portal を一覧から削除すると、そのアプリだけが消え、次の更新でも作り直さない。
+- アイコンは仮：Scenario Writer は白の地に黒の S、Yahibo Studio Portal は紫の地に白の P（icons/scenario・icons/portal）。Mac の起動用アプリ・Linux の .desktop・窓のアイコンにも使う。
 - Mac・Linux は今までどおり、Matsuko Editor のプロセスに同居する。
 
 ## まだ決めていないこと
 
-- アイコン：Scenario Writer と Yahibo Portal のアイコン（イメージ図では仮の形）。
+- アイコン：Scenario Writer と Yahibo Studio Portal のアイコン（イメージ図では仮の形）。
 - Portal を「起動したときに開く」の初期値（案：オフ。Matsuko Editor を開く人が多いため）。
 - サーバーのアドレス：Portal に最初から入れておくか（案：今の Cloudflare Pages のアドレスを最初から入れ、変えられるようにする）。

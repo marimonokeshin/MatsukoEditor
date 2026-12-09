@@ -159,7 +159,7 @@ export function watchPackageProgress(){if(!HOST||!HOST.project.onPackageProgress
   progressSet(p.total?p.done/p.total:1,p.name?p.name+'（'+bytes(p.done)+'／'+bytes(p.total)+'）':'仕上げています…');});}
 /** OS から開くように頼まれた .matsuko があれば開く（あれば true） */
 export function openPending(){return HOST.project.takePending().then(function(p){if(p){unpackProject(p);return true;}
-  /* Yahibo Portal の「最近のプロジェクト」から開くように頼まれたとき */
+  /* Yahibo Studio Portal の「最近のプロジェクト」から開くように頼まれたとき */
   return HOST.project.takePortal().then(function(dir){if(!dir)return false;if(HOST.project.current&&HOST.project.current.dir===dir)return true;openProject(function(){return HOST.project.openRecent(dir);});return true;});}).catch(function(){return false;});}
 
 /* ---------- 閉じるとき：プロジェクトファイルに保存していない変更があれば聞く ----------
