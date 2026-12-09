@@ -148,6 +148,12 @@ function dialog(): string {
     '<div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button><button class="b pri"' + (st.busy ? ' disabled' : '') + '>' + (isNew ? '作成' : '参加する') + '</button></div></form></div>';
 }
 
+/* PWA：ブラウザがインストールできると知らせたら「インストール」を出す（インストールしたあとや、アプリとして開いているときは出ない） */
+type InstallEv = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+let INST: InstallEv | null = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INST = e as InstallEv; render(); });
+addEventListener('appinstalled', () => { INST = null; render(); });
+
 function render(): void {
   const app = document.getElementById('app') as HTMLElement;
   const had = document.activeElement?.id === 'q';
@@ -155,7 +161,7 @@ function render(): void {
   const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : projects();
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio Portal</span></div><label class="srch">' + ICON.search +
-    '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + account() + '</div></header>' +
+    '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="b" data-a="install">インストール</button>' : '') + account() + '</div></header>' +
     '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') +
     '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog();
@@ -195,6 +201,7 @@ document.addEventListener('click', (e) => {
   const a = (t.closest('[data-a]') as HTMLElement | null)?.dataset.a;
   if (a === 'new' || a === 'join') openDlg(a);
   else if (a === 'cancel') { st.dlg = ''; render(); }
+  else if (a === 'install' && INST) { const ev = INST; INST = null; render(); ev.prompt().catch(() => null); }
   else if (a === 'login') location.href = SW + '?login=1&ret=' + encodeURIComponent(location.pathname);
   else if (a === 'logout') {
     api('logout', {}).catch(() => null).then(() => {
