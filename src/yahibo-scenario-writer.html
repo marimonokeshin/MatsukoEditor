@@ -428,14 +428,14 @@ function genCode(){var c='ABCDEFGHJKMNPQRSTVWXYZ23456789',a=new Uint8Array(6),s=
 function secVal(k){return k==='plan'?S.plan:k==='scenes'?S.scenes.map(function(x){var c=Object.assign({},x);delete c.img;return c;}):k==='cards'?S.cards.map(function(c){var o=Object.assign({},c);delete o.img;return o;}):k==='rows'?S.rows:k==='cast'?S.cast:S.memos;}
 function secSet(k,v){if(k==='plan')S.plan=v;else if(k==='scenes'){v.forEach(function(x){delete x.img;});S.scenes=v;if(S.sel>=S.scenes.length)S.sel=0;}else if(k==='cards'){var oc={};S.cards.forEach(function(c){oc[c.id]=c;});S.cards=v.map(function(c){c.img=oc[c.id]?oc[c.id].img:'';return c;});}else if(k==='rows')S.rows=v;else if(k==='cast')S.cast=Array.isArray(v)?v:[];else S.memos=v;}
 function logIt(k){var t=Date.now();logIt.t=logIt.t||{};if(logIt.t[k]&&t-logIt.t[k]<15000)return;logIt.t[k]=t;CB.db.collection('log').add({uid:CB.me.uid,name:CB.me.name,sec:SEC[k],ts:t,msg:SEC[k]+'を編集'}).catch(function(){});}
-function syncPush(){if(window.YSWC&&YSWC.active()){YSWC.push();syncD1(D1ONLY);return;}syncD1();}
-/* 同時編集（Yjs）に入っていない部分：同時編集のあいだも、D1 で共有する */
-var D1ONLY=['cast'];
+function syncPush(){if(window.YSWC&&YSWC.active()){YSWC.push();if(!castInY())syncD1(['cast']);return;}syncD1();}
+/* キャストが同時編集（Yjs）に入っているか（collab.js が新しいときだけ）。入っていなければ、同時編集のあいだも D1 で共有する */
+function castInY(){return !!(window.YSWC&&YSWC.secs&&YSWC.secs.indexOf('cast')>=0);}
 function syncD1(only){if(!CB.on||!CB.ready)return;(only||Object.keys(SEC)).forEach(function(k){var j=JSON.stringify(secVal(k));if(CB.last[k]===j||!canSec(k))return;CB.last[k]=j;CB.db.doc('sections/'+k).set({j:j,by:CB.me.uid,ts:Date.now()}).catch(function(){toast('共有に失敗しました');});logIt(k);});}
 function softRender(){var a=document.activeElement,v=document.getElementById('view');if(a&&v.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){CB.defer=true;return;}CB.defer=false;render();}
 document.addEventListener('focusout',function(){if(CB.defer)setTimeout(softRender,60);});
 function subscribe(){var d=CB.db,keys=Object.keys(SEC);
-keys.forEach(function(k){d.doc('sections/'+k).onSnapshot(function(s){CB.got[k]=1;if(s.exists&&!(window.YSWC&&YSWC.active()&&D1ONLY.indexOf(k)<0)){var j=s.data().j;if(j!==CB.last[k]){try{var v=JSON.parse(j);CB.last[k]=j;secSet(k,v);softRender();}catch(x){}}}if(!CB.ready&&keys.every(function(q){return CB.got[q];})){CB.ready=true;syncPush();}});});
+keys.forEach(function(k){d.doc('sections/'+k).onSnapshot(function(s){CB.got[k]=1;CB.ex=CB.ex||{};CB.ex[k]=s.exists;if(s.exists&&(!(window.YSWC&&YSWC.active())||(k==='cast'&&(!castInY()||!S.cast.length)))){var j=s.data().j;if(j!==CB.last[k]){try{var v=JSON.parse(j);CB.last[k]=j;secSet(k,v);softRender();}catch(x){}}}if(!CB.ready&&keys.every(function(q){return CB.got[q];})){/* キャスト：サーバーにまだ何もない新しいプロジェクトのときだけ、手元のキャストを使う（ほかのプロジェクトのキャストを入れない） */if(CB.castKeep&&!S.cast.length&&!keys.some(function(q){return CB.ex[q];}))S.cast=CB.castKeep;CB.castKeep=null;CB.ready=true;syncPush();}});});
 d.collection('members').onSnapshot(function(q){CB.mem={};q.docs.forEach(function(s){CB.mem[s.id]=s.data();});CB.me=CB.mem[CB.pid]||(CB.guest?{uid:'-',name:'ゲスト',roles:['閲覧者']}:{uid:'-',name:'（削除済み）',roles:['閲覧者']});if(window.YSWC)YSWC.me();head();softRender();});
 d.collection('log').orderBy('ts','desc').limit(40).onSnapshot(function(q){CB.logs=q.docs.map(function(s){return s.data();});if(S.view==='hist')softRender();});
 d.doc('meta/project').onSnapshot(function(s){if(s.exists){CB.code=s.data().code;CB.view=s.data().view||'';if(S.view==='members')softRender();}});
@@ -481,7 +481,7 @@ else if(d.vcopy!==undefined){var i=document.getElementById('vlink');if(i){(navig
 else if(d.vrenew!==undefined&&hasR('管理者'))YSW.api('share',{on:true,renew:true}).then(function(j){CB.view=j.view||'';render();toast('閲覧リンクを再発行しました');},function(){toast('変更できませんでした');});});
 document.addEventListener('change',function(ev){if(ev.target.dataset.share===undefined||!window.YSW||!hasR('管理者'))return;YSW.api('share',{on:ev.target.checked}).then(function(j){CB.view=j.view||'';render();},function(){toast('変更できませんでした');render();});});
 function join(roles,name){var rec={uid:newUid(),name:name,roles:roles,joined:Date.now()};return CB.db.doc('members/'+CB.pid).set(rec).then(function(){CB.mem[CB.pid]=rec;CB.me=rec;});}
-function go(){CB.on=true;subscribe();head();render();toast(CB.guest?'閲覧のみで開きました':'共同作業モードで接続しました');if(window.YSWC)YSWC.start();thumbQueue();}
+function go(){CB.on=true;CB.castKeep=S.cast;S.cast=[];subscribe();head();render();toast(CB.guest?'閲覧のみで開きました':'共同作業モードで接続しました');if(window.YSWC)YSWC.start();thumbQueue();}
 /* プロジェクトの一覧（Yahibo Studio Portal）のサムネイル：絵コンテの最初の画像か、企画書と台本の頭。変わったら送る（閲覧者だけの人・ゲストは送らない） */
 var TH={t:0};
 function thumbSig(){var c=S.cards.find(function(c){return c.img;}),P=S.plan||{};return JSON.stringify([P.title,P.theme,P.len,P.target,P.over,S.rows.slice(0,8).map(function(r){return [r.tm,r.vi,r.bd];}),c?c.id+':'+c.img.length:'']);}
