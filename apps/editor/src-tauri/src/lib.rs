@@ -13,6 +13,7 @@ mod aicache;
 mod apps;
 mod asr;
 mod audio;
+mod cloud;
 mod color;
 mod commands;
 mod dfn;
@@ -169,6 +170,7 @@ pub fn run() {
             project::project_save,
             package::project_pack,
             package::project_unpack,
+            cloud::cloud_folders,
             package::project_take_pending,
             media::media_pick,
             media::media_probe,

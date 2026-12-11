@@ -17,11 +17,11 @@ import { A, btn, h, ic } from './util';
 export var PREF_DEV = {
   lang: 'ja',
   outDev: '', buf: 0, inDev: '', recOfs: 0, recGain: 0,
-  gl: true, hwdec: false, enc: '', thr: 0,
+  gl: true, hwdec: false, enc: '', thr: 0, cloud: '',
   plug: { vst3: true, clap: true, scan: false, dirs: [], off: [], list: null, at: 0 }
 };
 /** 画面だけで持つもの：機器の一覧、エンコーダー、GPU の名前、標準のフォルダー、探している途中か、キャッシュ */
-var D = { devs: null, outs: null, enc: null, gpu: null, dirs: null, scanning: false, cache: null, blocked: null };
+var D = { devs: null, outs: null, enc: null, gpu: null, dirs: null, scanning: false, cache: null, blocked: null, clouds: null };
 
 /** 読み込んだ環境設定（pf）から、足した項目を型を見て取り込む */
 export function loadDevPref(pf) {
@@ -48,7 +48,7 @@ function size(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? (
 /* ---------------- デスクトップ版の Rust へ ---------------- */
 export function pushHost() {
   if (!HOST || !HOST.sys) return;
-  HOST.sys.set({ out_dev: PREF.outDev || '', buffer: PREF.buf | 0, hwdec: !!PREF.hwdec, encoder: PREF.enc || '', threads: PREF.thr | 0 }).catch(function () {});
+  HOST.sys.set({ out_dev: PREF.outDev || '', buffer: PREF.buf | 0, hwdec: !!PREF.hwdec, encoder: PREF.enc || '', threads: PREF.thr | 0, cloud: PREF.cloud || '' }).catch(function () {});
 }
 function applyAll() {
   REC_PREF.dev = PREF.inDev || ''; REC_PREF.ofs = (PREF.recOfs || 0) / 1000; setRecGain(PREF.recGain || 0);
@@ -192,16 +192,33 @@ function cacheTab() {
     (pcm ? prefRow('場所', '<span class="pdpath pdval" title="' + h(pcm.path) + '">' + h(pcm.path) + '</span>') : '');
 }
 
+/* ---------------- クラウド（docs/cloud-storage-plan.md の段階 1） ---------------- */
+var CLOUD_ICON = { onedrive: 'OneDrive', gdrive: 'Google ドライブ', icloud: 'iCloud Drive', dropbox: 'Dropbox' };
+function cloudTab() {
+  if (!D.clouds) { D.clouds = 'busy'; HOST.sys.cloudFolders().then(function (L) { D.clouds = L || []; again(); }, function () { D.clouds = []; again(); }); }
+  var L = Array.isArray(D.clouds) ? D.clouds : [], cur = PREF.cloud || '';
+  var opts = [['', '使わない']].concat(L.map(function (f) { return [f.path, f.name]; }));
+  if (cur && !L.some(function (f) { return f.path === cur; })) opts.push([cur, cur.split(/[\\/]/).filter(Boolean).pop() || cur]);
+  var sep = cur.indexOf('\\') >= 0 ? '\\' : '/', dest = cur ? cur.replace(/[\\/]+$/, '') + sep + 'Matsuko Editor' : '';
+  return '<h3>クラウド</h3>' +
+    prefRow('保存先', row(sel('pdCloud', opts, cur, 220, 'クラウドの保存先') + btn('フォルダーを選ぶ…', 'pdCloudPick', '', 's'))) +
+    (cur ? prefRow('保存する場所', '<span class="pdpath pdval" title="' + h(dest) + '">' + h(dest) + '</span>') : '') +
+    prefRow('見つかったフォルダー', D.clouds === 'busy' ? '<span class="mu">調べています…</span>' :
+      L.length ? '<span class="pdclouds">' + L.map(function (f) { return '<span class="pdcloud" title="' + h(f.path) + '"><b>' + h(CLOUD_ICON[f.service] || f.service) + '</b>' + h(f.path) + '</span>'; }).join('') + '</span>' :
+      '<span class="mu">なし</span>');
+}
+
 /** 環境設定のページ（prefs.ts の renderPrefs から） */
 export function devTab(t) {
   if (t === 'audio') return audioTab();
   if (t === 'video') return videoTab();
   if (t === 'plugins' && HOST) return plugTab();
   if (t === 'cache' && HOST) return cacheTab();
+  if (t === 'cloud' && HOST) return cloudTab();
   return null;
 }
 /** 左の分類（一般・タイムラインの後ろ） */
-export function devNav() { return [['audio', 'オーディオ'], ['video', 'ビデオと GPU']].concat(HOST ? [['plugins', 'プラグイン'], ['cache', 'キャッシュ']] : []); }
+export function devNav() { return [['audio', 'オーディオ'], ['video', 'ビデオと GPU']].concat(HOST ? [['plugins', 'プラグイン'], ['cache', 'キャッシュ'], ['cloud', 'クラウド']] : []); }
 /** 一般のページの「言語」 */
 export function langRow() { return prefRow('言語', '<span data-noi18n>' + sel('pdLang', LANGS.map(function (x) { var c = x[2] ? coverage(x[2]) : null; return [x[0], x[1] + (c && c.done < c.total ? '（' + Math.floor(c.done / Math.max(1, c.total) * 100) + '%）' : '')]; }), PREF.lang, 160, '言語') + '</span>'); }
 
@@ -224,6 +241,7 @@ function onChange(e) {
   else if (k === 'pdHw') { PREF.hwdec = t.checked; savePref(); pushHost(); }
   else if (k === 'pdThr') { PREF.thr = +v || 0; savePref(); pushHost(); }
   else if (k === 'pdEnc') { PREF.enc = v; savePref(); pushHost(); }
+  else if (k === 'pdCloud') { PREF.cloud = v; savePref(); pushHost(); again(); }
   else if (k === 'pdLang') { PREF.lang = v; savePref(); location.reload(); }
   else if (k === 'pdPlugF') { PREF.plug[t.dataset.v] = t.checked; savePref(); again(); }
   else if (k === 'pdPlugScan') { PREF.plug.scan = t.checked; savePref(); }
@@ -248,6 +266,9 @@ export function init() {
         if (!p) return; if (PREF.plug.dirs.indexOf(p) >= 0 || (D.dirs || []).indexOf(p) >= 0) { toast('このフォルダーは追加してあります'); return; }
         PREF.plug.dirs.push(p); savePref(); again();
       });
+    },
+    pdCloudPick: function () {
+      HOST.sys.pickFolder('クラウドの保存先').then(function (p) { if (!p) return; PREF.cloud = p; savePref(); pushHost(); again(); toast('保存先を「' + p + '」にしました'); });
     },
     pdDirDel: function (v) { PREF.plug.dirs.splice(+v, 1); savePref(); again(); },
     pdUnblock: function (p) { HOST.sys.plugUnblock(p).then(function () { D.blocked = null; again(); }); },

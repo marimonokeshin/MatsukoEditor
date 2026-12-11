@@ -236,7 +236,7 @@ pub async fn project_pack(
     }
     let name = safe(&project_name(&cur.dir, Some(&project)));
     let a = app.clone();
-    let start = cur.dir.parent().map(Path::to_path_buf);
+    let start = crate::cloud::start_dir().or_else(|| cur.dir.parent().map(Path::to_path_buf));
     let picked = tauri::async_runtime::spawn_blocking(move || {
         let mut d = a
             .dialog()
@@ -309,7 +309,7 @@ pub fn pack(dir: &Path, project: Value, dest: &Path, pr: &mut Progress) -> Resul
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let doc = json!({"meta": {"app": "Matsuko Editor", "format": FORMAT, "saved": saved, "files": files}, "project": p});
-    let tmp = dest.with_extension(format!("{EXT}.part"));
+    let tmp = tmp_path(dest);
     let res = (|| -> Result<(), String> {
         let f = File::create(&tmp).map_err(err("ファイルを作れませんでした"))?;
         let mut zw = ZipWriter::new(io::BufWriter::new(f));
@@ -350,7 +350,38 @@ pub fn pack(dir: &Path, project: Value, dest: &Path, pr: &mut Progress) -> Resul
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
-    std::fs::rename(&tmp, dest).map_err(err("保存できませんでした"))
+    replace_file(&tmp, dest)
+}
+
+/// 書きかけのファイルの名前：同じフォルダーの「~$名前.tmp」。
+/// 同期のアプリ（OneDrive・Dropbox など）は「~$」で始まるファイルを送らないので、書きかけが同期されない
+pub fn tmp_path(dest: &Path) -> PathBuf {
+    let name = dest
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| format!("project.{EXT}"));
+    dest.with_file_name(format!("~${name}.tmp"))
+}
+
+/// 書き終えたファイルを、保存先に置き換える。同期のアプリが保存先を読んでいる間は
+/// 置き換えられないことがあるので、少し待って何度か試す。だめなら書きかけを消す
+fn replace_file(tmp: &Path, dest: &Path) -> Result<(), String> {
+    if let Ok(f) = File::open(tmp) {
+        let _ = f.sync_all();
+    }
+    let mut last = None;
+    for i in 0..6 {
+        match std::fs::rename(tmp, dest) {
+            Ok(()) => return Ok(()),
+            Err(e) => last = Some(e),
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150 * (i + 1)));
+    }
+    let _ = std::fs::remove_file(tmp);
+    Err(format!(
+        "保存できませんでした：{}",
+        last.map(|e| e.to_string()).unwrap_or_default()
+    ))
 }
 
 /// クリップが使っている人物のマスクのファイルの名前
@@ -386,12 +417,17 @@ pub async fn project_unpack(
         Some(p) => PathBuf::from(p),
         None => {
             let a = app.clone();
+            let start = crate::cloud::start_dir();
             let picked = tauri::async_runtime::spawn_blocking(move || {
-                a.dialog()
+                let mut d = a
+                    .dialog()
                     .file()
                     .set_title("プロジェクトファイルを開く")
-                    .add_filter("Matsuko Editor のプロジェクト", &[EXT, "zip"])
-                    .blocking_pick_file()
+                    .add_filter("Matsuko Editor のプロジェクト", &[EXT, "zip"]);
+                if let Some(s) = start {
+                    d = d.set_directory(s);
+                }
+                d.blocking_pick_file()
             })
             .await
             .map_err(err("ダイアログを開けませんでした"))?;
@@ -540,6 +576,23 @@ pub fn unpack(file: &Path, parent: &Path, pr: &mut Progress) -> Result<PathBuf, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tmp_is_hidden_from_sync() {
+        let t = tmp_path(Path::new("/x/My Project.matsuko"));
+        assert_eq!(t, Path::new("/x/~$My Project.matsuko.tmp"));
+        // 書いて置き換える：書きかけは残らない
+        let d = std::env::temp_dir().join(format!("mtk-rep-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let dest = d.join("a.matsuko");
+        std::fs::write(&dest, b"old").unwrap();
+        let tmp = tmp_path(&dest);
+        std::fs::write(&tmp, b"new").unwrap();
+        replace_file(&tmp, &dest).unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), b"new");
+        assert!(!tmp.exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn pack_and_unpack_round_trip() {

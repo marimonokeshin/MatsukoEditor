@@ -355,6 +355,9 @@ kbd{display:inline-block;padding:1px 6px;border:1px solid var(--bd);border-botto
 .pdrow{display:flex;align-items:center;gap:8px;min-height:34px;padding:2px 6px 2px 10px;border-top:1px solid var(--dv)}.pdrow:first-child{border-top:0}
 .pdpath{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .pdval{display:block;max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdclouds{display:flex;flex-direction:column;gap:4px;align-items:flex-end;max-width:380px}
+.pdcloud{display:block;max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--mu)}
+.pdcloud b{font-weight:600;color:var(--tx);margin-right:8px}
 .pdtag{font-size:11px;padding:1px 8px;border-radius:9px;background:var(--bg3);color:var(--tx2)}
 .pdtab{border:1px solid var(--dv);border-radius:4px;margin-top:6px}
 .pdtr{display:grid;grid-template-columns:44px 1fr 70px 150px;align-items:center;min-height:32px;padding:0 10px;border-top:1px solid var(--dv)}.pdtr:first-child{border-top:0}
@@ -15878,7 +15881,7 @@ function init$p() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.33.0（ブラウザ版）"], ["更新日時", "2026/12/11 19:05"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.34.0（ブラウザ版）"], ["更新日時", "2026/12/11 20:05"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -16133,9 +16136,10 @@ var PREF_DEV = {
   hwdec: false,
   enc: "",
   thr: 0,
+  cloud: "",
   plug: { vst3: true, clap: true, scan: false, dirs: [], off: [], list: null, at: 0 }
 };
-var D = { devs: null, outs: null, enc: null, gpu: null, dirs: null, scanning: false, cache: null, blocked: null };
+var D = { devs: null, outs: null, enc: null, gpu: null, dirs: null, scanning: false, cache: null, blocked: null, clouds: null };
 function loadDevPref(pf) {
   Object.keys(PREF_DEV).forEach(function(k) {
     var d = PREF_DEV[k];
@@ -16177,7 +16181,7 @@ function size(b) {
 }
 function pushHost() {
   if (!HOST || !HOST.sys) return;
-  HOST.sys.set({ out_dev: PREF.outDev || "", buffer: PREF.buf | 0, hwdec: !!PREF.hwdec, encoder: PREF.enc || "", threads: PREF.thr | 0 }).catch(function() {
+  HOST.sys.set({ out_dev: PREF.outDev || "", buffer: PREF.buf | 0, hwdec: !!PREF.hwdec, encoder: PREF.enc || "", threads: PREF.thr | 0, cloud: PREF.cloud || "" }).catch(function() {
   });
 }
 function applyAll() {
@@ -16415,15 +16419,40 @@ function cacheTab() {
   })[0];
   return "<h3>キャッシュ</h3>" + prefRow("音声のキャッシュ", row$2('<span class="mu">' + (pcm ? size(pcm.bytes) : D.cache === "busy" ? "調べています…" : "—") + "</span>" + btn("削除", "pdCacheDel", "pcm", "s"))) + (pcm ? prefRow("場所", '<span class="pdpath pdval" title="' + h(pcm.path) + '">' + h(pcm.path) + "</span>") : "");
 }
+var CLOUD_ICON = { onedrive: "OneDrive", gdrive: "Google ドライブ", icloud: "iCloud Drive", dropbox: "Dropbox" };
+function cloudTab() {
+  if (!D.clouds) {
+    D.clouds = "busy";
+    HOST.sys.cloudFolders().then(function(L2) {
+      D.clouds = L2 || [];
+      again();
+    }, function() {
+      D.clouds = [];
+      again();
+    });
+  }
+  var L = Array.isArray(D.clouds) ? D.clouds : [], cur = PREF.cloud || "";
+  var opts = [["", "使わない"]].concat(L.map(function(f) {
+    return [f.path, f.name];
+  }));
+  if (cur && !L.some(function(f) {
+    return f.path === cur;
+  })) opts.push([cur, cur.split(/[\\/]/).filter(Boolean).pop() || cur]);
+  var sep = cur.indexOf("\\") >= 0 ? "\\" : "/", dest = cur ? cur.replace(/[\\/]+$/, "") + sep + "Matsuko Editor" : "";
+  return "<h3>クラウド</h3>" + prefRow("保存先", row$2(sel$3("pdCloud", opts, cur, 220, "クラウドの保存先") + btn("フォルダーを選ぶ…", "pdCloudPick", "", "s"))) + (cur ? prefRow("保存する場所", '<span class="pdpath pdval" title="' + h(dest) + '">' + h(dest) + "</span>") : "") + prefRow("見つかったフォルダー", D.clouds === "busy" ? '<span class="mu">調べています…</span>' : L.length ? '<span class="pdclouds">' + L.map(function(f) {
+    return '<span class="pdcloud" title="' + h(f.path) + '"><b>' + h(CLOUD_ICON[f.service] || f.service) + "</b>" + h(f.path) + "</span>";
+  }).join("") + "</span>" : '<span class="mu">なし</span>');
+}
 function devTab(t) {
   if (t === "audio") return audioTab();
   if (t === "video") return videoTab();
   if (t === "plugins" && HOST) return plugTab();
   if (t === "cache" && HOST) return cacheTab();
+  if (t === "cloud" && HOST) return cloudTab();
   return null;
 }
 function devNav() {
-  return [["audio", "オーディオ"], ["video", "ビデオと GPU"]].concat(HOST ? [["plugins", "プラグイン"], ["cache", "キャッシュ"]] : []);
+  return [["audio", "オーディオ"], ["video", "ビデオと GPU"]].concat(HOST ? [["plugins", "プラグイン"], ["cache", "キャッシュ"], ["cloud", "クラウド"]] : []);
 }
 function langRow() {
   return prefRow("言語", "<span data-noi18n>" + sel$3("pdLang", LANGS$1.map(function(x) {
@@ -16487,6 +16516,11 @@ function onChange$4(e) {
     PREF.enc = v;
     savePref();
     pushHost();
+  } else if (k === "pdCloud") {
+    PREF.cloud = v;
+    savePref();
+    pushHost();
+    again();
   } else if (k === "pdLang") {
     PREF.lang = v;
     savePref();
@@ -16547,6 +16581,16 @@ function init$o() {
         PREF.plug.dirs.push(p);
         savePref();
         again();
+      });
+    },
+    pdCloudPick: function() {
+      HOST.sys.pickFolder("クラウドの保存先").then(function(p) {
+        if (!p) return;
+        PREF.cloud = p;
+        savePref();
+        pushHost();
+        again();
+        toast("保存先を「" + p + "」にしました");
       });
     },
     pdDirDel: function(v) {

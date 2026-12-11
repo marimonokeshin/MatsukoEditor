@@ -181,7 +181,9 @@ export interface Host {
   /** 環境設定（docs/prefs-plan.md）：音の機器、エンコーダー、プラグインのフォルダー、キャッシュ */
   sys: {
     /** 設定を渡す（out_dev：音を出す機器の名前・buffer：サンプル・hwdec・encoder・threads。空・0 で自動） */
-    set(opts: { out_dev: string; buffer: number; hwdec: boolean; encoder: string; threads: number }): Promise<void>;
+    set(opts: { out_dev: string; buffer: number; hwdec: boolean; encoder: string; threads: number; cloud: string }): Promise<void>;
+    /** この PC のクラウドの同期フォルダー（OneDrive・Google ドライブ・iCloud Drive・Dropbox） */
+    cloudFolders(): Promise<{ service: string; name: string; path: string }[]>;
     devices(): Promise<{ host: string; outputs: { name: string; default: boolean }[]; inputs: { name: string; default: boolean }[] }>;
     encoders(): Promise<string[]>;
     pickFolder(title: string): Promise<string | null>;
@@ -363,6 +365,7 @@ const host: Host = {
     devices: () => invoke('sys_devices'),
     encoders: () => invoke('sys_encoders'),
     pickFolder: (title) => invoke('sys_pick_folder', { title }),
+    cloudFolders: () => invoke('cloud_folders'),
     testTone: () => invoke('audio_test_tone'),
     pluginDirs: () => invoke('plugin_default_dirs'),
     pluginScan: (dirs) => invoke('plugin_scan', { dirs }),

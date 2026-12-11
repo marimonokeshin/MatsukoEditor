@@ -27,6 +27,8 @@ pub struct Opts {
     pub encoder: String,
     /// プロキシを作るときの FFmpeg のスレッド（0 で自動）
     pub threads: u32,
+    /// プロジェクトファイルの保存先にするクラウドの同期フォルダー（空で使わない。cloud.rs）
+    pub cloud: String,
 }
 
 static OPTS: Mutex<Opts> = Mutex::new(Opts {
@@ -35,6 +37,7 @@ static OPTS: Mutex<Opts> = Mutex::new(Opts {
     hwdec: false,
     encoder: String::new(),
     threads: 0,
+    cloud: String::new(),
 });
 
 /// いまの設定

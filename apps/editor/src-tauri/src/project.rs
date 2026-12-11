@@ -148,7 +148,7 @@ pub async fn project_create(
 /// 「開く」のダイアログでプロジェクトを選ぶ
 #[tauri::command]
 pub async fn project_open_dialog(app: AppHandle) -> Result<Option<Opened>, String> {
-    let start = default_parent(&app);
+    let start = crate::cloud::start_dir().unwrap_or_else(|| default_parent(&app));
     let a = app.clone();
     let picked = tauri::async_runtime::spawn_blocking(move || {
         let mut d = a

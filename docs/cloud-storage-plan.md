@@ -100,6 +100,19 @@ OneDrive・Google ドライブ（パソコン版）・iCloud Drive・Dropbox は
 - 実際の量は、Cloudflare のダッシュボード（Workers & Pages の「Metrics」、D1 の「Metrics」）か、`npx wrangler d1 info <データベースの名前>` で見られる。
 - 送るのを待っているあいだにほかの人の変更が届いても、まだ送っていない自分の変更で上書きしない（その部分は、自分の変更を送ったあとに揃う）。
 
+## 段階 1 の結果（済）
+
+- 環境設定に「クラウド」のページを足した（デスクトップ版だけ）。この PC の同期フォルダーを見つけて一覧にし、保存先に選べる。「フォルダーを選ぶ…」で、ほかのフォルダー（チームの共有フォルダー・NAS など）も選べる。「使わない」で今までどおり。
+- 見つける場所（`src-tauri/src/cloud.rs` の `detect`）：
+  - OneDrive：環境変数 `OneDrive`・`OneDriveConsumer`・`OneDriveCommercial`、`~/OneDrive`・`~/OneDrive - 会社名`、Mac の `~/Library/CloudStorage/OneDrive-*`
+  - Google ドライブ：Windows のドライブ（`G:\マイドライブ`・`G:\My Drive` など）、Mac の `~/Library/CloudStorage/GoogleDrive-*/My Drive`、`~/Google Drive`
+  - iCloud Drive：Mac の `~/Library/Mobile Documents/com~apple~CloudDocs`、Windows の `~/iCloudDrive`
+  - Dropbox：設定ファイル `info.json`（`%APPDATA%`・`%LOCALAPPDATA%`・`~/.dropbox`）に書いてある場所、Mac の `~/Library/CloudStorage/Dropbox*`、`~/Dropbox`
+- 保存先を選ぶと、プロジェクトファイル（.matsuko）の「名前を付けて保存」「開く」のダイアログが `<同期フォルダー>/Matsuko Editor` から始まる（なければ作る）。保存先は環境設定（`matsuko.pref` の `cloud`）に持ち、Rust には `settings_set` の `cloud` で渡す。
+- 保存は、同じフォルダーの `~$名前.matsuko.tmp` に書いてから置き換える。同期のアプリは `~$` で始まるファイルを送らないので、書きかけが同期されない。置き換えは、同期のアプリが読んでいて失敗したときに、少し待って 6 回まで試す。
+- 作り直せるもの（プロキシ・サムネイル・波形など）と作業用のフォルダーは、今までどおりアプリのデータの中（同期しない）。同期するのは .matsuko のファイルだけ。
+- まだ：本物の Windows・Mac で、4 つのサービスの同期フォルダーに保存して、別の PC で開くこと。
+
 ## 段階
 
 | 段階 | 内容 | 確かめること |
