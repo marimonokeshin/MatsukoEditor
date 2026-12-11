@@ -85,3 +85,8 @@ Google でログインするには、Google Cloud で OAuth のクライアン�
 1. 権限の形：A（共有フォルダー）でよいか。
 2. 最初に対応するクラウド：OneDrive と Google ドライブの両方でよいか。
 3. 新しいプロジェクトの保存先の初期値：このサーバーのままか、クラウドか。
+
+
+## 進み具合
+
+- 5-1（ブラウザ版の Matsuko Editor：Google ドライブに保存・開く）：済み。`apps/editor/src/ui/gdrive.ts`。画面・ロック・保存の確認は OneDrive（`onedrive.ts`）と同じものを使う。権限は `drive.file` だけ（このアプリが作ったファイルだけが見える）

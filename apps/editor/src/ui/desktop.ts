@@ -15,7 +15,7 @@ import { draw, go, head } from './render';
 import { resetProject, toast } from './menus';
 import { bytes, progressHide, progressOn, progressSet, progressShow } from './progressDlg';
 import { ACT } from './actions';
-import { odOn } from './onedrive';
+import { odOn, gdOn } from './onedrive';
 
 /* ================================================================
    デスクトップ版（Tauri）：window.MatsukoHost があるときだけ使う。
@@ -112,6 +112,7 @@ export function fileItems(){var o=[['新規プロジェクト…','new'],['プ�
   /* 保存：プロジェクトを素材ごと 1 つのファイル（.matsuko）に保存する（ブラウザ版は projectFile.ts、デスクトップ版は package.rs） */
   /* ブラウザ版（Yahibo Studio のサイト）：OneDrive に保存する・開く（onedrive.ts） */
   var od=odOn()?['-',['OneDrive に保存','odSave'],['OneDrive に別の名前で保存…','odSaveAs'],['OneDrive から開く…','odOpen']]:[];
+  if(gdOn())od=od.concat(['-',['Google ドライブに保存','gdSave'],['Google ドライブに別の名前で保存…','gdSaveAs'],['Google ドライブから開く…','gdOpen']]);
   return o.concat(['-',['サンプルプロジェクトを開く…','sample'],'-',['素材を読み込む…','imp'],'-',['保存','save'],['名前を付けて保存…','saveAs']],od,['-',['書き出し…','go:export'],['現在のフレームを画像で書き出す…','frameOut'],'-',['環境設定…','prefs']]);}
 /* ほかのモジュールから置き換えるための関数 */
 export function setJOBS(v){JOBS=v;}

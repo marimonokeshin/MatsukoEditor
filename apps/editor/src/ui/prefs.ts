@@ -7,7 +7,7 @@ import { A, btn, h } from './util';
 import { closeMenu, toast } from './menus';
 import { KB, KEYMAP, MOUSE, keyLabel, saveKeys } from './keys';
 import { devNav, devTab, langRow, loadDevPref } from './prefsDev';
-import { odOn, odPrefs } from './onedrive';
+import { odOn, gdOn, odPrefs } from './onedrive';
 
 /* ---------- 環境設定（ファイル → 環境設定） ---------- */
 export var PREF;
@@ -35,7 +35,7 @@ export function renderPrefs(){var d=document.getElementById('dlg'),t=S.ptab,body
     '<div class="pgrp">マウス操作（変更できません）</div>'+MOUSE.map(function(m){return '<div class="krow"><span>'+h(m[1])+'</span><span><kbd>'+h(m[0])+'</kbd></span><span></span></div>';}).join('')+
     '<div class="row" style="justify-content:flex-end;margin-top:12px">'+btn('すべて初期設定に戻す','kResetAll','','s')+'</div>';}
   d.innerHTML='<div class="dlg prefs" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="ph2"><h2 id="dlgT">環境設定</h2>'+btn('閉じる','dlgNo','','s')+'</div><div class="pbody"><nav class="pnav" aria-label="設定の分類">'+
-    [['general','一般'],['timeline','タイムライン']].concat(devNav(),odOn()?[['cloud','クラウド']]:[],[['keys','ショートカット']],aiHost()?[['ai','AI 機能']]:[]).map(function(x){return '<button'+(t===x[0]?' aria-current="true"':'')+A('ptab',x[0])+'>'+x[1]+'</button>';}).join('')+'</nav><div class="pcont">'+body+'</div></div></div>';
+    [['general','一般'],['timeline','タイムライン']].concat(devNav(),odOn()||gdOn()?[['cloud','クラウド']]:[],[['keys','ショートカット']],aiHost()?[['ai','AI 機能']]:[]).map(function(x){return '<button'+(t===x[0]?' aria-current="true"':'')+A('ptab',x[0])+'>'+x[1]+'</button>';}).join('')+'</nav><div class="pcont">'+body+'</div></div></div>';
   d.hidden=false;var sc=d.querySelector('.pcont');if(sc&&renderPrefs.st&&renderPrefs.tab===t)sc.scrollTop=renderPrefs.st;renderPrefs.tab=t;
   if(sc)sc.addEventListener('scroll',function(){renderPrefs.st=sc.scrollTop;});
   var fr=S.kFocus&&d.querySelector('[data-krow="'+S.kFocus+'"]');if(fr)fr.scrollIntoView({block:'nearest'});}

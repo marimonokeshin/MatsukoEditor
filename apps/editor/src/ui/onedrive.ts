@@ -8,6 +8,7 @@
    - 中身はデスクトップ版と同じプロジェクトファイル（.matsuko）。サーバー（D1）には何も置かない
    - ロックはデスクトップ版と同じ「名前.matsuko-lock」。版の確認は OneDrive の eTag（If-Match）
    - ログインの鍵はこのブラウザ（localStorage の matsuko.od）にだけ置く。「ログインの解除」で消す
+   - Google ドライブも同じ画面で使う（docs/account-plan.md の段階 5-1。中身は gdrive.ts）。PV が今使うクラウド
    ================================================================ */
 import { S } from './state';
 import { P } from './project';
@@ -17,6 +18,7 @@ import { toast } from './menus';
 import { btn, h } from './util';
 import { bytes, progressHide, progressSet, progressShow } from './progressDlg';
 import { buildProjectFile, openProjectBlob } from './projectFile';
+import { GD, gdInit } from './gdrive';
 
 var AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
 var GRAPH = 'https://graph.microsoft.com/v1.0';
@@ -30,7 +32,13 @@ var CHUNK = 320 * 1024 * 16; /* 5 MiB（320 KiB の倍数） */
 var RUN = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /** cfg：undefined まだ調べていない・null 使えない・{clientId} 使える */
-export var OD = { cfg: undefined, files: null, busy: false, link: null, acct: '' };
+export var OD = { cfg: undefined, files: null, busy: false, link: null, glink: null, acct: '' };
+/** 今使うクラウド：od（OneDrive）・gd（Google ドライブ） */
+var PV = 'od';
+function B() { return PV === 'gd' ? GD : ODB; }
+function NM() { return B().name; }
+/** 名前と助詞のあいだ：英字で終わる名前（OneDrive）だけ空ける */
+function J(n) { return /[A-Za-z]$/.test(n) ? n + ' ' : n; }
 
 function rnd(n) { var c = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(n), s = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) s += c[a[i] % c.length]; return s; }
 function b64u(buf) { var s = '', b = new Uint8Array(buf); for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -41,6 +49,7 @@ function redir() { return location.origin + '/scenario/'; }
 
 /** 使えるか（サイトの /editor/ で、ログインのアプリが決まっているとき） */
 export function odOn() { return !HOST && !!(OD.cfg && OD.cfg.clientId); }
+export function gdOn() { return !HOST && !!(OD.cfg && OD.cfg.googleId); }
 /** ログインしている人（なければ null） */
 export function odUser() { var t = load(); return t && t.rt ? { name: t.name || '', email: t.email || '' } : null; }
 
@@ -49,7 +58,7 @@ function check() {
   OD.cfg = null;
   if (!/^https:$/.test(location.protocol) || window.self !== window.top) return;
   fetch(location.origin + '/api/ping', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    if (j && j.clientId) { OD.cfg = { clientId: j.clientId }; afterCfg(); linked(); }
+    if (j && (j.clientId || j.googleId)) { OD.cfg = { clientId: j.clientId || '', googleId: j.googleId || '' }; gdInit(OD.cfg.googleId, redir); afterCfg(); linked(); }
   }).catch(function () { });
 }
 var afterCfg = function () { };
@@ -68,16 +77,17 @@ function acct(body) {
   return fetch(location.origin + '/api/account', o).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.account; }).catch(function () { return null; });
 }
 function linked() {
-  acct().then(function (a) { OD.link = a && a.cloud && a.cloud.onedrive ? a.cloud.onedrive.email || '' : null; OD.acct = a ? a.name || a.email || '' : ''; afterCfg(); });
+  acct().then(function (a) { var c = a && a.cloud || {}; OD.link = c.onedrive ? c.onedrive.email || '' : null; OD.glink = c.gdrive ? c.gdrive.email || '' : null; GD.hint = OD.glink; OD.acct = a ? a.name || a.email || '' : ''; afterCfg(); });
 }
 function linkNow() {
-  var u = odUser(); if (!u || !yahibo()) return;
-  if (OD.link === u.email) return;
-  acct({ cloud: { onedrive: { email: u.email } } }).then(function (a) { if (a) { OD.link = u.email; toast('Yahibo アカウントに OneDrive を紐づけました'); } });
+  var b = B(), u = b.user(), k = b.id === 'gd' ? 'gdrive' : 'onedrive', f = b.id === 'gd' ? 'glink' : 'link';
+  if (!u || !u.email || !yahibo() || OD[f] === u.email) return;
+  var c = {}; c[k] = { email: u.email };
+  acct({ cloud: c }).then(function (a) { if (a) { OD[f] = u.email; if (b.id === 'gd') GD.hint = u.email; toast('Yahibo アカウントに ' + J(b.name) + 'を紐づけました'); } });
 }
 
 /* ---------- ログイン（コードと PKCE。ポップアップ） ---------- */
-export function odLogin() {
+function odLoginRaw() {
   if (!odOn()) return Promise.reject(new Error('使えません'));
   var ver = rnd(64), st = 'od' + rnd(20);
   /* ポップアップは押した直後に開く（ブラウザが止めないように）。アドレスはあとで入れる */
@@ -102,7 +112,12 @@ export function odLogin() {
     });
   }).then(function (code) {
     return tokenReq({ grant_type: 'authorization_code', code: code, redirect_uri: redir(), code_verifier: ver });
-  }).then(function () { var u = odUser(); toast('OneDrive にログインしました' + (u && u.name ? '（' + u.name + '）' : '')); linkNow(); return u; });
+  }).then(function () { return odUser(); });
+}
+/** 今のクラウドにログインする */
+export function odLogin() {
+  var b = B();
+  return b.login().then(function (u) { toast(J(b.name) + 'にログインしました' + (u && u.name ? '（' + u.name + '）' : '')); linkNow(); return u; });
 }
 function tokenReq(p) {
   var body = new URLSearchParams(Object.assign({ client_id: OD.cfg.clientId, scope: SCOPE }, p));
@@ -121,7 +136,7 @@ function token() {
   return tokenReq({ grant_type: 'refresh_token', refresh_token: t.rt }).catch(function () { store(null); throw new Error('LOGIN'); });
 }
 /** ログインの解除：このブラウザの鍵を消す（使っているロックは先に手放す） */
-export function odLogout() { return release().then(function () { store(null); OD.files = null; S.od = null; toast('OneDrive のログインを解除しました'); }); }
+export function odLogout() { var b = B(); return release().then(function () { b.clear(); OD.files = null; if (S.od && S.od.pv === b.id) S.od = null; toast(J(b.name) + 'のログインを解除しました'); }); }
 
 /* ---------- Graph ---------- */
 function g(path, o) {
@@ -135,7 +150,7 @@ function itemPath(name) { return '/me/drive/root:/' + encodeURIComponent(DIR) + 
 function jsonOrThrow(r) { if (r.ok) return r.status === 204 ? null : r.json(); return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }); }
 
 /** 「Matsuko Editor」フォルダーのプロジェクトファイル（ロックの持ち主つき） */
-export function odList() {
+function odListRaw() {
   return g('/me/drive/root:/' + encodeURIComponent(DIR) + ':/children?$select=id,name,size,lastModifiedDateTime,eTag,file&$top=500').then(function (r) {
     if (r.status === 404) return { value: [] };
     return jsonOrThrow(r);
@@ -146,51 +161,62 @@ export function odList() {
     var L = all.filter(function (x) { return /\.matsuko$/i.test(x.name) && x.name.indexOf('~$') !== 0; });
     return Promise.all(L.map(function (x) {
       var lk = locks[x.name];
-      return (lk ? readLock(x.name) : Promise.resolve(null)).then(function (o) { return { id: x.id, name: x.name, size: x.size, mt: Date.parse(x.lastModifiedDateTime) || 0, eTag: x.eTag, lockedBy: other(o) }; });
+      return (lk ? odReadLock(x.name) : Promise.resolve(null)).then(function (o) { return { id: x.id, name: x.name, size: x.size, mt: Date.parse(x.lastModifiedDateTime) || 0, eTag: x.eTag, lockedBy: other(o, ODB) }; });
     })).then(function (v) { v.sort(function (a, b) { return b.mt - a.mt; }); return v; });
   });
 }
 
 /* ---------- ロック（デスクトップ版の pkglock.rs と同じ形） ---------- */
-function me() { var u = odUser() || {}; return { user: u.name || u.email || '', host: 'ブラウザ', run: RUN, app: 'Matsuko Editor' }; }
+function me(b) { var u = (b || B()).user() || {}; return { user: u.name || u.email || '', host: 'ブラウザ', run: RUN, app: 'Matsuko Editor' }; }
 /** ほかの人が使っているロックか（自分のもの・古いものは null） */
-export function other(o) {
+export function other(o, b) {
   if (!o) return null;
-  var m = me();
+  var m = me(b);
   if (o.run === m.run || (o.user === m.user && String(o.host).toLowerCase() === m.host.toLowerCase())) return null;
   if (now() - Math.max(o.beat || 0, o.since || 0) > STALE) return null;
   return o;
 }
-function readLock(name) {
+function odReadLock(name) {
   return g(itemPath(name + '-lock') + ':/content').then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; }).catch(function () { return null; });
 }
-function writeLock(name, since) {
-  var o = me(); o.since = since || now(); o.beat = now();
-  return g(itemPath(name + '-lock') + ':/content', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }).then(function () { return o; }).catch(function () { return null; });
+function odPutLock(name, o) { return g(itemPath(name + '-lock') + ':/content', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }); }
+function odDelLock(name) { return g(itemPath(name + '-lock'), { method: 'DELETE' }); }
+function odDelLockNow(name) {
+  var t = load(); if (!t || !t.at || t.exp <= now()) return;
+  try { fetch(GRAPH + itemPath(name + '-lock'), { method: 'DELETE', keepalive: true, headers: { Authorization: 'Bearer ' + t.at } }); } catch (e) { }
 }
-var LOCK = null, BEATT = 0; /* { name, since } */
+/** OneDrive の読み書き（Google ドライブは gdrive.ts の GD。どちらも同じ形） */
+var ODB = { id: 'od', name: 'OneDrive', on: odOn, user: odUser, ready: function () { return !!odUser(); }, login: odLoginRaw, clear: function () { store(null); },
+  list: function () { return odListRaw(); }, readLock: odReadLock, putLock: odPutLock, delLock: odDelLock, delLockNow: odDelLockNow,
+  upload: function (name, blob, eTag, force, onp) { return odUpload(name, blob, eTag, force, onp); }, download: function (id, onp) { return odDownload(id, onp); } };
+function writeLock(b, name, since) {
+  var o = me(b); o.since = since || now(); o.beat = now();
+  return b.putLock(name, o).then(function () { return o; }).catch(function () { return null; });
+}
+var LOCK = null, BEATT = 0; /* { b, name, since } */
 function take(name) {
-  var p = LOCK && LOCK.name !== name ? release() : Promise.resolve();
-  return p.then(function () { return writeLock(name, LOCK && LOCK.name === name ? LOCK.since : 0); }).then(function (o) {
+  var b = B(), same = LOCK && LOCK.b === b && LOCK.name === name;
+  var p = LOCK && !same ? release() : Promise.resolve();
+  return p.then(function () { return writeLock(b, name, same ? LOCK.since : 0); }).then(function (o) {
     if (!o) return;
-    LOCK = { name: name, since: o.since };
+    LOCK = { b: b, name: name, since: o.since };
     clearInterval(BEATT);
-    BEATT = setInterval(function () { if (!LOCK) return; readLock(LOCK.name).then(function (cur) { if (LOCK && !other(cur)) writeLock(LOCK.name, LOCK.since); }); }, BEAT);
+    BEATT = setInterval(function () { var L = LOCK; if (!L) return; L.b.readLock(L.name).then(function (cur) { if (LOCK === L && !other(cur, L.b)) writeLock(L.b, L.name, L.since); }); }, BEAT);
   });
 }
 function release() {
   clearInterval(BEATT);
   if (!LOCK) return Promise.resolve();
-  var name = LOCK.name; LOCK = null;
-  return readLock(name).then(function (cur) {
+  var b = LOCK.b, name = LOCK.name; LOCK = null;
+  return b.readLock(name).then(function (cur) {
     if (!cur || cur.run !== RUN) return;
-    return g(itemPath(name + '-lock'), { method: 'DELETE' });
+    return b.delLock(name);
   }).catch(function () { });
 }
 /* 閉じるとき：ロックを消す（keepalive で、ページが閉じても送る） */
 function releaseNow() {
-  var t = load(); if (!LOCK || !t || !t.at || t.exp <= now()) return;
-  try { fetch(GRAPH + itemPath(LOCK.name + '-lock'), { method: 'DELETE', keepalive: true, headers: { Authorization: 'Bearer ' + t.at } }); } catch (e) { }
+  if (!LOCK) return;
+  LOCK.b.delLockNow(LOCK.name);
   LOCK = null;
 }
 
@@ -230,7 +256,7 @@ export function odDownload(id, onp) {
 /** 開いているプロジェクトの OneDrive のファイル（ほかのプロジェクトに切り替えたら null） */
 function cur() { if (S.od && S.od.p !== P) { S.od = null; release(); } return S.od || null; }
 function fname() { return (cur() && cur().name) || ((projName() || '無題のプロジェクト').replace(/[\\/:*?"<>|]/g, '_').trim() || 'project') + EXT; }
-function needLogin(fn) { if (odUser()) return fn(); return odLogin().then(fn, function (e) { if (e && e.message !== 'cancel' && e.message !== 'popup') toast('ログインできませんでした：' + e.message); }); }
+function needLogin(fn) { if (B().ready()) return fn(); return odLogin().then(fn, function (e) { if (e && e.message !== 'cancel' && e.message !== 'popup') toast('ログインできませんでした：' + e.message); }); }
 function dlg(title, body, btns, w) {
   var d = document.getElementById('dlg');
   d.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" style="width:' + (w || 480) + 'px"><h2 id="dlgT">' + title + '</h2>' + body + '<div class="row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap">' + btns + '</div></div>';
@@ -245,30 +271,32 @@ export function odSave(asNew, force, nameIn) {
   return needLogin(function () {
     if (cur() && cur().ro && !asNew && !force) { roDlg(); return; }
     if (asNew && !nameIn) { nameDlg(); return; }
-    var name = nameIn || fname(), c = cur(), eTag = !asNew && c && c.name === name ? c.eTag : null;
-    progressShow('OneDrive に保存しています', name); progressSet(null);
+    var b = B(), c0 = cur(), c = c0 && c0.pv === b.id ? c0 : null, name = nameIn || fname(), eTag = !asNew && c && c.name === name ? c.eTag : null;
+    progressShow(J(b.name) + 'に保存しています', name); progressSet(null);
     return buildProjectFile().then(function (r) {
       progressSet(0, 'アップロードしています…');
-      return odUpload(name, r.blob, eTag, force, function (d, t) { progressSet(t ? d / t : null, 'アップロードしています…（' + bytes(d) + '／' + bytes(t) + '）'); });
+      return b.upload(name, r.blob, eTag, force, function (d, t) { progressSet(t ? d / t : null, 'アップロードしています…（' + bytes(d) + '／' + bytes(t) + '）'); });
     }).then(function (it) {
       progressHide();
-      S.od = { id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P };
+      S.od = { pv: b.id, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P };
       take(it.name);
-      toast('OneDrive の「' + DIR + '」に「' + it.name + '」を保存しました');
+      toast(J(b.name) + 'の「' + DIR + '」に「' + it.name + '」を保存しました');
     }).catch(function (e) {
       progressHide(); var m = String(e && e.message || e);
       if (m === 'CHANGED') changedDlg();
       else if (m === 'EXISTS') existsDlg(name);
-      else if (m === 'LOGIN') toast('もう一度 OneDrive にログインしてください');
+      else if (m === 'LOGIN') toast('もう一度 ' + J(b.name) + 'にログインしてください');
       else toast('保存できませんでした：' + m);
     });
   });
 }
-function roDlg() { dlg('読み取り専用で開いています', '<p>「' + h(cur().name) + '」は ' + h(who(cur().ro)) + ' が編集中のため、上書き保存できません。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('別の名前で保存', 'odSaveAs', '', 'pri')); }
-function changedDlg() { dlg('ほかの場所で保存されています', '<p>「' + h(fname()) + '」は、開いたあとにほかの PC・ブラウザで保存されています。上書きすると、その変更は消えます。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('上書きする', 'odForce', '', 'sec') + btn('別の名前で保存', 'odSaveAs', '', 'pri')); }
-function existsDlg(name) { dlg('同じ名前のファイルがあります', '<p>OneDrive の「' + h(DIR) + '」に「' + h(name) + '」があります。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('上書きする', 'odForceAs', name, 'sec') + btn('別の名前で保存', 'odSaveAs', '', 'pri')); }
+function roDlg() {
+  if (cur() && cur().pv) PV = cur().pv;
+  dlg('読み取り専用で開いています', '<p>「' + h(cur().name) + '」は ' + h(who(cur().ro)) + ' が編集中のため、上書き保存できません。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('別の名前で保存', 'odSaveAs', 'dlg', 'pri')); }
+function changedDlg() { dlg('ほかの場所で保存されています', '<p>「' + h(fname()) + '」は、開いたあとにほかの PC・ブラウザで保存されています。上書きすると、その変更は消えます。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('上書きする', 'odForce', '', 'sec') + btn('別の名前で保存', 'odSaveAs', 'dlg', 'pri')); }
+function existsDlg(name) { dlg('同じ名前のファイルがあります', '<p>' + J(NM()) + 'の「' + h(DIR) + '」に「' + h(name) + '」があります。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('上書きする', 'odForceAs', name, 'sec') + btn('別の名前で保存', 'odSaveAs', 'dlg', 'pri')); }
 function nameDlg() {
-  dlg('OneDrive に別の名前で保存', '<div class="fg" style="grid-template-columns:72px 1fr"><span class="t2">名前</span><input class="inp" id="odName" aria-label="ファイルの名前" value="' + h(fname().replace(/\.matsuko$/i, '')) + '"></div>',
+  dlg(J(NM()) + 'に別の名前で保存', '<div class="fg" style="grid-template-columns:72px 1fr"><span class="t2">名前</span><input class="inp" id="odName" aria-label="ファイルの名前" value="' + h(fname().replace(/\.matsuko$/i, '')) + '"></div>',
     btn('キャンセル', 'dlgNo', '', 'sec') + btn('保存', 'odSaveName', '', 'pri'), 420);
   var i = document.getElementById('odName'); if (i) { i.focus(); i.select(); i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ACT.odSaveName(); } }); }
 }
@@ -276,28 +304,30 @@ function nameDlg() {
 /** OneDrive から開く：一覧を出す */
 export function odOpen() {
   return needLogin(function () {
-    dlg('OneDrive から開く', '<p class="mu">読み込み中…</p>', btn('閉じる', 'dlgNo', '', 'sec'), 560);
-    odList().then(function (L) { OD.files = L; listDlg(); }).catch(function (e) { OD.files = []; listDlg(String(e && e.message || e)); });
+    dlg(J(NM()) + 'から開く', '<p class="mu">読み込み中…</p>', btn('閉じる', 'dlgNo', '', 'sec'), 560);
+    var b = B();
+    b.list().then(function (L) { L.forEach(function (x) { if (x.lockedBy === undefined) x.lockedBy = other(x.lock, b); }); L.sort(function (x, y) { return y.mt - x.mt; }); OD.files = L; listDlg(); }).catch(function (e) { OD.files = []; listDlg(String(e && e.message || e)); });
   });
 }
 function listDlg(err) {
-  var L = OD.files || [], u = odUser() || {};
-  var body = '<div class="row" style="gap:8px;justify-content:space-between;margin-bottom:8px"><span class="mu">OneDrive › ' + h(DIR) + '</span><span class="mu">' + h(u.name || u.email || '') + '</span></div>' +
+  var L = OD.files || [], u = B().user() || {};
+  var body = '<div class="row" style="gap:8px;justify-content:space-between;margin-bottom:8px"><span class="mu">' + J(NM()) + '› ' + h(DIR) + '</span><span class="mu">' + h(u.name || u.email || '') + '</span></div>' +
     (err ? '<p class="t-er">' + h(err) + '</p>' : '') +
     (L.length ? '<div class="odl">' + L.map(function (x, i) {
       return '<div class="odr"><div class="odn"><b title="' + h(x.name) + '">' + h(x.name.replace(/\.matsuko$/i, '')) + '</b><span class="mu">' + new Date(x.mt).toLocaleString() + '・' + bytes(x.size) + (x.lockedBy ? '・<span class="t-wn">' + h(who(x.lockedBy)) + ' が編集中</span>' : '') + '</span></div>' + btn('開く', 'odOpenItem', String(i), 's') + '</div>';
     }).join('') + '</div>' : err ? '' : '<p class="mu">まだありません</p>');
-  dlg('OneDrive から開く', body, btn('再読み込み', 'odReload', '', 'sec') + btn('閉じる', 'dlgNo', '', 'pri'), 560);
+  dlg(J(NM()) + 'から開く', body, btn('再読み込み', 'odReload', '', 'sec') + btn('閉じる', 'dlgNo', '', 'pri'), 560);
 }
 function openItem(i) {
   var x = (OD.files || [])[+i]; if (!x) return;
   close();
-  progressShow('OneDrive から読み込んでいます', x.name); progressSet(null);
-  odDownload(x.id, function (d, t) { progressSet(t ? d / t : null, bytes(d) + (t ? '／' + bytes(t) : '')); }).then(function (blob) {
+  var b = B();
+  progressShow(J(b.name) + 'から読み込んでいます', x.name); progressSet(null);
+  b.download(x.id, function (d, t) { progressSet(t ? d / t : null, bytes(d) + (t ? '／' + bytes(t) : '')); }).then(function (blob) {
     progressHide();
     var f = new File([blob], x.name, { type: 'application/zip' });
     openProjectBlob(f, function () {
-      S.od = { id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P };
+      S.od = { pv: b.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P };
       if (x.lockedBy) toast(who(x.lockedBy) + ' が編集中のため、読み取り専用で開きました');
       else take(x.name);
     });
@@ -306,11 +336,15 @@ function openItem(i) {
 
 /** 環境設定の「クラウド」（ブラウザ版） */
 export function odPrefs(prefRow) {
-  var u = odUser();
+  function row(b, pre) {
+    var u = b.user();
+    return prefRow(b.name, '<span class="row" style="gap:10px;flex-wrap:wrap;justify-content:flex-end">' + (u ? '<span class="t2">' + h(u.name || u.email) + '</span>' + btn('ログインの解除', pre + 'Logout', '', 's') : '<span class="mu">ログインしていません</span>' + btn('ログイン', pre + 'Login', '', 's')) + '</span>');
+  }
+  var ln = [OD.link ? 'OneDrive：' + OD.link : '', OD.glink ? 'Google ドライブ：' + OD.glink : ''].filter(Boolean).join('、');
   return '<h3>クラウド</h3>' +
-    prefRow('OneDrive', '<span class="row" style="gap:10px;flex-wrap:wrap;justify-content:flex-end">' + (u ? '<span class="t2">' + h(u.name || u.email) + '</span>' + btn('ログインの解除', 'odLogout', '', 's') : '<span class="mu">ログインしていません</span>' + btn('ログイン', 'odLogin', '', 's')) + '</span>') +
-    prefRow('保存する場所', '<span class="pdpath pdval">OneDrive › ' + h(DIR) + '</span>') +
-    (yahibo() ? prefRow('Yahibo アカウント', '<span class="t2">' + h(OD.acct || '') + (OD.link ? '（OneDrive：' + h(OD.link) + '）' : '') + '</span>') : '');
+    (odOn() ? row(ODB, 'od') : '') + (gdOn() ? row(GD, 'gd') : '') +
+    prefRow('保存する場所', '<span class="pdpath pdval">' + [odOn() ? 'OneDrive' : '', gdOn() ? 'Google ドライブ' : ''].filter(Boolean).join('・') + ' › ' + h(DIR) + '</span>') +
+    (yahibo() ? prefRow('Yahibo アカウント', '<span class="t2">' + h(OD.acct || '') + (ln ? '（' + h(ln) + '）' : '') + '</span>') : '');
 }
 
 /* 読み込んだときの準備（main.ts が、ACT ができた後に呼ぶ） */
@@ -320,15 +354,21 @@ export function init(rerender) {
   check();
   addEventListener('pagehide', releaseNow);
   Object.assign(ACT, {
-    odSave: function () { odSave(false); },
-    odSaveAs: function () { close(); odSave(true); },
+    odSave: function () { PV = 'od'; odSave(false); },
+    gdSave: function () { PV = 'gd'; odSave(false); },
+    cloudSave: function () { var c = cur(); if (c) PV = c.pv || 'od'; odSave(false); },
+    gdSaveAs: function () { PV = 'gd'; close(); odSave(true); },
+    odSaveAs: function (v) { if (v !== 'dlg') PV = 'od'; close(); odSave(true); },
     odSaveName: function () { var i = document.getElementById('odName'), v = (i && i.value || '').trim().replace(/[\\/:*?"<>|]/g, '_'); if (!v) return; close(); odSave(true, false, /\.matsuko$/i.test(v) ? v : v + EXT); },
     odForce: function () { close(); odSave(false, true); },
     odForceAs: function (name) { close(); odSave(true, true, name); },
-    odOpen: function () { odOpen(); },
+    odOpen: function () { PV = 'od'; odOpen(); },
+    gdOpen: function () { PV = 'gd'; odOpen(); },
     odReload: function () { odOpen(); },
     odOpenItem: openItem,
-    odLogin: function () { odLogin().then(function () { afterCfg(); }, function (e) { if (e && e.message !== 'cancel' && e.message !== 'popup') toast('ログインできませんでした：' + e.message); }); },
-    odLogout: function () { odLogout().then(function () { afterCfg(); }); }
+    gdLogin: function () { PV = 'gd'; ACT.odLogin(true); },
+    gdLogout: function () { PV = 'gd'; odLogout().then(function () { afterCfg(); }); },
+    odLogin: function (keep) { if (keep !== true) PV = 'od'; odLogin().then(function () { afterCfg(); }, function (e) { if (e && e.message !== 'cancel' && e.message !== 'popup') toast('ログインできませんでした：' + e.message); }); },
+    odLogout: function () { PV = 'od'; odLogout().then(function () { afterCfg(); }); }
   });
 }
