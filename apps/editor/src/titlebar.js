@@ -36,7 +36,7 @@
   var LIVE = 'button,a,input,select,textarea,label,[role=button],[role=menuitem],[contenteditable=true],[data-nodrag],.mtb-ctl';
   function init(bar) {
     if (!T || !bar) return;
-    if (!init.css) { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); init.css = 1; addEventListener('resize', function () { clearTimeout(init.t); init.t = setTimeout(sync, 120); }); }
+    if (!init.css) { var st = document.createElement('style'); var nc = document.querySelector('style[nonce],script[nonce]'); if (nc && nc.nonce) st.nonce = nc.nonce; st.textContent = CSS; document.head.appendChild(st); init.css = 1; addEventListener('resize', function () { clearTimeout(init.t); init.t = setTimeout(sync, 120); }); }
     bar.classList.add('mtb-bar');
     if (OS === 'mac') { bar.classList.add('mtb-mac'); bar.classList.toggle('mtb-fs', fs); }
     else if (!bar.querySelector('.mtb-ctl')) {
