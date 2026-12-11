@@ -27,10 +27,22 @@ export function wlMove(steps: WStep[], cur: WStep, d: 1 | -1): WStep | '' {
   return steps[i + d] || (d > 0 ? '' : cur);
 }
 
+export type Prov = 'ms' | 'google';
+const PROV_NAME: Record<Prov, string> = { ms: 'Microsoft', google: 'Google' };
+export const provName = (p: string) => PROV_NAME[p as Prov] || p;
+const MS_MARK = '<span class="wl-sq" aria-hidden="true"><i style="background:#f25022"></i><i style="background:#7fba00"></i><i style="background:#00a4ef"></i><i style="background:#ffb900"></i></span>';
+const G_MARK = '<svg class="wl-g" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.7H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.8a5.4 5.4 0 0 1 0-3.5V4.9H.9a9 9 0 0 0 0 8.1z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.5 1.4l2.6-2.6A9 9 0 0 0 .9 4.9l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg>';
+/** Microsoft・Google で続けるボタン（act：data-a、data-v にサービス） */
+export function provBtns(provs: Prov[], act: string, verb = ' で続ける'): string {
+  return provs.map((p) => '<button type="button" class="wl-ms" data-a="' + act + '" data-v="' + p + '">' + (p === 'ms' ? MS_MARK : G_MARK) + PROV_NAME[p] + verb + '</button>').join('');
+}
+
 export interface WCtx {
   step: WStep;
   steps: WStep[];
   user: { ms?: boolean; name?: string; email?: string };
+  /** ログインに使えるサービス（サーバーの設定があるもの） */
+  provs: Prov[];
   /** ブラウザがインストールできると知らせた（beforeinstallprompt） */
   inst: boolean;
   /** アプリとして開いている */
@@ -65,11 +77,12 @@ function guide(c: WCtx): string {
 
 function login(c: WCtx): string {
   const u = c.user;
-  return '<h3 id="wlT">ログイン</h3><p class="wl-lead">学校・職場・個人の Microsoft アカウントで使えます</p>' +
+  const by = c.provs.map((p) => PROV_NAME[p]).join('・') || 'Microsoft';
+  return '<h3 id="wlT">ログイン</h3><p class="wl-lead">' + by + ' のアカウントで、Yahibo アカウントを作成・ログインできます</p>' +
     '<ul class="wl-bl"><li>プロジェクトをチームで共有し、同時に編集できます</li><li>別のパソコンやスマホから、同じプロジェクトを開けます</li><li>招待コードでプロジェクトに参加できます</li></ul>' +
     (u.ms
       ? '<div class="wl-ok"><span aria-hidden="true">✓</span>ログインしています：' + h(u.name || '') + (u.email ? '（' + h(u.email) + '）' : '') + '</div>'
-      : '<button class="wl-ms" data-a="wl-login"><span class="wl-sq" aria-hidden="true"><i style="background:#f25022"></i><i style="background:#7fba00"></i><i style="background:#00a4ef"></i><i style="background:#ffb900"></i></span>Microsoft でログイン</button>');
+      : provBtns(c.provs, 'wl-login'));
 }
 
 function install(c: WCtx): string {

@@ -209,6 +209,16 @@ a.b.pri{color:#fff}
 .fbtn:hover{background:rgba(0,0,0,.65)}
 .fbtn:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
 
+/* Yahibo アカウント */
+.wl-g{flex:none}
+.aprov{margin:4px 0 0}
+.acard{background:var(--bg1);border:1px solid var(--dv);border-radius:8px;padding:12px 14px;margin-bottom:6px;display:flex;flex-direction:column;gap:8px;max-width:640px}
+.arow{display:flex;align-items:center;gap:12px;min-height:32px}.arow b{min-width:112px;font-size:13px}
+.arow .mu,.acard .mu{color:var(--tx2);font-size:12.5px;overflow-wrap:anywhere}
+.aadd{display:flex;flex-wrap:wrap;gap:8px}.aadd .wl-ms{width:auto;padding:0 16px;margin:2px 0}
+.amsg{padding:8px 12px;border-radius:8px;background:var(--okb);font-size:12.5px;max-width:640px}
+button.who{border:0;background:none;cursor:pointer;font:inherit;color:inherit;padding:0 4px}
+
 </style>
 </head>
 <body>
@@ -239,6 +249,7 @@ function thumb(name, app) {
   return "linear-gradient(135deg,hsl(" + hue + " 42% 34%),hsl(" + hue + " 46% 16%))";
 }
 const ICON = {
+  account: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M3.5 17.5c0-3.4 2.9-5.5 6.5-5.5s6.5 2.1 6.5 5.5"/></svg>',
   home: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H12v-5H8v5H3z"/></svg>',
   apps: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>',
   projects: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4"/></svg>',
@@ -312,6 +323,13 @@ function wlMove(steps2, cur, d) {
   if (i < 0) return d > 0 ? steps2[steps2.length - 1] : steps2[0];
   return steps2[i + d] || (d > 0 ? "" : cur);
 }
+const PROV_NAME = { ms: "Microsoft", google: "Google" };
+const provName = (p) => PROV_NAME[p] || p;
+const MS_MARK = '<span class="wl-sq" aria-hidden="true"><i style="background:#f25022"></i><i style="background:#7fba00"></i><i style="background:#00a4ef"></i><i style="background:#ffb900"></i></span>';
+const G_MARK = '<svg class="wl-g" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.7H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.8a5.4 5.4 0 0 1 0-3.5V4.9H.9a9 9 0 0 0 0 8.1z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.5 1.4l2.6-2.6A9 9 0 0 0 .9 4.9l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg>';
+function provBtns(provs2, act, verb = " で続ける") {
+  return provs2.map((p) => '<button type="button" class="wl-ms" data-a="' + act + '" data-v="' + p + '">' + (p === "ms" ? MS_MARK : G_MARK) + PROV_NAME[p] + verb + "</button>").join("");
+}
 const SV = (d, st2 = "") => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"' + (st2 ? ' style="' + st2 + '"' : "") + ">" + d + "</svg>";
 const TEAM = SV('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M15 14.2c.6-.1 1.3-.2 2-.2 2.8 0 4.5 1.7 4.5 4.5"/>');
 const USER = SV('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>');
@@ -327,7 +345,8 @@ function guide(c) {
 }
 function login(c) {
   const u = c.user;
-  return '<h3 id="wlT">ログイン</h3><p class="wl-lead">学校・職場・個人の Microsoft アカウントで使えます</p><ul class="wl-bl"><li>プロジェクトをチームで共有し、同時に編集できます</li><li>別のパソコンやスマホから、同じプロジェクトを開けます</li><li>招待コードでプロジェクトに参加できます</li></ul>' + (u.ms ? '<div class="wl-ok"><span aria-hidden="true">✓</span>ログインしています：' + h(u.name || "") + (u.email ? "（" + h(u.email) + "）" : "") + "</div>" : '<button class="wl-ms" data-a="wl-login"><span class="wl-sq" aria-hidden="true"><i style="background:#f25022"></i><i style="background:#7fba00"></i><i style="background:#00a4ef"></i><i style="background:#ffb900"></i></span>Microsoft でログイン</button>');
+  const by = c.provs.map((p) => PROV_NAME[p]).join("・") || "Microsoft";
+  return '<h3 id="wlT">ログイン</h3><p class="wl-lead">' + by + ' のアカウントで、Yahibo アカウントを作成・ログインできます</p><ul class="wl-bl"><li>プロジェクトをチームで共有し、同時に編集できます</li><li>別のパソコンやスマホから、同じプロジェクトを開けます</li><li>招待コードでプロジェクトに参加できます</li></ul>' + (u.ms ? '<div class="wl-ok"><span aria-hidden="true">✓</span>ログインしています：' + h(u.name || "") + (u.email ? "（" + h(u.email) + "）" : "") + "</div>" : provBtns(c.provs, "wl-login"));
 }
 function install(c) {
   const row = (right) => '<div class="wl-ins">' + logo("wl-pwa") + '<div class="grow"><b>Yahibo Studio Portal</b><span>' + h(location.host) + "</span></div>" + right + "</div>";
@@ -347,6 +366,7 @@ function welcome(c) {
   return '<div class="ov wl-ov"><div class="wl" role="dialog" aria-modal="true" aria-labelledby="wlT"><div class="wl-h"><span class="wl-st">' + (i + 1) + " / " + n + '</span><button class="wl-x" data-a="wl-close" title="閉じる" aria-label="閉じる">' + SV('<path d="M6 6l12 12M18 6 6 18"/>') + '</button></div><div class="wl-b">' + body + '</div><div class="wl-f"><span class="wl-dots" aria-hidden="true">' + c.steps.map((s) => "<i" + (s === c.step ? ' class="on"' : "") + "></i>").join("") + "</span>" + right + "</div></div></div>";
 }
 const HELP_BTN = '<button class="wl-help" data-a="wl-open" title="ようこそ画面" aria-label="ようこそ画面">?</button>';
+const CLOUD_NAME = { onedrive: "OneDrive", gdrive: "Google ドライブ", dropbox: "Dropbox" };
 const SW = new URL("../scenario/", location.href).href;
 const API = new URL("../api/", location.href).href;
 const EDITOR = new URL("../editor/", location.href).href;
@@ -360,6 +380,10 @@ const st = {
   list: [],
   loading: false,
   dlg: "",
+  ret: "",
+  su: null,
+  acct: null,
+  msg: "",
   fpj: "",
   err: "",
   busy: false,
@@ -463,12 +487,51 @@ function projects() {
 function account() {
   if (st.srv !== "ok") return "";
   const id = me();
-  if (id.ms) return '<span class="who" title="' + h(id.email || "") + '">' + h(id.name || id.email || "") + '</span><button class="b" data-a="logout">ログアウト</button>';
-  if (!st.cfg.clientId) return "";
+  if (id.ms) return '<button class="who lk" data-go="account" title="アカウント" aria-label="アカウント">' + h(id.name || id.email || "アカウント") + '</button><button class="b" data-a="logout">ログアウト</button>';
+  if (!provs().length) return "";
   return '<button class="b" data-a="login">ログイン</button>';
+}
+const provs = () => st.srv === "ok" ? [st.cfg.clientId ? "ms" : "", st.cfg.googleId ? "google" : ""].filter(Boolean) : [];
+function accountPage() {
+  const id = me();
+  if (!id.ms) return '<h1>アカウント</h1><div class="empty">ログインしていません</div>';
+  const a = st.acct;
+  if (!a) return '<h1>アカウント</h1><div class="empty">読み込み中…</div>';
+  const has = (p) => a.idents.some((i) => i.prov === p);
+  const ids = a.idents.map((i) => '<div class="arow"><b>' + h(provName(i.prov)) + '</b><span class="grow mu">' + h(i.email) + "</span>" + (a.idents.some((x) => x.prov !== i.prov) ? '<button class="b" data-a="unlink" data-v="' + h(i.prov) + '">解除</button>' : "") + "</div>").join("");
+  const add = provs().filter((p) => !has(p));
+  const cl = Object.keys(a.cloud || {}).filter((k) => CLOUD_NAME[k]);
+  return "<h1>アカウント</h1>" + (st.msg ? '<p class="amsg" role="status">' + h(st.msg) + "</p>" : "") + '<div class="sec"><h2>Yahibo アカウント</h2></div><form class="acard" data-f="name"><label class="fl">表示名<input id="an" required maxlength="80" value="' + h(a.name || id.name || "") + '"></label><div class="arow"><span class="grow mu">' + h(a.email) + '</span><button class="b pri"' + (st.busy ? " disabled" : "") + '>保存</button></div></form><div class="sec"><h2>ログインの方法</h2></div><div class="acard">' + ids + (add.length ? '<div class="aadd">' + provBtns(add, "link", " を追加") + "</div>" : "") + '</div><div class="sec"><h2>クラウド</h2></div><div class="acard">' + (cl.length ? cl.map((k) => '<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + h(a.cloud[k].email || "") + '</span><button class="b" data-a="uncloud" data-v="' + k + '">解除</button></div>').join("") : '<div class="mu">まだありません</div>') + '</div><div class="sec"><span class="acts"><button class="b" data-a="logout">ログアウト</button></span></div>';
+}
+async function loadAcct() {
+  if (!me().ms || st.srv !== "ok") return;
+  try {
+    st.acct = (await api("account")).account;
+  } catch (x) {
+    st.msg = x.message;
+  }
+  render();
+}
+function setAcct(a) {
+  st.acct = a;
+  const id = me();
+  if (a.name && a.name !== id.name) {
+    id.name = a.name;
+    try {
+      localStorage.setItem("ysw.team", JSON.stringify(id));
+    } catch {
+    }
+  }
 }
 function dialog() {
   if (!st.dlg) return "";
+  if (st.dlg === "login") {
+    return '<div class="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><b id="dlgT">ログイン</b><div class="aprov">' + (provs().length ? provBtns(provs(), "auth") : '<div class="empty">' + (st.srv === "checking" ? "読み込み中…" : "ログインの設定がありません") + "</div>") + '</div><p class="er" role="alert">' + h(st.err) + '</p><div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button></div></div></div>';
+  }
+  if (st.dlg === "signup" && st.su) {
+    const s = st.su;
+    return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="signup"><b id="dlgT">Yahibo アカウントを作成</b><div class="wl-ok"><span aria-hidden="true">✓</span>' + h(provName(s.prov)) + "：" + h(s.email || s.name) + '</div><label class="fl">表示名<input id="f1" required maxlength="80" value="' + h(s.name) + '"></label><p class="er" role="alert">' + h(st.err) + '</p><div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button><button class="b pri"' + (st.busy ? " disabled" : "") + ">作成</button></div></form></div>";
+  }
   if (st.dlg === "folder") {
     const p = st.list.find((x) => x.id === st.fpj);
     return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="folder"><b id="dlgT">共有フォルダーのリンク</b><label class="fl">' + h(p ? p.name : "") + '<input id="f1" type="url" maxlength="600" autocomplete="off" placeholder="https://" value="' + h(p ? folderLink(p) : "") + '"></label><p class="er" role="alert">' + h(st.err) + '</p><div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button><button class="b pri"' + (st.busy ? " disabled" : "") + ">保存</button></div></form></div>";
@@ -492,13 +555,13 @@ const keep = (v) => {
 };
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const ios = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
-const canLogin = () => st.srv === "ok" && !!st.cfg.clientId || !!me().ms;
+const canLogin = () => provs().length > 0 || !!me().ms;
 const steps = () => wlSteps(canLogin());
 function wlDlg() {
   if (!st.wl) return "";
   const ss = steps();
   if (!ss.includes(st.wl)) st.wl = ss[ss.length - 1];
-  return welcome({ step: st.wl, steps: ss, user: me(), inst: !!INST, standalone: standalone(), ios: ios(), guide: GUIDE, download: DOWNLOAD });
+  return welcome({ step: st.wl, steps: ss, user: me(), provs: provs(), inst: !!INST, standalone: standalone(), ios: ios(), guide: GUIDE, download: DOWNLOAD });
 }
 function wlClose() {
   st.wl = "";
@@ -527,8 +590,8 @@ function render() {
   const app = document.getElementById("app");
   const had = document.activeElement?.id === "q";
   const nav = (id, t) => '<button class="ni' + (st.page === id ? " on" : "") + '"' + (st.page === id ? ' aria-current="page"' : "") + ' data-go="' + id + '">' + ICON[id] + "<span>" + t + "</span></button>";
-  const body = st.page === "home" ? home() : st.page === "apps" ? apps() : projects();
-  app.innerHTML = '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio Portal</span></div><label class="srch">' + ICON.search + '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="b" data-a="install">インストール</button>' : "") + account() + HELP_BTN + '</div></header><div class="body"><nav class="nav">' + nav("home", "ホーム") + nav("apps", "アプリ") + nav("projects", "プロジェクト") + '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + "</span>" + h(a.name) + "</a>").join("") + '<span class="sp"></span></nav><main class="cont">' + body + "</main></div>" + dialog() + wlDlg();
+  const body = st.page === "home" ? home() : st.page === "apps" ? apps() : st.page === "account" ? accountPage() : projects();
+  app.innerHTML = '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio Portal</span></div><label class="srch">' + ICON.search + '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="b" data-a="install">インストール</button>' : "") + account() + HELP_BTN + '</div></header><div class="body"><nav class="nav">' + nav("home", "ホーム") + nav("apps", "アプリ") + nav("projects", "プロジェクト") + (me().ms && st.srv === "ok" ? nav("account", "アカウント") : "") + '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + "</span>" + h(a.name) + "</a>").join("") + '<span class="sp"></span></nav><main class="cont">' + body + "</main></div>" + dialog() + wlDlg();
   if (had) {
     const q = document.getElementById("q");
     q.focus();
@@ -545,8 +608,51 @@ async function load() {
   st.loading = false;
   render();
 }
+function fromQuery() {
+  const q = new URLSearchParams(location.search);
+  const ss = (k) => {
+    try {
+      const v = sessionStorage.getItem(k);
+      sessionStorage.removeItem(k);
+      return v;
+    } catch {
+      return null;
+    }
+  };
+  const err = ss("ysw.authErr");
+  if (q.get("login") === "1") {
+    st.dlg = "login";
+    const r = q.get("ret") || "";
+    st.ret = /^\/[^/\\]/.test(r) ? r : "";
+  }
+  if (q.get("signup") === "1") {
+    try {
+      st.su = JSON.parse(ss("ysw.signup") || "null");
+    } catch {
+      st.su = null;
+    }
+    if (st.su) st.dlg = "signup";
+  }
+  if (q.get("acct") === "1") {
+    st.page = "account";
+    const l = ss("ysw.linked");
+    if (l) st.msg = provName(l) + " を追加しました";
+  }
+  if (err) {
+    if (st.page === "account") st.msg = err;
+    else {
+      st.dlg = st.dlg || "login";
+      st.err = err;
+    }
+  }
+  if (q.get("login") || q.get("signup") || q.get("acct")) history.replaceState(null, "", location.pathname);
+}
+const goAuth = (prov, ret, link = false) => {
+  location.href = SW + "?login=1&prov=" + encodeURIComponent(prov) + (link ? "&link=1" : "") + "&ret=" + encodeURIComponent(ret);
+};
 async function start() {
   st.wl = wlStart(saved(), location.search);
+  fromQuery();
   render();
   try {
     const r = await fetch(API + "ping", { cache: "no-store" });
@@ -556,7 +662,10 @@ async function start() {
     st.srv = "none";
   }
   render();
-  if (st.srv === "ok") load();
+  if (st.srv === "ok") {
+    load();
+    loadAcct();
+  }
 }
 function openDlg(k) {
   st.dlg = k;
@@ -570,7 +679,9 @@ document.addEventListener("click", (e) => {
   const g = t.closest("[data-go]");
   if (g) {
     st.page = g.dataset.go;
+    st.msg = "";
     render();
+    if (st.page === "account") loadAcct();
     return;
   }
   if (t.classList.contains("wl-ov")) {
@@ -584,7 +695,8 @@ document.addEventListener("click", (e) => {
     openDlg("folder");
     return;
   }
-  const a = t.closest("[data-a]")?.dataset.a;
+  const ab = t.closest("[data-a]");
+  const a = ab?.dataset.a, v = ab?.dataset.v || "";
   if (a === "new" || a === "join") openDlg(a);
   else if (a === "cancel") {
     st.dlg = "";
@@ -600,15 +712,33 @@ document.addEventListener("click", (e) => {
   else if (a === "wl-back" && st.wl) wlGo(wlMove(steps(), st.wl, -1));
   else if (a === "wl-login") {
     keep("login");
-    location.href = SW + "?login=1&ret=" + encodeURIComponent(location.pathname);
-  } else if (a === "login") location.href = SW + "?login=1&ret=" + encodeURIComponent(location.pathname);
-  else if (a === "logout") {
+    goAuth(v || "ms", location.pathname);
+  } else if (a === "login") {
+    st.dlg = "login";
+    st.err = "";
+    st.ret = "";
+    render();
+  } else if (a === "auth") goAuth(v, st.ret || location.pathname);
+  else if (a === "link") goAuth(v, location.pathname + "?acct=1", true);
+  else if (a === "unlink" || a === "uncloud") {
+    st.msg = "";
+    const p = a === "unlink" ? api("account/unlink", { prov: v }) : api("account", { cloud: { [v]: null } });
+    p.then((j) => {
+      setAcct(j.account);
+      render();
+    }, (x) => {
+      st.msg = x.message;
+      render();
+    });
+  } else if (a === "logout") {
     api("logout", {}).catch(() => null).then(() => {
       try {
         localStorage.setItem("ysw.team", JSON.stringify({ pid: "u" + rnd(15), tok: rnd(32), name: "" }));
       } catch {
       }
       st.list = [];
+      st.acct = null;
+      if (st.page === "account") st.page = "home";
       render();
       load();
     });
@@ -618,6 +748,52 @@ document.addEventListener("submit", (e) => {
   const f = e.target.closest("form[data-f]");
   if (!f) return;
   e.preventDefault();
+  if (f.dataset.f === "signup" && st.su) {
+    const s = st.su, name = document.getElementById("f1").value.trim();
+    if (!name) return;
+    st.busy = true;
+    st.err = "";
+    render();
+    api("login", { prov: s.prov, id_token: s.id_token, nonce: s.nonce, create: { name } }).then((j) => {
+      try {
+        localStorage.setItem("ysw.team", JSON.stringify({ pid: j.pid, tok: j.tok, name: j.name, email: j.email, ms: true, prov: j.prov }));
+      } catch {
+      }
+      st.su = null;
+      st.busy = false;
+      st.dlg = "";
+      if (s.ret) {
+        location.href = s.ret;
+        return;
+      }
+      st.acct = j.account;
+      render();
+      load();
+    }, (x) => {
+      st.busy = false;
+      st.err = x.message;
+      render();
+    });
+    return;
+  }
+  if (f.dataset.f === "name") {
+    const name = document.getElementById("an").value.trim();
+    if (!name) return;
+    st.busy = true;
+    st.msg = "";
+    render();
+    api("account", { name }).then((j) => {
+      setAcct(j.account);
+      st.busy = false;
+      st.msg = "保存しました";
+      render();
+    }, (x) => {
+      st.busy = false;
+      st.msg = x.message;
+      render();
+    });
+    return;
+  }
   if (f.dataset.f === "folder") {
     const url = document.getElementById("f1").value.trim();
     st.busy = true;

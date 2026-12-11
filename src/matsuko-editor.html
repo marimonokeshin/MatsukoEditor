@@ -4055,7 +4055,7 @@ function srcMax$1(p, c) {
 }
 const v1End$1 = (p) => onTrack$1(p, "V1").reduce((a, c) => Math.max(a, cEnd$1(c)), 0);
 const hasFx$1 = (c) => !!(c.x || c.y || c.rot || c.scale != null && c.scale != 100 || c.op != null && c.op != 100) || hasColor(c) || !!(c.kf && Object.keys(c.kf).length) || !!(c.fxBlur || c.fxMosaic || c.fxVig);
-const linked$1 = (p, c) => c && c.link ? p.clips.filter((x) => x.link === c.link && x !== c) : [];
+const linked$2 = (p, c) => c && c.link ? p.clips.filter((x) => x.link === c.link && x !== c) : [];
 function locked$1(p, c) {
   const t = trackOf(p, c.tr);
   return !t || !!t.lock;
@@ -4187,7 +4187,7 @@ function placeMedia$1(x, m, tid, start, a, b, ins) {
   return { made };
 }
 function reorderV1$1(x, c, to, after) {
-  const p = x.p, grp = [c, ...linked$1(p, c)], len = cLen$1(c), a = c.start;
+  const p = x.p, grp = [c, ...linked$2(p, c)], len = cLen$1(c), a = c.start;
   for (const g2 of grp) p.clips.splice(p.clips.indexOf(g2), 1);
   closeRange$1(p, "V1", a, a + len);
   const t = after ? cEnd$1(to) : to.start;
@@ -15898,7 +15898,7 @@ function init$q() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.34.0（ブラウザ版）"], ["更新日時", "2026/12/11 20:35"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.35.0（ブラウザ版）"], ["更新日時", "2026/12/11 21:42"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -16646,7 +16646,7 @@ var STALE = 15 * 60;
 var BEAT = 4 * 60 * 1e3;
 var CHUNK = 320 * 1024 * 16;
 var RUN$1 = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-var OD = { cfg: void 0, files: null };
+var OD = { cfg: void 0, files: null, link: null, acct: "" };
 function rnd(n) {
   var c = "abcdefghijkmnpqrstuvwxyz23456789", a = new Uint8Array(n), s = "";
   crypto.getRandomValues(a);
@@ -16695,12 +16695,55 @@ function check() {
     if (j && j.clientId) {
       OD.cfg = { clientId: j.clientId };
       afterCfg();
+      linked$1();
     }
   }).catch(function() {
   });
 }
 var afterCfg = function() {
 };
+function yahibo() {
+  var t = null;
+  try {
+    t = JSON.parse(localStorage.getItem("ysw.team") || "null");
+  } catch (e) {
+  }
+  return t && t.tok && /^(ms|ya)_/.test(t.pid || "") ? t : null;
+}
+function acct(body) {
+  var y = yahibo();
+  if (!y) return Promise.resolve(null);
+  var o = { method: body ? "POST" : "GET", headers: { "x-pid": y.pid, "x-tok": y.tok }, cache: "no-store" };
+  if (body) {
+    o.headers["content-type"] = "application/json";
+    o.body = JSON.stringify(body);
+  }
+  return fetch(location.origin + "/api/account", o).then(function(r) {
+    return r.ok ? r.json() : null;
+  }).then(function(j) {
+    return j && j.account;
+  }).catch(function() {
+    return null;
+  });
+}
+function linked$1() {
+  acct().then(function(a) {
+    OD.link = a && a.cloud && a.cloud.onedrive ? a.cloud.onedrive.email || "" : null;
+    OD.acct = a ? a.name || a.email || "" : "";
+    afterCfg();
+  });
+}
+function linkNow() {
+  var u = odUser();
+  if (!u || !yahibo()) return;
+  if (OD.link === u.email) return;
+  acct({ cloud: { onedrive: { email: u.email } } }).then(function(a) {
+    if (a) {
+      OD.link = u.email;
+      toast("Yahibo アカウントに OneDrive を紐づけました");
+    }
+  });
+}
 function odLogin() {
   if (!odOn()) return Promise.reject(new Error("使えません"));
   var ver = rnd(64), st = "od" + rnd(20);
@@ -16710,7 +16753,9 @@ function odLogin() {
     return Promise.reject(new Error("popup"));
   }
   return crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver)).then(function(dg) {
-    var q = new URLSearchParams({ client_id: OD.cfg.clientId, response_type: "code", redirect_uri: redir(), response_mode: "fragment", scope: SCOPE, state: st, code_challenge: b64u(dg), code_challenge_method: "S256", prompt: "select_account" });
+    var q = new URLSearchParams({ client_id: OD.cfg.clientId, response_type: "code", redirect_uri: redir(), response_mode: "fragment", scope: SCOPE, state: st, code_challenge: b64u(dg), code_challenge_method: "S256" });
+    if (OD.link) q.set("login_hint", OD.link);
+    else q.set("prompt", "select_account");
     w.location.href = AUTH + "authorize?" + q.toString();
     return new Promise(function(ok2, ng) {
       var t = setInterval(function() {
@@ -16742,6 +16787,7 @@ function odLogin() {
   }).then(function() {
     var u = odUser();
     toast("OneDrive にログインしました" + (u && u.name ? "（" + u.name + "）" : ""));
+    linkNow();
     return u;
   });
 }
@@ -17072,7 +17118,7 @@ function openItem(i) {
 }
 function odPrefs(prefRow2) {
   var u = odUser();
-  return "<h3>クラウド</h3>" + prefRow2("OneDrive", '<span class="row" style="gap:10px;flex-wrap:wrap;justify-content:flex-end">' + (u ? '<span class="t2">' + h(u.name || u.email) + "</span>" + btn("ログインの解除", "odLogout", "", "s") : '<span class="mu">ログインしていません</span>' + btn("ログイン", "odLogin", "", "s")) + "</span>") + prefRow2("保存する場所", '<span class="pdpath pdval">OneDrive › ' + h(DIR) + "</span>");
+  return "<h3>クラウド</h3>" + prefRow2("OneDrive", '<span class="row" style="gap:10px;flex-wrap:wrap;justify-content:flex-end">' + (u ? '<span class="t2">' + h(u.name || u.email) + "</span>" + btn("ログインの解除", "odLogout", "", "s") : '<span class="mu">ログインしていません</span>' + btn("ログイン", "odLogin", "", "s")) + "</span>") + prefRow2("保存する場所", '<span class="pdpath pdval">OneDrive › ' + h(DIR) + "</span>") + (yahibo() ? prefRow2("Yahibo アカウント", '<span class="t2">' + h(OD.acct || "") + (OD.link ? "（OneDrive：" + h(OD.link) + "）" : "") + "</span>") : "");
 }
 function init$o(rerender) {
   if (HOST) return;
@@ -19200,7 +19246,7 @@ function ctx() {
   } };
 }
 function linked(c) {
-  return linked$1(P, c);
+  return linked$2(P, c);
 }
 function locked(c) {
   return locked$1(P, c);

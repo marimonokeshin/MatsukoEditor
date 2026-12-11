@@ -90,3 +90,13 @@ a.b.pri{color:#fff}
 .fbtn{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;border:0;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;text-decoration:none}
 .fbtn:hover{background:rgba(0,0,0,.65)}
 .fbtn:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+
+/* Yahibo アカウント */
+.wl-g{flex:none}
+.aprov{margin:4px 0 0}
+.acard{background:var(--bg1);border:1px solid var(--dv);border-radius:8px;padding:12px 14px;margin-bottom:6px;display:flex;flex-direction:column;gap:8px;max-width:640px}
+.arow{display:flex;align-items:center;gap:12px;min-height:32px}.arow b{min-width:112px;font-size:13px}
+.arow .mu,.acard .mu{color:var(--tx2);font-size:12.5px;overflow-wrap:anywhere}
+.aadd{display:flex;flex-wrap:wrap;gap:8px}.aadd .wl-ms{width:auto;padding:0 16px;margin:2px 0}
+.amsg{padding:8px 12px;border-radius:8px;background:var(--okb);font-size:12.5px;max-width:640px}
+button.who{border:0;background:none;cursor:pointer;font:inherit;color:inherit;padding:0 4px}

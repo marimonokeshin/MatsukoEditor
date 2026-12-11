@@ -30,7 +30,7 @@ var CHUNK = 320 * 1024 * 16; /* 5 MiB（320 KiB の倍数） */
 var RUN = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /** cfg：undefined まだ調べていない・null 使えない・{clientId} 使える */
-export var OD = { cfg: undefined, files: null, busy: false };
+export var OD = { cfg: undefined, files: null, busy: false, link: null, acct: '' };
 
 function rnd(n) { var c = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(n), s = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) s += c[a[i] % c.length]; return s; }
 function b64u(buf) { var s = '', b = new Uint8Array(buf); for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -49,10 +49,32 @@ function check() {
   OD.cfg = null;
   if (!/^https:$/.test(location.protocol) || window.self !== window.top) return;
   fetch(location.origin + '/api/ping', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    if (j && j.clientId) { OD.cfg = { clientId: j.clientId }; afterCfg(); }
+    if (j && j.clientId) { OD.cfg = { clientId: j.clientId }; afterCfg(); linked(); }
   }).catch(function () { });
 }
 var afterCfg = function () { };
+
+/* ---------- Yahibo アカウント（同じサイトの Portal・Scenario Writer と同じログイン。localStorage の ysw.team） ----------
+   OneDrive にログインしたら、アカウントに OneDrive（メールアドレスだけ）を紐づける。
+   ほかの端末・アプリでは、紐づけた OneDrive のアカウントを選んだ状態でログインの窓を開く */
+function yahibo() {
+  var t = null; try { t = JSON.parse(localStorage.getItem('ysw.team') || 'null'); } catch (e) { }
+  return t && t.tok && /^(ms|ya)_/.test(t.pid || '') ? t : null;
+}
+function acct(body) {
+  var y = yahibo(); if (!y) return Promise.resolve(null);
+  var o = { method: body ? 'POST' : 'GET', headers: { 'x-pid': y.pid, 'x-tok': y.tok }, cache: 'no-store' };
+  if (body) { o.headers['content-type'] = 'application/json'; o.body = JSON.stringify(body); }
+  return fetch(location.origin + '/api/account', o).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.account; }).catch(function () { return null; });
+}
+function linked() {
+  acct().then(function (a) { OD.link = a && a.cloud && a.cloud.onedrive ? a.cloud.onedrive.email || '' : null; OD.acct = a ? a.name || a.email || '' : ''; afterCfg(); });
+}
+function linkNow() {
+  var u = odUser(); if (!u || !yahibo()) return;
+  if (OD.link === u.email) return;
+  acct({ cloud: { onedrive: { email: u.email } } }).then(function (a) { if (a) { OD.link = u.email; toast('Yahibo アカウントに OneDrive を紐づけました'); } });
+}
 
 /* ---------- ログイン（コードと PKCE。ポップアップ） ---------- */
 export function odLogin() {
@@ -62,7 +84,9 @@ export function odLogin() {
   var w = window.open('', 'matsuko-od', 'width=520,height=680');
   if (!w) { toast('ポップアップを許可してください'); return Promise.reject(new Error('popup')); }
   return crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)).then(function (dg) {
-    var q = new URLSearchParams({ client_id: OD.cfg.clientId, response_type: 'code', redirect_uri: redir(), response_mode: 'fragment', scope: SCOPE, state: st, code_challenge: b64u(dg), code_challenge_method: 'S256', prompt: 'select_account' });
+    var q = new URLSearchParams({ client_id: OD.cfg.clientId, response_type: 'code', redirect_uri: redir(), response_mode: 'fragment', scope: SCOPE, state: st, code_challenge: b64u(dg), code_challenge_method: 'S256' });
+    /* Yahibo アカウントに紐づけた OneDrive があれば、そのアカウントを選んだ状態で開く */
+    if (OD.link) q.set('login_hint', OD.link); else q.set('prompt', 'select_account');
     w.location.href = AUTH + 'authorize?' + q.toString();
     return new Promise(function (ok, ng) {
       var t = setInterval(function () {
@@ -78,7 +102,7 @@ export function odLogin() {
     });
   }).then(function (code) {
     return tokenReq({ grant_type: 'authorization_code', code: code, redirect_uri: redir(), code_verifier: ver });
-  }).then(function () { var u = odUser(); toast('OneDrive にログインしました' + (u && u.name ? '（' + u.name + '）' : '')); return u; });
+  }).then(function () { var u = odUser(); toast('OneDrive にログインしました' + (u && u.name ? '（' + u.name + '）' : '')); linkNow(); return u; });
 }
 function tokenReq(p) {
   var body = new URLSearchParams(Object.assign({ client_id: OD.cfg.clientId, scope: SCOPE }, p));
@@ -285,7 +309,8 @@ export function odPrefs(prefRow) {
   var u = odUser();
   return '<h3>クラウド</h3>' +
     prefRow('OneDrive', '<span class="row" style="gap:10px;flex-wrap:wrap;justify-content:flex-end">' + (u ? '<span class="t2">' + h(u.name || u.email) + '</span>' + btn('ログインの解除', 'odLogout', '', 's') : '<span class="mu">ログインしていません</span>' + btn('ログイン', 'odLogin', '', 's')) + '</span>') +
-    prefRow('保存する場所', '<span class="pdpath pdval">OneDrive › ' + h(DIR) + '</span>');
+    prefRow('保存する場所', '<span class="pdpath pdval">OneDrive › ' + h(DIR) + '</span>') +
+    (yahibo() ? prefRow('Yahibo アカウント', '<span class="t2">' + h(OD.acct || '') + (OD.link ? '（OneDrive：' + h(OD.link) + '）' : '') + '</span>') : '');
 }
 
 /* 読み込んだときの準備（main.ts が、ACT ができた後に呼ぶ） */
