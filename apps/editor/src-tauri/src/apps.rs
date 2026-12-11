@@ -393,6 +393,20 @@ pub fn app_open_project(app: AppHandle, dir: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Portal から：クラウドのフォルダーのプロジェクトファイル（.matsuko）を Matsuko Editor で開く
+#[tauri::command]
+pub fn app_open_package(app: AppHandle, path: String) -> Result<(), String> {
+    let p = std::path::PathBuf::from(&path);
+    if !crate::package::is_package(&p) {
+        return Err("Matsuko Editor のプロジェクトファイルではありません".into());
+    }
+    if separate() && ME.get().is_some_and(|m| *m != Kind::Editor) {
+        return launch(Kind::Editor, &[path]);
+    }
+    crate::package::request_open(&app, p);
+    open(&app, Kind::Editor)
+}
+
 /// エディターから：Portal に頼まれたプロジェクト（なければ None）
 #[tauri::command]
 pub fn app_take_project() -> Option<String> {

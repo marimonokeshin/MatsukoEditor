@@ -50,6 +50,10 @@ pub fn opts() -> Opts {
 pub fn settings_set(app: AppHandle, opts: Opts) {
     let mut g = OPTS.lock().unwrap();
     let reopen = g.out_dev != opts.out_dev || g.buffer != opts.buffer;
+    // クラウドの保存先は、Portal（別のプロセスのこともある）も読むのでファイルにも残す
+    if g.cloud != opts.cloud {
+        crate::cloud::remember(&app, &opts.cloud);
+    }
     *g = opts;
     drop(g);
     if reopen {

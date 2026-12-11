@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdata';
+import { sortProjects, filterProjects, thumbBg, folderLink, folderService, type WebProject } from './webdata';
 
 const P = (id: string, name: string, created: number, roles: string[] = []): WebProject => ({ id, name, created, roles, members: 1 });
 
@@ -27,5 +27,17 @@ describe('thumbBg', () => {
   it('形の違うものは使わない', () => {
     expect(thumbBg({ ...p, thumb: 'javascript:alert(1)' }, 'red')).toBe('red');
     expect(thumbBg({ ...p, thumb: 'data:image/jpeg;base64,AA);x' }, 'red')).toBe('red');
+  });
+  it('共有フォルダーのリンクは https のものだけ出す', () => {
+    const p = P('a', 'A', 1);
+    expect(folderLink({ ...p, folder: 'https://1drv.ms/f/s!x' })).toBe('https://1drv.ms/f/s!x');
+    expect(folderLink({ ...p, folder: 'javascript:alert(1)' })).toBe('');
+    expect(folderLink({ ...p, folder: 'http://example.com/' })).toBe('');
+    expect(folderLink(p)).toBe('');
+    expect(folderService('https://1drv.ms/f/s!x')).toBe('OneDrive');
+    expect(folderService('https://contoso-my.sharepoint.com/:f:/g/x')).toBe('OneDrive');
+    expect(folderService('https://drive.google.com/drive/folders/1')).toBe('Google ドライブ');
+    expect(folderService('https://www.dropbox.com/scl/fo/x')).toBe('Dropbox');
+    expect(folderService('https://nas.example.jp/share')).toBe('共有フォルダー');
   });
 });

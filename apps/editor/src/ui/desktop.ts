@@ -15,6 +15,7 @@ import { draw, go, head } from './render';
 import { resetProject, toast } from './menus';
 import { bytes, progressHide, progressOn, progressSet, progressShow } from './progressDlg';
 import { ACT } from './actions';
+import { odOn } from './onedrive';
 
 /* ================================================================
    デスクトップ版（Tauri）：window.MatsukoHost があるときだけ使う。
@@ -109,7 +110,9 @@ export function fileItems(){var o=[['新規プロジェクト…','new'],['プ�
   if(HOST){var r=RECENT.filter(function(x){return !HOST.project.current||x.dir!==HOST.project.current.dir;}).slice(0,5);if(r.length){o.push('-',{h:'最近使ったプロジェクト'});r.forEach(function(x,i){o.push([h(x.name),'orec:'+i]);});}}
   else o=[['新規プロジェクト…','new'],['プロジェクトを開く…','open']];
   /* 保存：プロジェクトを素材ごと 1 つのファイル（.matsuko）に保存する（ブラウザ版は projectFile.ts、デスクトップ版は package.rs） */
-  return o.concat(['-',['サンプルプロジェクトを開く…','sample'],'-',['素材を読み込む…','imp'],'-',['保存','save'],['名前を付けて保存…','saveAs'],'-',['書き出し…','go:export'],['現在のフレームを画像で書き出す…','frameOut'],'-',['環境設定…','prefs']]);}
+  /* ブラウザ版（Yahibo Studio のサイト）：OneDrive に保存する・開く（onedrive.ts） */
+  var od=odOn()?['-',['OneDrive に保存','odSave'],['OneDrive に別の名前で保存…','odSaveAs'],['OneDrive から開く…','odOpen']]:[];
+  return o.concat(['-',['サンプルプロジェクトを開く…','sample'],'-',['素材を読み込む…','imp'],'-',['保存','save'],['名前を付けて保存…','saveAs']],od,['-',['書き出し…','go:export'],['現在のフレームを画像で書き出す…','frameOut'],'-',['環境設定…','prefs']]);}
 /* ほかのモジュールから置き換えるための関数 */
 export function setJOBS(v){JOBS=v;}
 

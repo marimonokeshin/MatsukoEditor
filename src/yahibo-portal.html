@@ -112,6 +112,10 @@ h1{font-size:22px;font-weight:700;margin-bottom:22px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
 .dlg{background:var(--bg2);border:1px solid var(--dv);border-radius:12px;box-shadow:var(--shadow);padding:22px 24px;width:440px;display:flex;flex-direction:column;gap:12px}
 .dlg .r{display:flex;justify-content:flex-end;gap:8px}
+/* クラウドのプロジェクトファイル：編集中・競合したコピーの印 */
+.file .th .cbs{position:absolute;right:8px;top:8px;display:flex;gap:4px}
+.cbadge{font-size:11px;line-height:18px;padding:0 8px;border-radius:9px;color:#fff;background:var(--ac)}
+.cbadge.wn{background:var(--wn)}
 /* Yahibo Studio Portal の Web 版だけの見た目（デスクトップ版は portal.css だけ） */
 a.b,a.na,a.file{text-decoration:none;color:inherit}
 a.b.pri{color:#fff}
@@ -198,6 +202,12 @@ a.b.pri{color:#fff}
   .wl{width:100%;max-width:none;border-radius:14px 14px 0 0;border-bottom:0;max-height:92dvh;padding-bottom:env(safe-area-inset-bottom,0px)}
   .wl-b{padding:6px 20px 4px}
 }
+/* チームの共有フォルダー（段階 3）：カードの右上のボタン */
+.fw{position:relative;min-width:0}
+.fbs{position:absolute;top:8px;right:8px;display:flex;gap:4px}
+.fbtn{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;border:0;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;text-decoration:none}
+.fbtn:hover{background:rgba(0,0,0,.65)}
+.fbtn:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
 
 </style>
 </head>
@@ -233,6 +243,8 @@ const ICON = {
   apps: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>',
   projects: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4"/></svg>',
   update: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5"/><path d="M16 3v4h-4"/></svg>',
+  folder: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h6a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z"/></svg>',
+  link: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-1 1"/><path d="M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1-1"/></svg>',
   search: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg>'
 };
 function thumbBg(p, fallback) {
@@ -245,6 +257,28 @@ function filterProjects(xs, q) {
   const k = q.trim().toLowerCase();
   if (!k) return xs;
   return xs.filter((p) => (p.name + " " + p.roles.join(" ")).toLowerCase().includes(k));
+}
+function folderLink(p) {
+  const s = typeof p.folder === "string" ? p.folder : "";
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" ? u.href : "";
+  } catch {
+    return "";
+  }
+}
+function folderService(url) {
+  let host = "";
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+  if (host === "1drv.ms" || host.endsWith("onedrive.live.com") || host.endsWith(".sharepoint.com")) return "OneDrive";
+  if (host === "drive.google.com") return "Google ドライブ";
+  if (host.endsWith("dropbox.com")) return "Dropbox";
+  if (host.endsWith("icloud.com")) return "iCloud Drive";
+  return "共有フォルダー";
 }
 const LEGACY_DB = "matsuko-editor";
 const FIRST_ID = "p0";
@@ -326,6 +360,7 @@ const st = {
   list: [],
   loading: false,
   dlg: "",
+  fpj: "",
   err: "",
   busy: false,
   wl: ""
@@ -390,7 +425,11 @@ function files(max) {
   if (st.srv === "none") return '<div class="empty">サーバーにつながりません</div>';
   const xs = filterProjects(st.list, st.q);
   if (!xs.length) return '<div class="empty">' + (st.q ? "見つかりません" : "まだありません") + "</div>";
-  return '<div class="files">' + xs.slice(0, max).map((p) => '<a class="file" href="' + h(SW + "?p=" + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name))) + '"><span class="lg sw">S</span><span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join("・") || "—") + "・" + when(p.edited || p.created) + "</div></a>").join("") + "</div>";
+  return '<div class="files">' + xs.slice(0, max).map((p) => {
+    const f = folderLink(p), admin = p.roles.includes("管理者");
+    const fb = (f ? '<a class="fbtn" href="' + h(f) + '" target="_blank" rel="noopener noreferrer" title="' + h(folderService(f)) + ' を開く" aria-label="' + h(folderService(f)) + ' を開く">' + ICON.folder + "</a>" : "") + (admin ? '<button class="fbtn" data-folder="' + h(p.id) + '" title="共有フォルダーのリンク" aria-label="共有フォルダーのリンク">' + ICON.link + "</button>" : "");
+    return '<div class="fw"><a class="file" href="' + h(SW + "?p=" + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name))) + '"><span class="lg sw">S</span><span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join("・") || "—") + "・" + when(p.edited || p.created) + "</div></a>" + (fb ? '<span class="fbs">' + fb + "</span>" : "") + "</div>";
+  }).join("") + "</div>";
 }
 function edList() {
   let s = null;
@@ -430,6 +469,10 @@ function account() {
 }
 function dialog() {
   if (!st.dlg) return "";
+  if (st.dlg === "folder") {
+    const p = st.list.find((x) => x.id === st.fpj);
+    return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="folder"><b id="dlgT">共有フォルダーのリンク</b><label class="fl">' + h(p ? p.name : "") + '<input id="f1" type="url" maxlength="600" autocomplete="off" placeholder="https://" value="' + h(p ? folderLink(p) : "") + '"></label><p class="er" role="alert">' + h(st.err) + '</p><div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button><button class="b pri"' + (st.busy ? " disabled" : "") + ">保存</button></div></form></div>";
+  }
   const id = me(), isNew = st.dlg === "new";
   return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="' + st.dlg + '"><b id="dlgT">' + (isNew ? "新規プロジェクト" : "プロジェクトに参加") + "</b>" + (isNew ? '<label class="fl">プロジェクト名<input id="f1" required maxlength="80" value="新しいプロジェクト"></label>' : '<label class="fl">招待コード<input id="f1" required maxlength="6" autocomplete="off" autocapitalize="characters"></label>') + '<label class="fl">表示名<input id="f2" required maxlength="80" value="' + h(id.name || "") + '"></label><p class="er" role="alert">' + h(st.err) + '</p><div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button><button class="b pri"' + (st.busy ? " disabled" : "") + ">" + (isNew ? "作成" : "参加する") + "</button></div></form></div>";
 }
@@ -534,6 +577,13 @@ document.addEventListener("click", (e) => {
     wlClose();
     return;
   }
+  const fd = t.closest("[data-folder]");
+  if (fd) {
+    e.preventDefault();
+    st.fpj = fd.dataset.folder || "";
+    openDlg("folder");
+    return;
+  }
   const a = t.closest("[data-a]")?.dataset.a;
   if (a === "new" || a === "join") openDlg(a);
   else if (a === "cancel") {
@@ -568,6 +618,27 @@ document.addEventListener("submit", (e) => {
   const f = e.target.closest("form[data-f]");
   if (!f) return;
   e.preventDefault();
+  if (f.dataset.f === "folder") {
+    const url = document.getElementById("f1").value.trim();
+    st.busy = true;
+    st.err = "";
+    render();
+    api("projects/" + encodeURIComponent(st.fpj) + "/folder", { url }).then((j) => {
+      const p2 = st.list.find((x) => x.id === st.fpj);
+      if (p2) {
+        if (j.folder) p2.folder = j.folder;
+        else delete p2.folder;
+      }
+      st.busy = false;
+      st.dlg = "";
+      render();
+    }, (x) => {
+      st.busy = false;
+      st.err = x.message;
+      render();
+    });
+    return;
+  }
   const v1 = document.getElementById("f1").value.trim();
   const v2 = document.getElementById("f2").value.trim();
   if (!v1 || !v2) return;

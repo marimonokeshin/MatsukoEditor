@@ -204,6 +204,143 @@ fn norm(p: &Path) -> String {
         .to_lowercase()
 }
 
+fn conf_file(app: &tauri::AppHandle) -> Option<PathBuf> {
+    use tauri::Manager;
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join("cloud.json"))
+}
+
+/// 選んだ保存先をファイルに残す（環境設定で変えたとき）
+pub fn remember(app: &tauri::AppHandle, folder: &str) {
+    if let Some(f) = conf_file(app) {
+        if let Some(d) = f.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::write(f, serde_json::json!({ "folder": folder }).to_string());
+    }
+}
+
+/// 残してある保存先（Portal から）。環境設定で選んでいなければ None
+fn remembered(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let v: Value = serde_json::from_slice(&std::fs::read(conf_file(app)?).ok()?).ok()?;
+    let s = v.get("folder")?.as_str()?.to_string();
+    (!s.is_empty()).then(|| PathBuf::from(s))
+}
+
+/// クラウドのフォルダーのプロジェクトファイル
+#[derive(Serialize)]
+pub struct CloudProject {
+    pub name: String,
+    pub path: String,
+    /// 更新した時刻（ミリ秒）
+    pub mt: Option<u64>,
+    pub size: u64,
+    /// ほかの人が使っていれば、その人
+    pub locked_by: Option<crate::pkglock::Owner>,
+    /// 競合したコピーの数
+    pub conflicts: usize,
+}
+
+#[derive(Serialize)]
+pub struct CloudList {
+    /// 保存先のフォルダー（<同期フォルダー>/Matsuko Editor）。選んでいなければ None
+    pub dir: Option<String>,
+    pub service: Option<&'static str>,
+    pub projects: Vec<CloudProject>,
+}
+
+/// Yahibo Studio Portal：クラウドのフォルダーのプロジェクトファイルの一覧（新しい順）
+#[tauri::command]
+pub fn cloud_projects(app: tauri::AppHandle) -> CloudList {
+    let Some(root) = remembered(&app).filter(|p| p.is_dir()) else {
+        return CloudList {
+            dir: None,
+            service: None,
+            projects: vec![],
+        };
+    };
+    let service = cloud_folders()
+        .into_iter()
+        .find(|f| norm(&root).starts_with(&norm(Path::new(&f.path))))
+        .map(|f| f.service);
+    let dir = root.join("Matsuko Editor");
+    let mut projects: Vec<CloudProject> = list_packages(&dir)
+        .into_iter()
+        .map(|p| {
+            let md = std::fs::metadata(&p).ok();
+            let stem = crate::package::file_stem(&p).unwrap_or_default();
+            CloudProject {
+                name: stem,
+                mt: md
+                    .as_ref()
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_millis() as u64),
+                size: md.map(|m| m.len()).unwrap_or(0),
+                locked_by: crate::pkglock::locked_by(&p),
+                conflicts: crate::pkglock::conflicts(&p).len(),
+                path: p.to_string_lossy().into_owned(),
+            }
+        })
+        .collect();
+    projects.sort_by_key(|b| std::cmp::Reverse(b.mt));
+    CloudList {
+        dir: Some(dir.to_string_lossy().into_owned()),
+        service,
+        projects,
+    }
+}
+
+/// フォルダーの .matsuko（競合したコピーと、まだダウンロードされていない iCloud のものも）。
+/// 競合したコピーは、元のファイルの数に入れるので一覧には出さない
+pub fn list_packages(dir: &Path) -> Vec<PathBuf> {
+    let names: Vec<String> = std::fs::read_dir(dir)
+        .map(|it| {
+            it.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    pick_packages(&names)
+        .into_iter()
+        .map(|n| dir.join(n))
+        .collect()
+}
+
+/// 名前の一覧から、一覧に出すプロジェクトファイルの名前を選ぶ（テストから呼ぶ）
+pub fn pick_packages(names: &[String]) -> Vec<String> {
+    let ext = format!(".{}", crate::package::EXT);
+    // iCloud の「.名前.matsuko.icloud」は「名前.matsuko」にする
+    let mut all: Vec<String> = names
+        .iter()
+        .filter_map(|n| {
+            if n.ends_with(&ext) && !n.starts_with("~$") && !n.starts_with('.') {
+                Some(n.clone())
+            } else {
+                n.strip_prefix('.')
+                    .and_then(|r| r.strip_suffix(".icloud"))
+                    .filter(|r| r.ends_with(&ext))
+                    .map(|r| r.to_string())
+            }
+        })
+        .collect();
+    all.sort();
+    all.dedup();
+    let stems: Vec<String> = all
+        .iter()
+        .map(|n| n.trim_end_matches(&ext).to_string())
+        .collect();
+    all.into_iter()
+        .filter(|n| {
+            !stems
+                .iter()
+                .any(|s| s != n.trim_end_matches(&ext) && crate::pkglock::is_conflict(s, n))
+        })
+        .collect()
+}
+
 /// プロジェクトファイルのダイアログで最初に開く場所。同期フォルダーを選んであれば
 /// 「<同期フォルダー>/Matsuko Editor」（なければ作る）。使えなければ None
 pub fn start_dir() -> Option<PathBuf> {
@@ -271,6 +408,26 @@ mod tests {
 
     fn names(v: &[Found]) -> Vec<(&str, &str)> {
         v.iter().map(|f| (f.service, f.name.as_str())).collect()
+    }
+
+    #[test]
+    fn picks_projects_without_copies() {
+        let v: Vec<String> = [
+            "Trip.matsuko",
+            "Trip (Taro's conflicted copy 2026-01-01).matsuko",
+            "~$Trip.matsuko.tmp",
+            "Trip.matsuko-lock",
+            ".Song.matsuko.icloud",
+            "notes.txt",
+            "Trip-final.matsuko",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(
+            pick_packages(&v),
+            vec!["Song.matsuko", "Trip-final.matsuko", "Trip.matsuko"]
+        );
     }
 
     #[test]

@@ -16,7 +16,7 @@ S={page:'edit',theme:'system',accent:'blue',
   fx:'オブジェクトトラッキング',fxClosed:{},ba:'after',kfMode:'リニア',
   rmode:'sync',line:1,take:1,tsel:1,mute:{},solo:{},countin:true,
   preset:0,x:null,queue:[],xplay:null,sil:{thr:'-35 dB',min:'0.5 秒'},
-  linked:false,savedAt:null,pkgRo:null,
+  linked:false,savedAt:null,pkgRo:null,od:null,
   t:{cut:0,edit:0,fx:0},fxTl:(function(){try{return localStorage.getItem('matsuko.fxTl')||'kf';}catch(e){return 'kf';}})(),rec:24.27};
 TOTAL={cut:130,fx:120};
 try{

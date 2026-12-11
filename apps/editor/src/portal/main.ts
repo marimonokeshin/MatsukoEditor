@@ -21,7 +21,13 @@ const st = {
   only: '' as '' | 'editor' | 'scenario',
   upd: { enabled: false, state: 'idle' as 'idle' | 'checking' | 'none' | 'found' | 'error' | 'installing', found: null as Avail | null, err: '', p: 0, ask: false },
   recent: [] as Recent[],
+  cloud: null as CloudList | null,
 };
+
+/** クラウドの同期フォルダーのプロジェクトファイル（src-tauri/src/cloud.rs の cloud_projects） */
+interface CloudProject { name: string; path: string; mt: number | null; size: number; locked_by: { user: string; host: string } | null; conflicts: number }
+interface CloudList { dir: string | null; service: string | null; projects: CloudProject[] }
+const SERVICE: Record<string, string> = { onedrive: 'OneDrive', gdrive: 'Google ドライブ', icloud: 'iCloud Drive', dropbox: 'Dropbox' };
 
 interface App { id: string; name: string; sub: string; mark: string; cls: string; url?: string }
 /** デスクトップ版（このパソコンに入っているもの） */
@@ -68,6 +74,24 @@ function files(max: number): string {
   }).join('') + '</div>';
 }
 
+function cloud(max: number): string {
+  const c = st.cloud;
+  if (!c) return '';
+  const cat = c.dir ? (c.service ? SERVICE[c.service] || c.service : 'フォルダー') : '';
+  const head = '<div class="sec"><h2>クラウド</h2>' + (cat ? '<span class="cat" title="' + h(c.dir || '') + '">' + h(cat) + '</span>' : '') + '</div>';
+  if (!c.dir) return head + '<div class="empty">保存先が選ばれていません</div>';
+  const xs = c.projects.filter((p) => hit(p.name));
+  if (!xs.length) return head + '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
+  return head + '<div class="files">' + xs.slice(0, max).map((p) => {
+    const i = c.projects.indexOf(p);
+    const who = p.locked_by ? (p.locked_by.user || '') + (p.locked_by.host ? '（' + p.locked_by.host + '）' : '') : '';
+    return '<button class="file" data-pkg="' + i + '" title="' + h(p.path) + '"><div class="th" style="background:' + thumb(p.name, 'editor') + '"><span class="lg me">M</span>' +
+      (p.locked_by || p.conflicts ? '<span class="cbs">' + (p.locked_by ? '<span class="cbadge" title="' + h(who + ' が編集中') + '">編集中</span>' : '') +
+        (p.conflicts ? '<span class="cbadge wn" title="競合したコピー ' + p.conflicts + ' 件">競合 ' + p.conflicts + '</span>' : '') + '</span>' : '') + '</div>' +
+      '<div class="nm">' + h(p.name) + '</div><div class="mt">' + (who ? h(who) + ' が編集中' : 'Matsuko Editor') + '・' + when(p.mt) + '</div></button>';
+  }).join('') + '</div>';
+}
+
 function seg(): string {
   const b = (v: typeof st.only, t: string) => '<button data-only="' + v + '" aria-pressed="' + (st.only === v) + '">' + t + '</button>';
   return '<div class="seg" role="group" aria-label="アプリで絞り込む">' + b('', 'すべて') + b('editor', 'Matsuko Editor') + b('scenario', 'Scenario Writer') + '</div>';
@@ -77,7 +101,7 @@ function home(): string {
   return '<h1>ホーム</h1>' +
     appSection('アプリ', 'デスクトップ版', DESK, updNote()) +
     appSection('Web 版', 'ブラウザーで開く', WEB) +
-    '<div class="sec"><h2>最近のプロジェクト</h2>' + seg() + '<button class="lk" data-go="projects">すべて表示</button></div>' + files(10);
+    '<div class="sec"><h2>最近のプロジェクト</h2>' + seg() + '<button class="lk" data-go="projects">すべて表示</button></div>' + files(10) + cloud(10);
 }
 
 function apps(): string {
@@ -85,7 +109,7 @@ function apps(): string {
 }
 
 function projects(): string {
-  return '<h1>プロジェクト</h1><div class="sec">' + seg() + '</div>' + files(200);
+  return '<h1>プロジェクト</h1><div class="sec">' + seg() + '</div>' + files(200) + cloud(500);
 }
 
 function update(): string {
@@ -141,6 +165,10 @@ function check(): void {
   }, (e) => { st.upd.state = 'error'; st.upd.err = String(e); render(); });
 }
 
+function loadCloud(): void {
+  invoke<CloudList>('cloud_projects').then((c) => { st.cloud = c; render(); }, () => { st.cloud = null; });
+}
+
 function loadRecent(): void {
   invoke<{ dir: string; name: string; mt?: number | null }[]>('project_recent').catch(() => []).then((ed) => {
     const list: Recent[] = (ed || []).map((r) => ({ app: 'editor', name: r.name, dir: r.dir, mt: r.mt ?? null, pct: null }));
@@ -159,6 +187,12 @@ document.addEventListener('click', (e) => {
   if (f) { st.only = (f.dataset.only || '') as typeof st.only; render(); return; }
   const g = t.closest('[data-go]') as HTMLElement | null;
   if (g) { st.page = g.dataset.go as Page; render(); return; }
+  const k = t.closest('[data-pkg]') as HTMLElement | null;
+  if (k) {
+    const x = st.cloud?.projects[+(k.dataset.pkg || 0)];
+    if (x) invoke('app_open_package', { path: x.path }).catch((y) => alert(String(y)));
+    return;
+  }
   const r = t.closest('[data-r]') as HTMLElement | null;
   if (r) {
     const x = st.recent[+(r.dataset.r || 0)];
@@ -185,9 +219,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.upd.a
 listen<{ p: number; done?: boolean }>('update-progress', (e) => { if (st.upd.state === 'installing') { st.upd.p = e.payload.p; render(); } }).catch(() => {});
 /* ほかの窓（Scenario Writer）が保存したら、一覧を取り直す */
 addEventListener('storage', () => loadRecent());
-addEventListener('focus', () => loadRecent());
+addEventListener('focus', () => { loadRecent(); loadCloud(); });
 
 Promise.all([invoke<{ enabled: boolean; current: string }>('update_info').catch(() => null)]).then(([info]) => {
   if (info) { st.ver = info.current; st.upd.enabled = info.enabled; }
-  render(); loadRecent(); check();
+  render(); loadRecent(); loadCloud(); check();
 });

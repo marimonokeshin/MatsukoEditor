@@ -6,7 +6,7 @@
 import './portal.css';
 import './web.css';
 import { h, when, thumb, ICON, logo } from './view';
-import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdata';
+import { sortProjects, filterProjects, thumbBg, folderLink, folderService, type WebProject } from './webdata';
 import { parseLib, sorted as sortedLib } from '../core/webLib';
 import { welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, type WStep } from './welcome';
 
@@ -27,7 +27,8 @@ const st = {
   cfg: {} as Cfg,
   list: [] as WebProject[],
   loading: false,
-  dlg: '' as '' | 'new' | 'join',
+  dlg: '' as '' | 'new' | 'join' | 'folder',
+  fpj: '',
   err: '',
   busy: false,
   wl: '' as WStep | '',
@@ -96,9 +97,15 @@ function files(max: number): string {
   if (st.srv === 'none') return '<div class="empty">サーバーにつながりません</div>';
   const xs = filterProjects(st.list, st.q);
   if (!xs.length) return '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
-  return '<div class="files">' + xs.slice(0, max).map((p) =>
-    '<a class="file" href="' + h(SW + '?p=' + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name, 'editor'))) + '"><span class="lg sw">S</span>' +
-    '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></a>').join('') + '</div>';
+  return '<div class="files">' + xs.slice(0, max).map((p) => {
+    // チームの共有フォルダー（段階 3）：開く（メンバー）・リンクを決める（管理者）
+    const f = folderLink(p), admin = p.roles.includes('管理者');
+    const fb = (f ? '<a class="fbtn" href="' + h(f) + '" target="_blank" rel="noopener noreferrer" title="' + h(folderService(f)) + ' を開く" aria-label="' + h(folderService(f)) + ' を開く">' + ICON.folder + '</a>' : '') +
+      (admin ? '<button class="fbtn" data-folder="' + h(p.id) + '" title="共有フォルダーのリンク" aria-label="共有フォルダーのリンク">' + ICON.link + '</button>' : '');
+    return '<div class="fw"><a class="file" href="' + h(SW + '?p=' + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name, 'editor'))) + '"><span class="lg sw">S</span>' +
+      '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></a>' +
+      (fb ? '<span class="fbs">' + fb + '</span>' : '') + '</div>';
+  }).join('') + '</div>';
 }
 
 /* Matsuko Editor のブラウザ版（同じサイトの /editor/）が、このブラウザに保存したプロジェクト（core/webLib.ts）。?open=ID で開く */
@@ -143,6 +150,13 @@ function account(): string {
 
 function dialog(): string {
   if (!st.dlg) return '';
+  if (st.dlg === 'folder') {
+    const p = st.list.find((x) => x.id === st.fpj);
+    return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="folder"><b id="dlgT">共有フォルダーのリンク</b>' +
+      '<label class="fl">' + h(p ? p.name : '') + '<input id="f1" type="url" maxlength="600" autocomplete="off" placeholder="https://" value="' + h(p ? folderLink(p) : '') + '"></label>' +
+      '<p class="er" role="alert">' + h(st.err) + '</p>' +
+      '<div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button><button class="b pri"' + (st.busy ? ' disabled' : '') + '>保存</button></div></form></div>';
+  }
   const id = me(), isNew = st.dlg === 'new';
   return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="' + st.dlg + '"><b id="dlgT">' + (isNew ? '新規プロジェクト' : 'プロジェクトに参加') + '</b>' +
     (isNew ? '<label class="fl">プロジェクト名<input id="f1" required maxlength="80" value="新しいプロジェクト"></label>' : '<label class="fl">招待コード<input id="f1" required maxlength="6" autocomplete="off" autocapitalize="characters"></label>') +
@@ -213,7 +227,7 @@ async function start(): Promise<void> {
   if (st.srv === 'ok') load();
 }
 
-function openDlg(k: 'new' | 'join'): void {
+function openDlg(k: 'new' | 'join' | 'folder'): void {
   st.dlg = k; st.err = ''; st.busy = false; render();
   (document.getElementById('f1') as HTMLInputElement | null)?.focus();
 }
@@ -223,6 +237,8 @@ document.addEventListener('click', (e) => {
   const g = t.closest('[data-go]') as HTMLElement | null;
   if (g) { st.page = g.dataset.go as Page; render(); return; }
   if (t.classList.contains('wl-ov')) { wlClose(); return; }
+  const fd = t.closest('[data-folder]') as HTMLElement | null;
+  if (fd) { e.preventDefault(); st.fpj = fd.dataset.folder || ''; openDlg('folder'); return; }
   const a = (t.closest('[data-a]') as HTMLElement | null)?.dataset.a;
   if (a === 'new' || a === 'join') openDlg(a);
   else if (a === 'cancel') { st.dlg = ''; render(); }
@@ -244,6 +260,16 @@ document.addEventListener('submit', (e) => {
   const f = (e.target as HTMLElement).closest('form[data-f]') as HTMLFormElement | null;
   if (!f) return;
   e.preventDefault();
+  if (f.dataset.f === 'folder') {
+    const url = (document.getElementById('f1') as HTMLInputElement).value.trim();
+    st.busy = true; st.err = ''; render();
+    api<{ folder: string | null }>('projects/' + encodeURIComponent(st.fpj) + '/folder', { url }).then((j) => {
+      const p = st.list.find((x) => x.id === st.fpj);
+      if (p) { if (j.folder) p.folder = j.folder; else delete p.folder; }
+      st.busy = false; st.dlg = ''; render();
+    }, (x: Error) => { st.busy = false; st.err = x.message; render(); });
+    return;
+  }
   const v1 = (document.getElementById('f1') as HTMLInputElement).value.trim();
   const v2 = (document.getElementById('f2') as HTMLInputElement).value.trim();
   if (!v1 || !v2) return;

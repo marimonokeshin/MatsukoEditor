@@ -84,3 +84,9 @@ a.b.pri{color:#fff}
   .wl{width:100%;max-width:none;border-radius:14px 14px 0 0;border-bottom:0;max-height:92dvh;padding-bottom:env(safe-area-inset-bottom,0px)}
   .wl-b{padding:6px 20px 4px}
 }
+/* チームの共有フォルダー（段階 3）：カードの右上のボタン */
+.fw{position:relative;min-width:0}
+.fbs{position:absolute;top:8px;right:8px;display:flex;gap:4px}
+.fbtn{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;border:0;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;text-decoration:none}
+.fbtn:hover{background:rgba(0,0,0,.65)}
+.fbtn:focus-visible{outline:2px solid var(--ac);outline-offset:1px}

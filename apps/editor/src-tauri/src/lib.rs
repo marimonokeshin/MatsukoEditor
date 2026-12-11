@@ -172,6 +172,8 @@ pub fn run() {
             package::project_pack,
             package::project_unpack,
             cloud::cloud_folders,
+            cloud::cloud_projects,
+            apps::app_open_package,
             pkglock::pkg_info,
             pkglock::pkg_lock,
             package::project_take_pending,

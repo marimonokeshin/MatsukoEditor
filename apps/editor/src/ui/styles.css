@@ -966,3 +966,10 @@ html.phone .phsh{flex:none;position:relative;display:flex;align-items:center;gap
 html.phone .phsh .grab{position:absolute;left:50%;top:5px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--bd)}
 html.phone .phsh b{flex:1;font-size:16px;font-weight:700;color:var(--tx)}
 .pkgcf{display:flex;flex-direction:column;gap:6px;margin:4px 0 14px;max-height:220px;overflow:auto}
+/* OneDrive から開く（onedrive.ts） */
+.odl{display:flex;flex-direction:column;gap:2px;max-height:360px;overflow:auto;margin:0 0 14px;border:1px solid var(--bd);border-radius:4px}
+.odr{display:flex;align-items:center;gap:10px;padding:8px 10px}
+.odr+.odr{border-top:1px solid var(--bd)}
+.odn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.odn b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.odn .mu{font-size:12px}

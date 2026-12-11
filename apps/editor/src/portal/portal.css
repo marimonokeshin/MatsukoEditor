@@ -96,3 +96,7 @@ h1{font-size:22px;font-weight:700;margin-bottom:22px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
 .dlg{background:var(--bg2);border:1px solid var(--dv);border-radius:12px;box-shadow:var(--shadow);padding:22px 24px;width:440px;display:flex;flex-direction:column;gap:12px}
 .dlg .r{display:flex;justify-content:flex-end;gap:8px}
+/* クラウドのプロジェクトファイル：編集中・競合したコピーの印 */
+.file .th .cbs{position:absolute;right:8px;top:8px;display:flex;gap:4px}
+.cbadge{font-size:11px;line-height:18px;padding:0 8px;border-radius:9px;color:#fff;background:var(--ac)}
+.cbadge.wn{background:var(--wn)}

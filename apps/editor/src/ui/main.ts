@@ -49,6 +49,7 @@ import { init as iTp } from './trackpad';
 import { init as iTouch } from './touch';
 import { init as iMix } from './mixer';
 import { init as iPdev } from './prefsDev';
+import { init as iOd } from './onedrive';
 
 iI18n(); // 言語（最初に。画面に出る文字を訳す）
 initPanels(); // パネルの幅（最初に描く前に読み込む）
@@ -98,4 +99,6 @@ iTp();
 iTouch();
 iMix();
 iPdev();
+/* OneDrive（ブラウザ版）：使えるとわかったとき・ログインしたときに、環境設定（開いていれば）とメニューを描き直す */
+iOd(function(){var d=document.getElementById('dlg');if(d&&!d.hidden&&d.querySelector('.prefs'))renderPrefs();draw();});
 i26();
