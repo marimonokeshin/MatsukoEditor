@@ -37,6 +37,7 @@ const st = {
   su: null as Signup | null,
   acct: null as Account | null,
   msg: '',
+  um: false,
   fpj: '',
   err: '',
   busy: false,
@@ -152,7 +153,12 @@ function projects(): string {
 function account(): string {
   if (st.srv !== 'ok') return '';
   const id = me();
-  if (id.ms) return '<button class="who lk" data-go="account" title="アカウント" aria-label="アカウント">' + h(id.name || id.email || 'アカウント') + '</button><button class="b" data-a="logout">ログアウト</button>';
+  if (id.ms) {
+    const nm = id.name || id.email || 'アカウント';
+    return '<span class="umw"><button class="uav" data-a="umenu" title="' + h(nm) + '" aria-label="アカウント：' + h(nm) + '" aria-haspopup="menu" aria-expanded="' + (st.um ? 'true' : 'false') + '">' + h(nm.slice(0, 1).toUpperCase()) + '</button>' +
+      (st.um ? '<div class="um" role="menu"><div class="um-hd"><span class="uav big" aria-hidden="true">' + h(nm.slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(nm) + '</b><span>' + h(id.email || '') + '</span></div></div>' +
+        '<button role="menuitem" data-go="account">アカウント</button><button role="menuitem" data-a="logout">ログアウト</button></div>' : '') + '</span>';
+  }
   if (!provs().length) return '';
   return '<button class="b" data-a="login">ログイン</button>';
 }
@@ -251,7 +257,7 @@ function render(): void {
   const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'account' ? accountPage() : projects();
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio Portal</span></div><label class="srch">' + ICON.search +
-    '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="b" data-a="install">インストール</button>' : '') + account() + HELP_BTN + '</div></header>' +
+    '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="hib" data-a="install" title="インストール" aria-label="インストール"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 8.5l4 4 4-4M4 15.5h12"/></svg></button>' : '') + account() + HELP_BTN + '</div></header>' +
     '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') +
     '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog() + wlDlg();
@@ -306,6 +312,7 @@ function openDlg(k: 'new' | 'join' | 'folder'): void {
 
 document.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
+  if (st.um && !t.closest('[data-a="umenu"]')) { st.um = false; if (!t.closest('.um [data-go],.um [data-a]')) render(); }
   const g = t.closest('[data-go]') as HTMLElement | null;
   if (g) { st.page = g.dataset.go as Page; st.msg = ''; render(); if (st.page === 'account') loadAcct(); return; }
   if (t.classList.contains('wl-ov')) { wlClose(); return; }
@@ -313,6 +320,7 @@ document.addEventListener('click', (e) => {
   if (fd) { e.preventDefault(); st.fpj = fd.dataset.folder || ''; openDlg('folder'); return; }
   const ab = t.closest('[data-a]') as HTMLElement | null;
   const a = ab?.dataset.a, v = ab?.dataset.v || '';
+  if (a === 'umenu') { st.um = !st.um; render(); return; }
   if (a === 'new' || a === 'join') openDlg(a);
   else if (a === 'cancel') { st.dlg = ''; render(); }
   else if (a === 'install' && INST) { const ev = INST; INST = null; render(); ev.prompt().catch(() => null); }
@@ -384,6 +392,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (st.um) { st.um = false; render(); return; }
   if (st.dlg) { st.dlg = ''; render(); } else if (st.wl) wlClose();
 });
 addEventListener('focus', () => { if (st.srv === 'ok') load(); });
