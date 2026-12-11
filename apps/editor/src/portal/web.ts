@@ -189,25 +189,26 @@ function setAcct(a: Account): void {
 
 function dialog(): string {
   if (!st.dlg) return '';
+  /* ログイン・アカウントの作成：画面いっぱいの背景に、大きなカードを出す */
+  const card = (inner: string, form = '') => '<div class="ov lgn-ov"><' + (form ? 'form data-f="' + form + '"' : 'div') + ' class="lgn" role="dialog" aria-modal="true" aria-labelledby="dlgT">' +
+    '<button type="button" class="lgn-x" data-a="cancel" title="閉じる" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
+    '<div class="lgn-hd">' + logo('lgn-lg') + '<span>Yahibo Studio</span></div>' + inner + '</' + (form ? 'form' : 'div') + '></div>';
   if (st.dlg === 'login') {
-    return '<div class="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><b id="dlgT">ログイン</b>' +
-      '<div class="aprov">' + (provs().length ? provBtns(provs(), 'auth') : '<div class="empty">' + (st.srv === 'checking' ? '読み込み中…' : 'ログインの設定がありません') + '</div>') + '</div><p class="er" role="alert">' + h(st.err) + '</p>' +
-      '<div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button></div></div></div>';
+    const ps = provs();
+    return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub">Yahibo アカウントでログイン</p>' +
+      '<div class="lgn-or"><span>アカウントを選ぶ</span></div>' +
+      '<div class="lgn-btns">' + (ps.length ? provBtns(ps, 'auth', ' でログイン') : '<div class="empty">' + (st.srv === 'checking' ? '読み込み中…' : 'ログインの設定がありません') + '</div>') + '</div>' +
+      '<p class="er" role="alert">' + h(st.err) + '</p>' +
+      '<div class="lgn-ft"><a href="' + h(GUIDE + 'portal/#login') + '" target="_blank" rel="noopener">ログインのヘルプ</a></div>');
   }
   if (st.dlg === 'signup' && st.su) {
     const s = st.su;
-    return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="signup"><b id="dlgT">Yahibo アカウントを作成</b>' +
-      '<div class="wl-ok"><span aria-hidden="true">✓</span>' + h(provName(s.prov)) + '：' + h(s.email || s.name) + '</div>' +
-      '<label class="fl">表示名<input id="f1" required maxlength="80" value="' + h(s.name) + '"></label>' +
+    return card('<h2 id="dlgT">アカウントを作成</h2><p class="lgn-sub">Yahibo アカウント</p>' +
+      '<div class="lgn-who"><span class="lgn-av" aria-hidden="true">' + h((s.name || s.email || '?').slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(s.name || s.email) + '</b><span>' + h(provName(s.prov)) + '：' + h(s.email) + '</span></div></div>' +
+      '<label class="lgn-fl"><span>表示名</span><input id="f1" required maxlength="80" value="' + h(s.name) + '"></label>' +
       '<p class="er" role="alert">' + h(st.err) + '</p>' +
-      '<div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button><button class="b pri"' + (st.busy ? ' disabled' : '') + '>作成</button></div></form></div>';
-  }
-  if (st.dlg === 'folder') {
-    const p = st.list.find((x) => x.id === st.fpj);
-    return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="folder"><b id="dlgT">共有フォルダーのリンク</b>' +
-      '<label class="fl">' + h(p ? p.name : '') + '<input id="f1" type="url" maxlength="600" autocomplete="off" placeholder="https://" value="' + h(p ? folderLink(p) : '') + '"></label>' +
-      '<p class="er" role="alert">' + h(st.err) + '</p>' +
-      '<div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button><button class="b pri"' + (st.busy ? ' disabled' : '') + '>保存</button></div></form></div>';
+      '<button class="b pri lgn-go"' + (st.busy ? ' disabled' : '') + '>作成</button>' +
+      '<div class="lgn-ft"><button type="button" class="lk" data-a="cancel">キャンセル</button></div>', 'signup');
   }
   const id = me(), isNew = st.dlg === 'new';
   return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="' + st.dlg + '"><b id="dlgT">' + (isNew ? '新規プロジェクト' : 'プロジェクトに参加') + '</b>' +
