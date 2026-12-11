@@ -21,7 +21,7 @@ export function fit(){
     ['dd','cx','toast','dlg','drop'].forEach(function(id){var el=document.getElementById(id);if(el&&el.parentNode!==a0)a0.appendChild(el);});
     SCALE=1;a0.classList.add('fit');document.body.classList.add('fit');a0.style.zoom='';a0.style.transform='none';document.documentElement.dataset.scale='native';
     a0.style.width=(w0/s0)+'px';a0.style.height=(h0/s0)+'px';a0.style.setProperty('--xh',Math.max(0,Math.round(h0/s0-BASE_H))+'px');a0.style.setProperty('--xw',Math.max(0,Math.round(w0/s0-BASE_W))+'px');
-    if(Math.abs(s0-Z)>0.001){NZ=s0;Promise.resolve(HOST.zoom(s0)).catch(function(){});}
+    if(Math.abs(s0-Z)>0.001){NZ=s0;Promise.resolve(HOST.zoom(s0)).catch(function(){});}if(window.MTB)window.MTB.zoom(s0);
     return;}
   /* スマホ（縦の画面）：縮めずに等倍で出し、パネルを 1 つずつ切り替える（phone.ts） */
   var ph=phoneNow(HOST);if(ph!==PHONE){setPhone(ph);draw();}

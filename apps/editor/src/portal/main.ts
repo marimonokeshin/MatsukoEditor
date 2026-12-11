@@ -3,6 +3,8 @@
 // 形は Creative Cloud 風（docs/mockups/suite-design/portal.html）。アプリはデスクトップ版と Web 版に分ける
 import '@fontsource-variable/noto-sans-jp';
 import './portal.css';
+// タイトルバーと上の帯を一体にする
+import '../titlebar.js';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { scenarioProjects, type Recent } from './recent';
@@ -127,6 +129,7 @@ function render(): void {
     '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + nav('update', '更新') +
     '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask();
+  (window as unknown as { MTB?: { init(e: Element | null): void } }).MTB?.init(app.querySelector('header.top'));
   if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 

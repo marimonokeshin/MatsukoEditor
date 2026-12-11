@@ -80,6 +80,8 @@ export interface Host {
   envInfo(): Promise<EnvInfo>;
   /** PC に入っているフォント（テロップで使う） */
   systemFonts(): Promise<SysFont[]>;
+  /** ほかのアプリ（Yahibo Studio Portal・Scenario Writer）を開く */
+  openApp(name: string): Promise<void>;
   /** メインのウインドウ：閉じようとしたとき（fn が true を返したら閉じない）・閉じる */
   window: {
     onCloseRequested(fn: () => boolean): Promise<UnlistenFn>;
@@ -292,6 +294,7 @@ const host: Host = {
   desktop: true,
   envInfo: () => invoke<EnvInfo>('env_info'),
   systemFonts: () => invoke<SysFont[]>('system_fonts'),
+  openApp: (name) => invoke('app_open', { name }),
   window: {
     onCloseRequested: (fn) => getCurrentWindow().onCloseRequested((e) => { if (fn()) e.preventDefault(); }),
     close: () => getCurrentWindow().destroy(),

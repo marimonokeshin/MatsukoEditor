@@ -58,4 +58,6 @@
     downloads: function () { return downloads; }
   };
   window.claude = { use: function (n) { return Promise.resolve(C[n] ? C[n]() : null); } };
+  /* 上の帯をタイトルバーと一体にする（titlebar.js） */
+  document.addEventListener('DOMContentLoaded', function () { if (window.MTB) window.MTB.init(document.querySelector('header')); });
 })();

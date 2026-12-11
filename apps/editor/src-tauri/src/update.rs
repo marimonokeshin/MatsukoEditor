@@ -61,6 +61,10 @@ pub async fn update_check(app: AppHandle) -> Result<Option<Available>, String> {
         return Err("このビルドでは更新を確認できません".into());
     }
     let mut b = app.updater_builder().pubkey(pubkey());
+    // Windows の別々のアプリ（Yahibo Studio Portal など）から更新したとき：インストールのあとに、同じアプリを起動し直す
+    if let Some(a) = crate::apps::restart_arg() {
+        b = b.installer_arg(a);
+    }
     // 試験用：MATSUKO_UPDATE_URL で、確認する latest.json の場所を変えられる
     if let Some(url) = std::env::var("MATSUKO_UPDATE_URL")
         .ok()

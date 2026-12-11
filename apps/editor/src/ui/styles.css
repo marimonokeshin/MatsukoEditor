@@ -67,6 +67,7 @@ body.fit{overflow:hidden}
 #top .logo{font-size:15px;color:var(--ac);font-weight:600;letter-spacing:.01em}
 #top .pthome{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin-right:-4px;border-radius:6px;color:var(--tx2);flex:none}
 #top .pthome:hover{background:var(--bg3);color:var(--tx)}
+#top button.pthome{border:0;background:none;padding:0;cursor:pointer}#top button.pthome:hover{background:var(--bg3)}
 .av{display:flex}.av span{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:500;font-size:11px;box-shadow:0 0 0 2px var(--bg1)}.av span+span{margin-left:-6px}
 
 /* メニューバー */

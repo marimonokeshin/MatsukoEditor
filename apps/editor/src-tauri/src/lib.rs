@@ -37,13 +37,28 @@ mod tools;
 mod track;
 mod update;
 
-use tauri::{DragDropEvent, Manager, RunEvent, WindowEvent};
+use tauri::{DragDropEvent, Manager, RunEvent, WebviewEvent, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// プラグインを調べる別プロセスの中身：結果を JSON のファイルに書く（落ちたら書かれない）
 pub fn plug_scan_child(path: &std::ffi::OsStr, out: &std::ffi::OsStr) {
     let s = matsuko_plug::scan_json(std::path::Path::new(path));
     let _ = std::fs::write(out, s);
+}
+
+/// ドロップされたファイルを受ける（Matsuko Editor の窓だけ。再生ウィンドウなどへのドロップは受けない）
+fn on_drop(
+    app: &tauri::AppHandle,
+    label: &str,
+    paths: &[std::path::PathBuf],
+    pos: tauri::LogicalPosition<f64>,
+) {
+    if label != "main" {
+        return;
+    }
+    // OS のドラッグの処理の中（Windows では終わるまで抜けない）で重いことをしないよう、別のスレッドで知らせる
+    let (app, paths) = (app.clone(), paths.to_vec());
+    std::thread::spawn(move || media::on_drop(&app, &paths, pos.x, pos.y));
 }
 
 pub fn run() {
@@ -105,18 +120,28 @@ pub fn run() {
             Ok(())
         })
         .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()))
+        // OS からのドロップは Rust で受け、使ってよいファイルとして覚えてから画面に知らせる。
+        // tauri の unstable（プラグインの画面のため）では、窓の中のウェブはウェブのイベントとして届くので、両方で受ける
         .on_window_event(|w, e| {
-            // OS からのドロップは Rust で受け、使ってよいファイルとして覚えてから画面に知らせる
             if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, position }) = e {
-                // 再生ウィンドウへのドロップは受けない
-                if w.label() != "main" {
-                    return;
-                }
                 let scale = w.scale_factor().unwrap_or(1.0);
-                let pos = position.to_logical::<f64>(scale);
-                // OS のドラッグの処理の中（Windows では終わるまで抜けない）で重いことをしないよう、別のスレッドで知らせる
-                let (app, paths) = (w.app_handle().clone(), paths.clone());
-                std::thread::spawn(move || media::on_drop(&app, &paths, pos.x, pos.y));
+                on_drop(
+                    w.app_handle(),
+                    w.label(),
+                    paths,
+                    position.to_logical::<f64>(scale),
+                );
+            }
+        })
+        .on_webview_event(|v, e| {
+            if let WebviewEvent::DragDrop(DragDropEvent::Drop { paths, position }) = e {
+                let scale = v.window().scale_factor().unwrap_or(1.0);
+                on_drop(
+                    v.app_handle(),
+                    v.label(),
+                    paths,
+                    position.to_logical::<f64>(scale),
+                );
             }
         })
         .invoke_handler(tauri::generate_handler![

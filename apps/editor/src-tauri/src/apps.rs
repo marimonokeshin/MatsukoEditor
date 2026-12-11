@@ -49,6 +49,14 @@ impl Kind {
             _ => None,
         }
     }
+    /// 引数 --app= で使う名前
+    pub fn arg(self) -> &'static str {
+        match self {
+            Kind::Editor => "editor",
+            Kind::Scenario => "scenario",
+            Kind::Portal => "portal",
+        }
+    }
     fn parse(s: &str) -> Option<Kind> {
         match s {
             "editor" | "matsuko" | "main" => Some(Kind::Editor),
@@ -77,6 +85,35 @@ pub fn from_args<I: IntoIterator<Item = S>, S: Into<OsString>>(args: I) -> Kind 
         }
     }
     Kind::Editor
+}
+
+/// 引数から --app（--app=名前・--app 名前）を除いたもの
+#[cfg_attr(not(windows), allow(dead_code))]
+fn without_app_args(v: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut skip = false;
+    for a in v {
+        if skip {
+            skip = false;
+        } else if a == "--app" {
+            skip = true;
+        } else if !a.starts_with("--app=") {
+            out.push(a.clone());
+        }
+    }
+    out
+}
+
+/// このプロセスで動いているアプリ
+pub fn current() -> Kind {
+    ME.get().copied().unwrap_or(Kind::Editor)
+}
+
+/// 更新のあとにインストーラーが起動し直すときの引数（Windows）。
+/// インストーラーは Matsuko Editor.exe を起動するので、別々のアプリでは、開くアプリを付けておく（なければ Matsuko Editor が開いてしまう）
+pub fn restart_arg() -> Option<String> {
+    let k = current();
+    (separate() && k != Kind::Editor).then(|| format!("--app={}", k.arg()))
 }
 
 /// 起動したときに開くアプリ。Linux の AppImage は 1 つのファイルでショートカットがないので、
@@ -223,6 +260,15 @@ pub fn already_running(kind: Kind) -> bool {
     }
     #[cfg(windows)]
     {
+        // Matsuko Editor.exe に --app=… が付いて起動したとき（更新のあとにインストーラーが起動し直したときなど）：
+        // そのアプリのプログラム（Yahibo Studio Portal.exe など）を起動し直して終わる。Matsuko Editor として見えないようにする
+        if exe_kind() != Some(kind) {
+            let args: Vec<String> = std::env::args().skip(1).collect();
+            match launch(kind, &without_app_args(&args)) {
+                Ok(()) => return true,
+                Err(e) => log::warn!("{e}"),
+            }
+        }
         if std::env::args().any(|a| a == "--remove-app") {
             win::remove_app(kind);
             return true;
@@ -240,6 +286,23 @@ fn icon(kind: Kind) -> Option<tauri::image::Image<'static>> {
         Kind::Portal => include_bytes!("../icons/portal/128x128.png"),
     };
     tauri::image::Image::from_bytes(b).ok()
+}
+
+/// タイトルバーと画面の上の帯を一体にする（画面の側は src/titlebar.js）。
+/// Mac：OS の信号を帯の左に重ねる。Windows・Linux：OS の枠をなくし、画面の帯にボタンを出す
+fn frame<'a>(
+    b: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>,
+) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    #[cfg(target_os = "macos")]
+    {
+        b.title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true)
+            .traffic_light_position(tauri::LogicalPosition::new(16.0, 15.0))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        b.decorations(false)
+    }
 }
 
 /// そのアプリの窓を開く。開いていれば前に出す。別々のアプリなら、そのプログラムを起動する
@@ -280,6 +343,7 @@ pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
                 .center()
         }
     };
+    let b = frame(b);
     let b = match icon(kind) {
         Some(i) => b.icon(i).map_err(|e| e.to_string())?,
         None => b,
@@ -512,6 +576,16 @@ mod tests {
         assert_eq!(from_args(["--app", "portal"]), Kind::Portal);
         assert_eq!(from_args(["a.matsuko"]), Kind::Editor);
         assert_eq!(from_args(["--app=nope"]), Kind::Editor);
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            without_app_args(&v(&["--app=portal", "a.matsuko"])),
+            v(&["a.matsuko"])
+        );
+        assert_eq!(
+            without_app_args(&v(&["--app", "scenario", "--x"])),
+            v(&["--x"])
+        );
+        assert_eq!(Kind::parse(Kind::Portal.arg()), Some(Kind::Portal));
     }
     #[test]
     fn open_dir() {

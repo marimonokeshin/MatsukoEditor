@@ -122,3 +122,11 @@ Matsuko Editor のインストーラーで、次の 3 つを一度にインス�
 - アイコン：Scenario Writer と Yahibo Studio Portal のアイコン（イメージ図では仮の形）。
 - Portal を「起動したときに開く」の初期値（案：オフ。Matsuko Editor を開く人が多いため）。
 - サーバーのアドレス：Portal に最初から入れておくか（案：今の Cloudflare Pages のアドレスを最初から入れ、変えられるようにする）。
+
+## タイトルバーと上の帯を一体にする（デスクトップ版）
+
+- 3 つのアプリとも、画面の上の帯がタイトルバーを兼ねる（画面は `apps/editor/src/titlebar.js`、窓は `apps.rs` の `frame`）。
+  - Mac：OS の信号（閉じる・しまう・拡大）を帯の左に重ねる（`TitleBarStyle::Overlay`）。帯の左をあける。
+  - Windows・Linux：OS の枠をなくし、帯の右に「最小化・最大化・閉じる」を出す。
+  - 帯の、ボタン・入力欄でないところをドラッグすると窓が動き、ダブルクリックで最大化する。
+- Windows：Yahibo Studio Portal などから更新したとき、インストーラーは Matsuko Editor.exe を起動し直すので、`--app=…` を付けてもらい、起動した Matsuko Editor.exe がそのアプリのプログラムを起動し直す（`apps::restart_arg`・`already_running`）。

@@ -197,6 +197,7 @@ ACT={
     L.forEach(function(c){c[k]=k==='weight'?+x:x;});changed();},
   tLookOff:function(){if(unstyleSelection())return toast('選んだ文字を全体と同じ見た目に戻しました');var L=S.sel.map(C).filter(function(c){return c&&c.type==='title'&&c.look;});if(!L.length)return;mark();L.forEach(function(c){delete c.look;delete c.lookId;});changed();toast('スタイルを解除しました');},
   /* プロジェクトの名前を変える（P.name。画面の上・ウインドウの名前・書き出しのファイル名に使う。デスクトップ版のフォルダーの名前は変えない） */
+  openPortal:function(){if(HOST&&HOST.openApp)HOST.openApp('portal').catch(function(e){toast(String(e));});},
   projRename:function(){var cur=projName()||(P.sample?D.title:'');nameDlg('プロジェクト名を変更',cur,'変更',function(name){if(name===cur)return;P.name=name;changed();toast('プロジェクト名を「'+name+'」にしました');},80);},
   psOpen:function(){openProjectSettings();},psTab:function(v){S.pstab=v;renderProjectSettings();},psSet:function(v){var i=v.indexOf('|');setPs(v.slice(0,i),v.slice(i+1));},psProxy:function(){rebuildProxies();},
   todo:function(){toast('この機能は現在利用できません');}

@@ -23,11 +23,12 @@ if (/https:\/\/(cdnjs|fonts\.g)/.test(s)) throw new Error('外の読み込みが
 // Windows の CI では改行が CRLF になるので、どちらでも見つかるようにする
 const mark = /<script>(\r?\n)\(function\(\)\{if\(window\.claude\)return;/;
 if (!mark.test(s)) throw new Error('テストモードの script が見つかりません');
-s = s.replace(mark, (m, nl) => '<script src="sw/desktop.js"></script>' + nl + m);
+s = s.replace(mark, (m, nl) => '<script src="sw/titlebar.js"></script>' + nl + '<script src="sw/desktop.js"></script>' + nl + m);
 
 mkdirSync(join(out, 'sw'), { recursive: true });
 writeFileSync(join(out, 'scenario.html'), s);
 copyFileSync(join(root, 'node_modules/jszip/dist/jszip.min.js'), join(out, 'sw/jszip.min.js'));
 for (const f of ['pdf.min.js', 'pdf.worker.min.js']) copyFileSync(join(root, 'node_modules/pdfjs-dist/build', f), join(out, 'sw', f));
 copyFileSync(join(root, 'src/scenario/desktop.js'), join(out, 'sw/desktop.js'));
+copyFileSync(join(root, 'src/titlebar.js'), join(out, 'sw/titlebar.js'));
 console.log('build-scenario: ' + join(out, 'scenario.html'));
