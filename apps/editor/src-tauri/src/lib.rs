@@ -24,6 +24,7 @@ mod history;
 mod media;
 mod menu;
 mod package;
+mod pkglock;
 mod player;
 mod plug;
 mod project;
@@ -171,6 +172,8 @@ pub fn run() {
             package::project_pack,
             package::project_unpack,
             cloud::cloud_folders,
+            pkglock::pkg_info,
+            pkglock::pkg_lock,
             package::project_take_pending,
             media::media_pick,
             media::media_probe,
@@ -252,6 +255,8 @@ pub fn run() {
             }
         }
         if let RunEvent::Exit = e {
+            // プロジェクトファイルのロックを手放す
+            pkglock::release();
             // 作りかけのプロキシなどの FFmpeg を止める
             app.state::<state::AppState>().cancel_all();
             export::cancel_all(app);

@@ -19,7 +19,7 @@ import { S } from './state';
 import { h, mmss, tc } from './util';
 import { IDB, changed, mark, redo, saveP, undo } from './store';
 import { openPicker } from './importWeb';
-import { HOST, JOBS, createProject, ensureProject, newProjectDlg, openProject, packProject, projName, relink, saveNow, unpackProject, closeSave, closeNoSave } from './desktop';
+import { HOST, JOBS, createProject, ensureProject, newProjectDlg, openProject, packProject, projName, relink, saveNow, unpackProject, closeSave, closeNoSave, PKG_ACT } from './desktop';
 import { E, heads, progPlay, progStop, setProg } from './engine';
 import { REC, fxPlay, rec, setREC, srcPlay, srcSeek, stopAll } from './source';
 import { addTitle, addToTimeline, addTrack, carve, closeRange, copySel, delClips, delTrack, fitZoom, insPoint, insertSegs, linked, locked, pasteAt, primary, rm, selIds, splitAt, toggleLink, zoomTo } from './editOps';
@@ -162,6 +162,7 @@ ACT={
   /* ブラウザ版：このブラウザに保存したプロジェクト（webProjects.ts） */
   phPane:function(v){setPhonePane(v);draw();},
   webOpen:function(v){webOpen(v);},webDel:function(v){webDelete(v);},webFile:function(){document.getElementById('dlg').hidden=true;openProjectFile();},webNew:function(){webNewDlg();},
+
   npOk:function(){createProject();},closeSave:function(){closeSave();},closeNoSave:function(){closeNoSave();},relink:function(v){var m=M(v);if(m&&HOST)relink(m);},
   new:function(){if(HOST)return newProjectDlg();webNewDlg();},
   /* サンプル：デスクトップ版は今のプロジェクトと置き換える。ブラウザ版は新しいプロジェクトとして開く（今のプロジェクトは一覧に残る） */
@@ -202,4 +203,5 @@ ACT={
   psOpen:function(){openProjectSettings();},psTab:function(v){S.pstab=v;renderProjectSettings();},psSet:function(v){var i=v.indexOf('|');setPs(v.slice(0,i),v.slice(i+1));},psProxy:function(){rebuildProxies();},
   todo:function(){toast('この機能は現在利用できません');}
 };
+Object.assign(ACT,PKG_ACT);
 }

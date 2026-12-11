@@ -25,6 +25,8 @@ pub struct Opened {
     pub project: Value,
     /// 見つからなかった素材の id
     pub missing: Vec<String>,
+    /// 結び付いたプロジェクトファイル（.matsuko。開いた・保存したもの）
+    pub pkg: Option<String>,
 }
 
 fn err<E: std::fmt::Display>(what: &str) -> impl FnOnce(E) -> String + '_ {
@@ -179,6 +181,7 @@ pub async fn project_open_dialog(app: AppHandle) -> Result<Option<Opened>, Strin
         let parent = work_root(&app);
         let mut pr = crate::package::progress_to(&app, "open");
         let dir = tauri::async_runtime::spawn_blocking(move || {
+            crate::pkglock::ensure_local(&p)?;
             crate::package::unpack(&p, &parent, &mut pr)
         })
         .await
@@ -425,6 +428,7 @@ pub fn open_at(app: &AppHandle, path: &Path) -> Result<Opened, String> {
         name,
         project,
         missing,
+        pkg: crate::package::linked_file(&dir).map(|p| p.to_string_lossy().into_owned()),
     })
 }
 

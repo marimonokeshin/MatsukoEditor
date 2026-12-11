@@ -39,9 +39,9 @@ export function refreshRecent(){if(HOST)HOST.project.recent().then(function(r){R
 export function mediaUrl(m){if(!HOST||!m.file)return null;if(m.proxyPath)return HOST.media.url(m.proxyPath);if(!m.missing&&m.path&&m.pl!==0)return HOST.media.url(m.path);return null;}
 /* 開いたプロジェクトを画面に入れる */
 export function loadOpened(o){stopAll();Object.keys(E.els).forEach(dropEl);E.imgs={};JOBS={};
-  var np=migrate(o.project);np.media.forEach(function(m){if(!m.file)return;m.px=m.np?(m.proxyPath?1:0):-1;m.url=mediaUrl(m);});
+  var np=migrate(o.project);np.saveFile=o.pkg||null;np.media.forEach(function(m){if(!m.file)return;m.px=m.np?(m.proxyPath?1:0):-1;m.url=mediaUrl(m);});
   setP(np);setHIST([]);setREDO([]);S.media=P.media[0]?P.media[0].id:null;S.src=(P.media.filter(function(m){return m.k==='映像';})[0]||{}).id||null;S.sel=[];S.t.edit=0;S.t.cut=0;S.bin='all';S.pps=null;S.tlx=S.tly=0;SRC.id=null;SRC.el=null;
-  clampProg();S.savedAt=null;S.dirty=false;refreshRecent();draw();historyReset();historyTick('open');
+  clampProg();S.savedAt=null;S.dirty=false;refreshRecent();draw();historyReset();historyTick('open');checkPkg(true);
   if(o.missing&&o.missing.length)toast(o.missing.length+'件の素材ファイルが見つかりません。メディアページで「再リンク」をクリックしてください');
   P.media.forEach(function(m){queueJobs(m);});
   /* ブラウザ版で保存したプロジェクトファイルの素材には、そのまま再生できるか（pl）・プロキシが要るか（np）の情報がない。調べて足す */
@@ -142,12 +142,16 @@ else queryLocalFontsIfGranted().then(function(ok){if(ok&&S.page==='edit')draw();
 
 /* ---------- プロジェクトファイル（.matsuko）：素材ごと 1 つのファイルに保存する・開く（package.rs） ---------- */
 /** 保存（asNew：名前を付けて保存。保存先を選び直す）。保存先は P.saveFile（前に保存した・開いた .matsuko） */
-export function packProject(asNew){if(!HOST.project.current)return ensureProject().then(function(){if(HOST.project.current)packProject(true);});
+export function packProject(asNew,force){if(!HOST.project.current)return ensureProject().then(function(){if(HOST.project.current)packProject(true);});
   if(P.media.some(function(m){return m.loading;}))return toast('素材の読み込みが完了してから保存してください');
   var dest=asNew?null:(P.saveFile||null);
+  if(dest&&S.pkgRo&&!force){roDlg();return Promise.resolve(null);}
   PKG=1;progressShow('プロジェクトを保存しています');progressSet(null);return saveNow().then(function(){
-    return HOST.project.pack(forDisk(),dest).then(function(p){pkgEnd();if(!p)return null;if(P.saveFile!==p){P.saveFile=p;saveP();}S.dirty=false;toast('「'+p.split(/[\\/]/).pop()+'」に保存しました');return p;});})
-    .catch(function(e){pkgEnd();toast('保存できませんでした：'+e);return null;});}
+    return HOST.project.pack(forDisk(),dest,!!force).then(function(p){pkgEnd();if(!p)return null;if(P.saveFile!==p){P.saveFile=p;saveP();}S.dirty=false;S.pkgRo=null;toast('「'+p.split(/[\\/]/).pop()+'」に保存しました');checkPkg(false);head();return p;});})
+    .catch(function(e){pkgEnd();e=String(e&&e.message||e);
+      if(e==='CHANGED'){changedDlg();return null;}
+      if(e==='LOCKED'){toast('ほかの人が使っているため、このファイルには保存できません');return null;}
+      toast('保存できませんでした：'+e);return null;});}
 export function unpackProject(path){PKG=1;progressShow('プロジェクトを開いています');progressSet(null);
   saveNow().catch(function(){}).then(function(){return HOST.project.unpack(path||null);}).then(function(o){pkgEnd();if(o){loadOpened(o);refreshRecent();toast('「'+o.name+'」を開きました（'+o.dir+'）');}})
     .catch(function(e){pkgEnd();toast('開けませんでした：'+e);});}
@@ -171,4 +175,38 @@ export function watchClose(){if(!HOST||!HOST.window)return;HOST.window.onCloseRe
     '<div class="row" style="gap:8px;justify-content:flex-end">'+btn('キャンセル','dlgNo','','sec')+btn('保存しないで閉じる','closeNoSave','','sec')+btn('保存して閉じる','closeSave','','pri')+'</div></div>';
   d.hidden=false;var b=d.querySelector('[data-a="closeSave"]');if(b)b.focus();return true;});}
 export function closeSave(){document.getElementById('dlg').hidden=true;packProject(false).then(function(p){if(p)HOST.window.close();});}
+/* ---------- 同期フォルダーのプロジェクトファイル（docs/cloud-storage-plan.md の段階 2：pkglock.rs） ----------
+   開いたとき：ほかの人が使っていれば読み取り専用（S.pkgRo）。使っていなければロックを取る。競合したコピーがあれば知らせる */
+function owner(o){return (o.user||'')+(o.host?'（'+o.host+'）':'');}
+export function checkPkg(opened){if(!HOST||!HOST.project.pkgInfo)return;var f=P.saveFile;
+  if(!f){S.pkgRo=null;HOST.project.pkgLock(null).catch(function(){});return;}
+  HOST.project.pkgInfo(f).then(function(i){if(f!==P.saveFile||!i)return;
+    if(i.locked_by){S.pkgRo=i.locked_by;if(opened)toast(owner(i.locked_by)+' が編集中のため、読み取り専用で開きました');}
+    else{S.pkgRo=null;HOST.project.pkgLock(f).catch(function(){});}
+    head();
+    if(opened&&i.changed&&!i.locked_by)newerDlg();
+    else if(i.conflicts&&i.conflicts.length)conflictDlg(i.conflicts);}).catch(function(){});}
+function dlg(title,body,btns){var d=document.getElementById('dlg');
+  d.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" style="width:480px"><h2 id="dlgT">'+title+'</h2>'+body+'<div class="row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap">'+btns+'</div></div>';
+  d.hidden=false;var b=d.querySelector('.pri');if(b)b.focus();}
+function fname(p){return String(p).split(/[\\/]/).pop();}
+/** 読み取り専用のときの「保存」 */
+function roDlg(){dlg('読み取り専用で開いています','<p>「'+h(fname(P.saveFile))+'」は '+h(owner(S.pkgRo))+' が編集中のため、上書き保存できません。</p>',
+  btn('キャンセル','dlgNo','','sec')+btn('名前を付けて保存','pkgSaveAs','','pri'));}
+/** 保存しようとしたら、ほかの PC で保存されていた */
+function changedDlg(){dlg('ほかの PC で保存されています','<p>「'+h(fname(P.saveFile))+'」は、開いたあとにほかの PC で保存されています。上書きすると、その変更は消えます。</p>',
+  btn('キャンセル','dlgNo','','sec')+btn('上書きする','pkgForce','','sec')+btn('名前を付けて保存','pkgSaveAs','','pri'));}
+/** 開いた作業用のフォルダーより新しい版が、ほかの PC で保存されている */
+function newerDlg(){dlg('新しい版があります','<p>「'+h(fname(P.saveFile))+'」は、ほかの PC で保存された新しい版があります。</p>',
+  btn('このまま使う','dlgNo','','sec')+btn('新しい版を開く','pkgReopen','','pri'));}
+/** 同期のアプリが作った「競合したコピー」（消さない。開いて見比べられる） */
+function conflictDlg(L){dlg('競合したコピーがあります','<p>同期のときに、同じプロジェクトのコピーが作られています。</p><div class="pkgcf">'+
+  L.map(function(p){return '<div class="row" style="gap:8px;justify-content:space-between"><span class="pdpath" title="'+h(p)+'">'+h(fname(p))+'</span>'+btn('開く','pkgOpenCopy',p,'s')+'</div>';}).join('')+'</div>',
+  btn('閉じる','dlgNo','','pri'));}
+export var PKG_ACT={
+  pkgSaveAs:function(){document.getElementById('dlg').hidden=true;packProject(true);},
+  pkgForce:function(){document.getElementById('dlg').hidden=true;packProject(false,true);},
+  pkgReopen:function(){document.getElementById('dlg').hidden=true;var f=P.saveFile;if(f)unpackProject(f);},
+  pkgOpenCopy:function(p){document.getElementById('dlg').hidden=true;if(p)unpackProject(p);}
+};
 export function closeNoSave(){document.getElementById('dlg').hidden=true;saveNow().catch(function(){}).then(function(){HOST.window.close();});}

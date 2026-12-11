@@ -145,6 +145,9 @@ fn same_file(a: &Path, b: &Path) -> bool {
         _ => a == b,
     }
 }
+fn size(p: &Path) -> u64 {
+    std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)
+}
 fn read_link(dir: &Path) -> Option<(PathBuf, u64)> {
     let v: Value = serde_json::from_slice(&std::fs::read(dir.join(LINK_FILE)).ok()?).ok()?;
     Some((
@@ -164,12 +167,50 @@ pub fn file_stem(p: &Path) -> Option<String> {
 }
 /// 作業用のフォルダーに、.matsuko との結び付きを書く（開いたとき・保存したとき）
 pub fn write_link(dir: &Path, file: &Path) {
-    let v = json!({"file": file.to_string_lossy(), "mtime": mtime(file)});
+    let v = json!({"file": file.to_string_lossy(), "mtime": mtime(file), "size": size(file)});
     let _ = std::fs::write(
         dir.join(LINK_FILE),
         serde_json::to_vec(&v).unwrap_or_default(),
     );
 }
+/// 開いている作業用のフォルダーと結び付いた .matsuko が、開いた・保存したあとに書き換えられたか
+/// （同期フォルダーで、ほかの PC が保存した。docs/cloud-storage-plan.md の段階 2）
+pub fn changed_since_link(app: &AppHandle, file: &Path) -> bool {
+    let Some(cur) = state(app).current() else {
+        return false;
+    };
+    link_changed(&cur.dir, file)
+}
+fn link_changed(dir: &Path, file: &Path) -> bool {
+    let Ok(v) = std::fs::read(dir.join(LINK_FILE))
+        .map_err(|_| ())
+        .and_then(|b| serde_json::from_slice::<Value>(&b).map_err(|_| ()))
+    else {
+        return false;
+    };
+    let linked = v.get("file").and_then(Value::as_str).map(PathBuf::from);
+    if !file.is_file() || !linked.map(|f| same_file(&f, file)).unwrap_or(false) {
+        return false;
+    }
+    let t = v.get("mtime").and_then(Value::as_u64).unwrap_or(0);
+    let sz = v.get("size").and_then(Value::as_u64);
+    t != mtime(file) || sz.map(|n| n != size(file)).unwrap_or(false)
+}
+
+/// 上書きしてよいか：ほかの PC で保存されていない・ほかの人が使っていない（force で確かめない）
+fn check_overwrite(app: &AppHandle, dest: &Path, force: bool) -> Result<(), String> {
+    if force || !dest.is_file() {
+        return Ok(());
+    }
+    if crate::pkglock::locked_by(dest).is_some() {
+        return Err("LOCKED".into());
+    }
+    if changed_since_link(app, dest) {
+        return Err("CHANGED".into());
+    }
+    Ok(())
+}
+
 /// その .matsuko と結び付いた作業用のフォルダー（あれば）と、.matsuko がそのあと書き換えられていないか
 fn find_linked(root: &Path, file: &Path) -> Option<(PathBuf, bool)> {
     let now = mtime(file);
@@ -216,7 +257,9 @@ pub async fn project_pack(
     app: AppHandle,
     project: Value,
     dest: Option<String>,
+    force: Option<bool>,
 ) -> Result<Option<String>, String> {
+    let force = force.unwrap_or(false);
     let cur = state(&app)
         .current()
         .ok_or("プロジェクトが開かれていません")?;
@@ -225,6 +268,7 @@ pub async fn project_pack(
         if !is_package(&d) {
             return Err("保存先が Matsuko Editor のプロジェクトファイルではありません".into());
         }
+        check_overwrite(&app, &d, force)?;
         let dir = cur.dir.clone();
         let out = d.clone();
         let mut pr = emitter(&app, "save");
@@ -232,6 +276,7 @@ pub async fn project_pack(
             .await
             .map_err(err("保存できませんでした"))??;
         write_link(&cur.dir, &d);
+        crate::pkglock::take(&d);
         return Ok(Some(d.to_string_lossy().into_owned()));
     }
     let name = safe(&project_name(&cur.dir, Some(&project)));
@@ -259,6 +304,10 @@ pub async fn project_pack(
     } else {
         dest.with_extension(EXT)
     };
+    // 名前を付けて保存：ほかの人が使っているファイルには上書きしない（OS のダイアログが上書きを確かめている）
+    if check_overwrite(&app, &dest, false) == Err("LOCKED".into()) {
+        return Err("LOCKED".into());
+    }
     let dir = cur.dir.clone();
     let out = dest.clone();
     let mut pr = emitter(&app, "save");
@@ -266,6 +315,7 @@ pub async fn project_pack(
         .await
         .map_err(err("保存できませんでした"))??;
     write_link(&cur.dir, &dest);
+    crate::pkglock::take(&dest);
     Ok(Some(dest.to_string_lossy().into_owned()))
 }
 
@@ -439,9 +489,12 @@ pub async fn project_unpack(
     };
     let parent = work_root(&app);
     let mut pr = emitter(&app, "open");
-    let dir = tauri::async_runtime::spawn_blocking(move || unpack(&file, &parent, &mut pr))
-        .await
-        .map_err(err("開けませんでした"))??;
+    let dir = tauri::async_runtime::spawn_blocking(move || {
+        crate::pkglock::ensure_local(&file)?;
+        unpack(&file, &parent, &mut pr)
+    })
+    .await
+    .map_err(err("開けませんでした"))??;
     open_at(&app, &dir).map(Some)
 }
 
@@ -576,6 +629,28 @@ pub fn unpack(file: &Path, parent: &Path, pr: &mut Progress) -> Result<PathBuf, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn link_notices_saves_from_other_pc() {
+        let d = std::env::temp_dir().join(format!("mtk-link-{}", std::process::id()));
+        let work = d.join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        let f = d.join("a.matsuko");
+        std::fs::write(&f, b"one").unwrap();
+        write_link(&work, &f);
+        assert!(!link_changed(&work, &f));
+        // ほかの PC が保存した（大きさが変わった）
+        std::fs::write(&f, b"three").unwrap();
+        assert!(link_changed(&work, &f));
+        // 自分で保存し直せば、変わっていない
+        write_link(&work, &f);
+        assert!(!link_changed(&work, &f));
+        // 結び付いていないファイルは比べない
+        let g = d.join("b.matsuko");
+        std::fs::write(&g, b"x").unwrap();
+        assert!(!link_changed(&work, &g));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn tmp_is_hidden_from_sync() {

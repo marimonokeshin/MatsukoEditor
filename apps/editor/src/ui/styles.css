@@ -965,3 +965,4 @@ html.phone .ph-sheet>.scroll{flex:1;min-height:0;overflow-y:auto}
 html.phone .phsh{flex:none;position:relative;display:flex;align-items:center;gap:8px;padding:12px 6px 4px 16px}
 html.phone .phsh .grab{position:absolute;left:50%;top:5px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--bd)}
 html.phone .phsh b{flex:1;font-size:16px;font-weight:700;color:var(--tx)}
+.pkgcf{display:flex;flex-direction:column;gap:6px;margin:4px 0 14px;max-height:220px;overflow:auto}

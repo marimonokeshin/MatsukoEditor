@@ -23,6 +23,8 @@ export interface Opened {
   project: Record<string, unknown>;
   /** 見つからなかった素材の id */
   missing: string[];
+  /** 結び付いたプロジェクトファイル（.matsuko） */
+  pkg?: string | null;
 }
 
 export interface MediaInfo {
@@ -99,7 +101,11 @@ export interface Host {
     openRecent(dir: string): Promise<Opened>;
     save(project: unknown): Promise<void>;
     /** 開いているプロジェクトを、素材ごと 1 つのファイル（.matsuko）に保存する（保存先はダイアログ）。保存した場所、やめたら null */
-    pack(project: unknown, dest: string | null): Promise<string | null>;
+    pack(project: unknown, dest: string | null, force?: boolean): Promise<string | null>;
+    /** 同期フォルダーのプロジェクトファイルの状態（ほかの人が使っているか・ほかの PC で保存されたか・競合したコピー） */
+    pkgInfo(path: string): Promise<{ locked_by: { user: string; host: string; since: number } | null; changed: boolean; conflicts: string[] }>;
+    /** ロックを取る（null：手放す） */
+    pkgLock(path: string | null): Promise<void>;
     /** .matsuko を新しいプロジェクトフォルダーに取り出して開く（path がなければダイアログ）。やめたら null */
     unpack(path: string | null): Promise<Opened | null>;
     /** OS から開くように頼まれた .matsuko（なければ null） */
@@ -311,7 +317,9 @@ const host: Host = {
     recent: () => invoke('project_recent'),
     openRecent: (dir) => invoke<Opened>('project_open_recent', { dir }).then(keep),
     save: (project) => invoke('project_save', { project }),
-    pack: (project, dest) => invoke<string | null>('project_pack', { project, dest }),
+    pack: (project, dest, force) => invoke<string | null>('project_pack', { project, dest, force: !!force }),
+    pkgInfo: (path) => invoke('pkg_info', { path }),
+    pkgLock: (path) => invoke('pkg_lock', { path }),
     unpack: (path) => invoke<Opened | null>('project_unpack', { path }).then((o) => (o ? keep(o) : null)),
     takePending: () => invoke<string | null>('project_take_pending'),
     takePortal: () => invoke<string | null>('app_take_project'),
