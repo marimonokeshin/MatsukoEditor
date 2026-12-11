@@ -576,6 +576,29 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// 起動したときに Tauri が窓を作らないこと（どの OS の設定でも）。
+    /// 作ると、OS の枠つきの Matsuko Editor が、Portal・Scenario Writer と一緒に出てしまう
+    #[test]
+    fn main_window_is_not_created_at_start() {
+        for (name, src) in [
+            ("tauri.conf.json", include_str!("../tauri.conf.json")),
+            (
+                "tauri.windows.conf.json",
+                include_str!("../tauri.windows.conf.json"),
+            ),
+            (
+                "tauri.linux.conf.json",
+                include_str!("../tauri.linux.conf.json"),
+            ),
+        ] {
+            let v: serde_json::Value = serde_json::from_str(src).unwrap();
+            if let Some(ws) = v["app"]["windows"].as_array() {
+                for w in ws {
+                    assert_eq!(w["create"], serde_json::json!(false), "{name}");
+                }
+            }
+        }
+    }
     #[test]
     fn stem() {
         assert_eq!(kind_of_stem("Yahibo Studio Portal"), Some(Kind::Portal));

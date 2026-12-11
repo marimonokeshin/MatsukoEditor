@@ -3,6 +3,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Matsuko Editor",
         "width": 1440,
         "height": 900,
