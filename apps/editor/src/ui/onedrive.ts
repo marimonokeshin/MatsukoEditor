@@ -50,7 +50,8 @@ function b64u(buf) { var s = '', b = new Uint8Array(buf); for (var i = 0; i < b.
 function now() { return Math.floor(Date.now() / 1000); }
 function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
 function store(v) { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) { } }
-function redir() { return location.origin + '/scenario/'; }
+/* Microsoft のログインの戻り先（Entra に登録したもの。小さなページ） */
+function redir() { return location.origin + '/auth/'; }
 
 /** 使えるか（サイトの /editor/ で、ログインのアプリが決まっているとき） */
 export function odOn() { return !HOST && !!(OD.cfg && OD.cfg.clientId); }
@@ -63,7 +64,7 @@ function check() {
   OD.cfg = null;
   if (!/^https:$/.test(location.protocol) || window.self !== window.top) return;
   fetch(location.origin + '/api/ping', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    if (j && (j.clientId || j.googleId)) { OD.cfg = { clientId: j.clientId || '', googleId: j.googleId || '' }; gdInit(OD.cfg.googleId, redir); afterCfg(); linked(); }
+    if (j && (j.clientId || j.googleId)) { OD.cfg = { clientId: j.clientId || '', googleId: j.googleId || '' }; gdInit(OD.cfg.googleId, function () { return location.origin + '/scenario/'; }); afterCfg(); linked(); }
   }).catch(function () { });
 }
 var afterCfg = function () { };

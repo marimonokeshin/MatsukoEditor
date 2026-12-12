@@ -23,7 +23,9 @@ function load(pv) { try { return JSON.parse(localStorage.getItem(KEYS[pv]) || 'n
 function store(pv, v) { try { if (v) localStorage.setItem(KEYS[pv], JSON.stringify(v)); else localStorage.removeItem(KEYS[pv]); } catch (e) { } }
 function rnd(n) { const c = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(n); crypto.getRandomValues(a); let s = ''; for (let i = 0; i < n; i++) s += c[a[i] % c.length]; return s; }
 function b64u(buf) { let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-const redir = () => location.origin + '/scenario/';
+/* ログインの戻り先：Microsoft は /auth/、Google は /scenario/（それぞれ登録したもの） */
+const redir = () => location.origin + '/auth/';
+const gredir = () => location.origin + '/scenario/';
 function q(v) { return "'" + String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; }
 async function okJson(r) {
   if (r.ok) return r.status === 204 ? null : r.json();
@@ -79,7 +81,7 @@ export async function cloudLogin(pv) {
     return cloudUser('od');
   }
   const w = popup('ymb-gd'), st = 'gd' + rnd(20);
-  const p = new URLSearchParams({ client_id: CL.cfg.gd, response_type: 'token', redirect_uri: redir(), scope: GD_SCOPE, state: st, include_granted_scopes: 'true' });
+  const p = new URLSearchParams({ client_id: CL.cfg.gd, response_type: 'token', redirect_uri: gredir(), scope: GD_SCOPE, state: st, include_granted_scopes: 'true' });
   const hint = (cloudUser('gd') || {}).email; if (hint) p.set('login_hint', hint); else p.set('prompt', 'select_account');
   w.location.href = GD_AUTH + '?' + p.toString();
   const hs = await wait(w, st);

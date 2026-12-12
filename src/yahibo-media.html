@@ -652,7 +652,8 @@ function b64u(buf) {
   for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-const redir = () => location.origin + "/scenario/";
+const redir = () => location.origin + "/auth/";
+const gredir = () => location.origin + "/scenario/";
 function q(v) {
   return "'" + String(v).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
 }
@@ -729,7 +730,7 @@ async function cloudLogin(pv) {
     return cloudUser("od");
   }
   const w = popup("ymb-gd"), st2 = "gd" + rnd(20);
-  const p = new URLSearchParams({ client_id: CL.cfg.gd, response_type: "token", redirect_uri: redir(), scope: GD_SCOPE, state: st2, include_granted_scopes: "true" });
+  const p = new URLSearchParams({ client_id: CL.cfg.gd, response_type: "token", redirect_uri: gredir(), scope: GD_SCOPE, state: st2, include_granted_scopes: "true" });
   const hint = (cloudUser("gd") || {}).email;
   if (hint) p.set("login_hint", hint);
   else p.set("prompt", "select_account");

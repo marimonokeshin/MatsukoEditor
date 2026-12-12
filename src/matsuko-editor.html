@@ -12524,7 +12524,7 @@ function store(v) {
   }
 }
 function redir() {
-  return location.origin + "/scenario/";
+  return location.origin + "/auth/";
 }
 function odOn() {
   return !HOST && !!(OD.cfg && OD.cfg.clientId);
@@ -12545,7 +12545,9 @@ function check$1() {
   }).then(function(j) {
     if (j && (j.clientId || j.googleId)) {
       OD.cfg = { clientId: j.clientId || "", googleId: j.googleId || "" };
-      gdInit(OD.cfg.googleId, redir);
+      gdInit(OD.cfg.googleId, function() {
+        return location.origin + "/scenario/";
+      });
       afterCfg();
       linked$1();
     }
@@ -19052,7 +19054,7 @@ function init$p() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.41.0（ブラウザ版）"], ["更新日時", "2026/12/12 16:41"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.41.0（ブラウザ版）"], ["更新日時", "2026/12/12 17:42"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
