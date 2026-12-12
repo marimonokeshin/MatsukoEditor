@@ -98,7 +98,7 @@ td.c-nm>*{vertical-align:middle}
 .sheet p{margin:0 0 8px}
 .ft{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:16px}
 .form{display:flex;flex-direction:column;gap:12px}
-.form input:not([type=checkbox]),.form textarea{height:30px;padding:0 9px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);outline:0}
+.form input:not([type=checkbox]):not([type=radio]),.form textarea{height:30px;padding:0 9px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);outline:0}
 .form textarea{height:auto;padding:6px 9px;resize:vertical}
 .form input:focus,.form textarea:focus{border-color:var(--ac);box-shadow:0 0 0 3px var(--acs)}
 .cks{display:flex;flex-wrap:wrap;gap:6px 14px}
@@ -313,6 +313,13 @@ tr.sel .wf,tr:hover .wf{color:var(--ac)}
 .mt .c-sz,.mt .c-t{white-space:nowrap}
 .mt .nmw{vertical-align:middle}
 .tgs{flex-wrap:nowrap;overflow:hidden;max-width:220px}
+/* クラウド（Web 版） */
+.thm{width:30px;height:30px;border-radius:6px;object-fit:cover;flex:none;background:var(--bg2)}
+.mprev.cp{height:auto;min-height:120px;padding:0;overflow:hidden;background:var(--bg2)}
+.mprev.cp img,.mprev.cp video{display:block;width:100%;max-height:260px;object-fit:contain;background:#000}
+.mprev.cp.au{padding:16px}
+.mprev.cp audio{width:100%}
+.isel{width:100%;height:34px;border:1px solid var(--bd);border-radius:7px;background:var(--bg);color:var(--tx);padding:0 8px;font:inherit}
 
 </style>
 </head>
@@ -387,18 +394,18 @@ function siteData(s) {
   const { id: _id, ...rest } = s;
   return rest;
 }
-function filterSites(list2, kind, q = "") {
-  const w = q.trim().toLowerCase();
+function filterSites(list2, kind, q2 = "") {
+  const w = q2.trim().toLowerCase();
   return list2.filter((s) => kind === "all" || s.kinds.includes(kind)).filter((s) => !w || s.name.toLowerCase().includes(w) || s.url.toLowerCase().includes(w)).slice().sort((a, b) => a.created - b.created || a.name.localeCompare(b.name, "ja"));
 }
 function hasSite(list2, url) {
   const h2 = hostOf(url);
   return !!h2 && list2.some((s) => hostOf(s.url) === h2);
 }
-function newSiteId(rnd = Math.random) {
+function newSiteId(rnd2 = Math.random) {
   const c = "abcdefghijklmnopqrstuvwxyz0123456789";
   let s = "s";
-  for (let i = 0; i < 11; i++) s += c[Math.floor(rnd() * c.length)];
+  for (let i = 0; i < 11; i++) s += c[Math.floor(rnd2() * c.length)];
   return s;
 }
 function kindLabel(k) {
@@ -411,11 +418,11 @@ function splitLines(t) {
 function diffLines(a, b) {
   let p = 0;
   while (p < a.length && p < b.length && a[p] === b[p]) p++;
-  let q = 0;
-  while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
-  const A = a.slice(p, a.length - q), B = b.slice(p, b.length - q);
+  let q2 = 0;
+  while (q2 < a.length - p && q2 < b.length - p && a[a.length - 1 - q2] === b[b.length - 1 - q2]) q2++;
+  const A = a.slice(p, a.length - q2), B = b.slice(p, b.length - q2);
   const head = a.slice(0, p).map((text) => ({ op: "s", text }));
-  const tail = a.slice(a.length - q).map((text) => ({ op: "s", text }));
+  const tail = a.slice(a.length - q2).map((text) => ({ op: "s", text }));
   const mid = [];
   const n = A.length, m = B.length;
   if ((n + 1) * (m + 1) > MAX_CELLS) {
@@ -504,9 +511,9 @@ function dayStart(t) {
   d.setHours(0, 0, 0, 0);
   return d.getTime();
 }
-function dayLabel(at, now) {
+function dayLabel(at, now2) {
   if (!at) return "日付なし";
-  const a = dayStart(at), n = dayStart(now);
+  const a = dayStart(at), n = dayStart(now2);
   if (a >= n) return "今日";
   if (a >= n - 864e5) return "昨日";
   if (a >= n - 6 * 864e5) return "この 1 週間";
@@ -533,15 +540,15 @@ function sameAs(r, L) {
   return L.find((x) => x !== r && x.id !== r.id && (r.url && x.url === r.url || r.size > 0 && dupKey(x.name, x.size) === dupKey(r.name, r.size))) || null;
 }
 const DAY = 864e5;
-function expState(exp, now) {
+function expState(exp, now2) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(exp || "");
   if (!m) return { st: "", days: 0 };
   const end = new Date(+m[1], +m[2] - 1, +m[3], 23, 59, 59).getTime();
-  const days = Math.ceil((end - now) / DAY);
-  return { st: end < now ? "past" : days <= 14 ? "soon" : "", days };
+  const days = Math.ceil((end - now2) / DAY);
+  return { st: end < now2 ? "past" : days <= 14 ? "soon" : "", days };
 }
-function termsOld(at, now, days = 90) {
-  return !!at && now - at > days * DAY;
+function termsOld(at, now2, days = 90) {
+  return !!at && now2 - at > days * DAY;
 }
 function parseTags(s) {
   const out = [];
@@ -549,6 +556,491 @@ function parseTags(s) {
     if (!out.includes(x)) out.push(x);
   });
   return out.slice(0, 20);
+}
+const LIB_FILE = ".yahibo-library.json";
+const MEDIA_DIR = "Yahibo Media";
+function cleanMeta(m) {
+  if (!m || typeof m !== "object") return null;
+  const o = m;
+  const r = { t: Number.isFinite(o.t) ? Number(o.t) : 0 };
+  if (o.star === true) r.star = true;
+  if (Array.isArray(o.tags)) {
+    const t = o.tags.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 40)).slice(0, 20);
+    if (t.length) r.tags = t;
+  }
+  if (typeof o.col === "string" && o.col.trim()) r.col = o.col.trim().slice(0, 40);
+  if (typeof o.exp === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.exp)) r.exp = o.exp;
+  return r;
+}
+function parseLib(text) {
+  let o = {};
+  try {
+    const j = JSON.parse(text || "{}");
+    if (j && typeof j === "object" && !Array.isArray(j)) o = j;
+  } catch {
+    o = {};
+  }
+  const items = {};
+  const src = o.items && typeof o.items === "object" ? o.items : {};
+  Object.keys(src).slice(0, 2e4).forEach((k) => {
+    const m = cleanMeta(src[k]);
+    if (m && k && k.length <= 600) items[k] = m;
+  });
+  const gd = Array.isArray(o.gd) ? o.gd.filter((x) => typeof x === "string" && /^[\w-]{10,120}$/.test(x)).slice(0, 5e3) : [];
+  return Object.assign({}, o, { v: 1, items, gd: Array.from(new Set(gd)) });
+}
+function mergeLib(a, b) {
+  const items = Object.assign({}, a.items);
+  Object.keys(b.items).forEach((k) => {
+    if (!items[k] || b.items[k].t > items[k].t) items[k] = b.items[k];
+  });
+  return Object.assign({}, a, b, { v: 1, items, gd: Array.from(new Set(a.gd.concat(b.gd))) });
+}
+function setLibMeta(lib, rel, patch, now2) {
+  const m = Object.assign({}, lib.items[rel], patch, { t: Math.max(now2, lib.items[rel] && lib.items[rel].t + 1 || 0) });
+  const c = cleanMeta(m);
+  return Object.assign({}, lib, { items: Object.assign({}, lib.items, { [rel]: c }) });
+}
+function relOf(path, root) {
+  const sep = root.includes("\\") ? "\\" : "/";
+  const base = root.replace(/[\\/]+$/, "") + sep + MEDIA_DIR + sep;
+  const win = sep === "\\";
+  const p = win ? path.toLowerCase() : path, b = win ? base.toLowerCase() : base;
+  if (!p.startsWith(b) || path.length <= base.length) return null;
+  return path.slice(base.length).split(/[\\/]+/).join("/");
+}
+function folderName(s) {
+  const n = (s || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/^[.\s]+|[.\s]+$/g, "").slice(0, 60);
+  return n || "アップロード";
+}
+const OD_AUTH = "https://login.microsoftonline.com/common/oauth2/v2.0/";
+const GRAPH = "https://graph.microsoft.com/v1.0";
+const OD_SCOPE = "openid profile offline_access User.Read Files.ReadWrite";
+const GD_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
+const GAPI = "https://www.googleapis.com/drive/v3";
+const GUP = "https://www.googleapis.com/upload/drive/v3";
+const GD_SCOPE = "openid email profile https://www.googleapis.com/auth/drive.file";
+const FOLDER = "application/vnd.google-apps.folder";
+const KEYS = { od: "matsuko.od", gd: "matsuko.gd" };
+const NAMES = { od: "OneDrive", gd: "Google ドライブ" };
+const CL = { cfg: null };
+const now = () => Math.floor(Date.now() / 1e3);
+function load(pv) {
+  try {
+    return JSON.parse(localStorage.getItem(KEYS[pv]) || "null");
+  } catch (e) {
+    return null;
+  }
+}
+function store(pv, v) {
+  try {
+    if (v) localStorage.setItem(KEYS[pv], JSON.stringify(v));
+    else localStorage.removeItem(KEYS[pv]);
+  } catch (e) {
+  }
+}
+function rnd(n) {
+  const c = "abcdefghijkmnpqrstuvwxyz23456789", a = new Uint8Array(n);
+  crypto.getRandomValues(a);
+  let s = "";
+  for (let i = 0; i < n; i++) s += c[a[i] % c.length];
+  return s;
+}
+function b64u(buf) {
+  let s = "";
+  const b = new Uint8Array(buf);
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+const redir = () => location.origin + "/scenario/";
+function q(v) {
+  return "'" + String(v).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
+}
+async function okJson(r) {
+  if (r.ok) return r.status === 204 ? null : r.json();
+  const j = await r.json().catch(() => ({}));
+  const e = new Error(j.error && (j.error.message || j.error_description) || j.error_description || "HTTP " + r.status);
+  e.status = r.status;
+  throw e;
+}
+async function cloudCfg(api2) {
+  if (CL.cfg !== null) return CL.cfg;
+  CL.cfg = {};
+  if (!/^https:$/.test(location.protocol) && !/^localhost$|^127\./.test(location.hostname)) return CL.cfg;
+  try {
+    const r = await fetch(api2 + "ping", { cache: "no-store" });
+    const j = r.ok ? await r.json() : {};
+    CL.cfg = { od: j.clientId || "", gd: j.googleId || "" };
+  } catch (e) {
+  }
+  return CL.cfg;
+}
+const cloudOn = (pv) => !!(CL.cfg && CL.cfg[pv]);
+function cloudUser(pv) {
+  const t = load(pv);
+  if (pv === "od") return t && t.rt ? { name: t.name || "", email: t.email || "" } : null;
+  return t && t.email ? { name: t.name || "", email: t.email } : null;
+}
+function cloudLogout(pv) {
+  store(pv, null);
+  if (pv === "gd") G.root = null;
+}
+function popup(name) {
+  const w = window.open("", name, "width=520,height=680");
+  if (!w) throw new Error("ポップアップを許可してください");
+  return w;
+}
+function wait(w, st2) {
+  return new Promise((ok, ng) => {
+    const t = setInterval(() => {
+      if (w.closed) {
+        clearInterval(t);
+        ng(new Error("cancel"));
+        return;
+      }
+      let href = "";
+      try {
+        href = w.location.href;
+      } catch (e) {
+        return;
+      }
+      if (!href || href.indexOf(location.origin) !== 0) return;
+      const hs = new URLSearchParams((w.location.hash || "").replace(/^#/, ""));
+      if (hs.get("state") !== st2) return;
+      clearInterval(t);
+      try {
+        w.close();
+      } catch (e) {
+      }
+      if (hs.get("error")) ng(new Error(hs.get("error_description") || hs.get("error")));
+      else ok(hs);
+    }, 100);
+  });
+}
+async function cloudLogin(pv) {
+  if (!cloudOn(pv)) throw new Error("使えません");
+  if (pv === "od") {
+    const w2 = popup("ymb-od"), ver = rnd(64), st22 = "od" + rnd(20);
+    const dg = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver));
+    const p2 = new URLSearchParams({ client_id: CL.cfg.od, response_type: "code", redirect_uri: redir(), response_mode: "fragment", scope: OD_SCOPE, state: st22, code_challenge: b64u(dg), code_challenge_method: "S256", prompt: "select_account" });
+    w2.location.href = OD_AUTH + "authorize?" + p2.toString();
+    const hs2 = await wait(w2, st22);
+    await odToken({ grant_type: "authorization_code", code: hs2.get("code"), redirect_uri: redir(), code_verifier: ver });
+    return cloudUser("od");
+  }
+  const w = popup("ymb-gd"), st2 = "gd" + rnd(20);
+  const p = new URLSearchParams({ client_id: CL.cfg.gd, response_type: "token", redirect_uri: redir(), scope: GD_SCOPE, state: st2, include_granted_scopes: "true" });
+  const hint = (cloudUser("gd") || {}).email;
+  if (hint) p.set("login_hint", hint);
+  else p.set("prompt", "select_account");
+  w.location.href = GD_AUTH + "?" + p.toString();
+  const hs = await wait(w, st2);
+  if (!/drive\.file/.test(hs.get("scope") || "")) throw new Error("Google ドライブへのアクセスが許可されていません");
+  const at = hs.get("access_token"), exp = now() + (+hs.get("expires_in") || 3600);
+  const u = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + at } }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
+  const old = load("gd") || {};
+  if (old.email && u.email && old.email !== u.email) G.root = null;
+  store("gd", { at, exp, name: u.name || old.name || "", email: u.email || old.email || "" });
+  return cloudUser("gd");
+}
+async function odToken(p) {
+  const body = new URLSearchParams(Object.assign({ client_id: CL.cfg.od, scope: OD_SCOPE }, p));
+  const j = await fetch(OD_AUTH + "token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body }).then((r) => r.json());
+  if (!j.access_token) throw new Error(j.error_description || j.error || "token");
+  const old = load("od") || {};
+  let id = {};
+  try {
+    if (j.id_token) id = JSON.parse(decodeURIComponent(escape(atob(j.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))));
+  } catch (e) {
+  }
+  store("od", { at: j.access_token, rt: j.refresh_token || old.rt, exp: now() + (j.expires_in || 3600), name: id.name || old.name || "", email: id.preferred_username || old.email || "" });
+  return j.access_token;
+}
+async function token(pv) {
+  const t = load(pv);
+  if (t && t.at && t.exp - 60 > now()) return t.at;
+  if (pv === "od" && t && t.rt) {
+    try {
+      return await odToken({ grant_type: "refresh_token", refresh_token: t.rt });
+    } catch (e) {
+      store("od", null);
+    }
+  }
+  throw new Error("LOGIN");
+}
+async function req(pv, url, o) {
+  o = o || {};
+  const at = await token(pv);
+  const r = await fetch(url, Object.assign({}, o, { headers: Object.assign({ Authorization: "Bearer " + at }, o.headers || {}) }));
+  if (r.status === 401) {
+    const t = load(pv);
+    if (t) {
+      t.exp = 0;
+      store(pv, t);
+    }
+    throw new Error("LOGIN");
+  }
+  return r;
+}
+const odPath = (rel) => GRAPH + "/me/drive/root:/" + [MEDIA_DIR].concat(rel ? rel.split("/") : []).map(encodeURIComponent).join("/");
+async function odKids(rel) {
+  const r = await req("od", odPath(rel) + ":/children?$select=id,name,size,lastModifiedDateTime,file,folder&$expand=thumbnails&$top=500");
+  if (r.status === 404) return [];
+  return (await okJson(r)).value || [];
+}
+async function odList() {
+  const files = [];
+  async function walk(rel, depth) {
+    const v = await odKids(rel);
+    const subs = [];
+    v.forEach((x) => {
+      const p = rel ? rel + "/" + x.name : x.name;
+      if (x.folder) {
+        if (depth < 2 && x.name[0] !== ".") subs.push(walk(p, depth + 1));
+      } else if (x.file) files.push({ id: x.id, name: x.name, rel: p, size: x.size || 0, mt: Date.parse(x.lastModifiedDateTime) || 0, thumb: x.thumbnails && x.thumbnails[0] && x.thumbnails[0].medium ? x.thumbnails[0].medium.url : "" });
+    });
+    await Promise.all(subs);
+  }
+  await walk("", 0);
+  return files;
+}
+async function odBlob(id) {
+  const r = await req("od", GRAPH + "/me/drive/items/" + encodeURIComponent(id) + "/content");
+  if (!r.ok) await okJson(r);
+  return r.blob();
+}
+async function odText(rel) {
+  const r = await req("od", odPath(rel) + ":/content");
+  if (r.status === 404) return "";
+  if (!r.ok) await okJson(r);
+  return r.text();
+}
+async function odPut(rel, blob, onp) {
+  if (blob.size <= 4 * 1024 * 1024) {
+    const r = await req("od", odPath(rel) + ":/content?@microsoft.graph.conflictBehavior=rename", { method: "PUT", body: blob });
+    return okJson(r);
+  }
+  const s = await okJson(await req("od", odPath(rel) + ":/createUploadSession", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "rename" } }) }));
+  const C = 320 * 1024 * 16;
+  let j = null;
+  for (let o = 0; o < blob.size; o += C) {
+    const e = Math.min(blob.size, o + C);
+    const r = await fetch(s.uploadUrl, { method: "PUT", headers: { "Content-Range": "bytes " + o + "-" + (e - 1) + "/" + blob.size }, body: blob.slice(o, e) });
+    if (!r.ok && r.status !== 202) await okJson(r);
+    j = r.status === 202 ? null : await r.json();
+    if (onp) onp(e, blob.size);
+  }
+  return j;
+}
+async function odSetText(rel, text) {
+  await okJson(await req("od", odPath(rel) + ":/content", { method: "PUT", headers: { "content-type": "application/json" }, body: text }));
+}
+async function odDel(id) {
+  const r = await req("od", GRAPH + "/me/drive/items/" + encodeURIComponent(id), { method: "DELETE" });
+  if (!r.ok && r.status !== 404) await okJson(r);
+}
+const G = { root: null };
+async function gFind(qs, fields) {
+  const r = await req("gd", GAPI + "/files?q=" + encodeURIComponent(qs + " and trashed=false") + "&fields=" + encodeURIComponent("files(" + (fields || "id,name") + ")") + "&pageSize=1000&spaces=drive");
+  return (await okJson(r)).files || [];
+}
+function rootKey() {
+  return "ymb.gdroot." + ((cloudUser("gd") || {}).email || "");
+}
+async function gRoot(make) {
+  if (G.root) return G.root;
+  let id = "";
+  try {
+    id = localStorage.getItem(rootKey()) || "";
+  } catch (e) {
+  }
+  if (id) {
+    const r = await req("gd", GAPI + "/files/" + encodeURIComponent(id) + "?fields=id,trashed");
+    if (r.ok) {
+      const j2 = await r.json();
+      if (!j2.trashed) return G.root = id;
+    }
+  }
+  const L = await gFind("name=" + q(MEDIA_DIR) + " and mimeType=" + q(FOLDER) + " and 'root' in parents");
+  if (L.length) return setRoot(L[0].id);
+  if (!make) return null;
+  const j = await okJson(await req("gd", GAPI + "/files?fields=id", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: MEDIA_DIR, mimeType: FOLDER, parents: ["root"] }) }));
+  return setRoot(j.id);
+}
+function setRoot(id) {
+  G.root = id;
+  try {
+    localStorage.setItem(rootKey(), id);
+  } catch (e) {
+  }
+  return id;
+}
+async function gList(lib) {
+  const files = [], root = await gRoot(false), seen = {};
+  const F = "id,name,size,modifiedTime,mimeType,thumbnailLink";
+  async function walk(id, rel, depth) {
+    const v = await gFind(q(id) + " in parents", F);
+    const subs = [];
+    v.forEach((x) => {
+      const p = rel ? rel + "/" + x.name : x.name;
+      if (x.mimeType === FOLDER) {
+        if (depth < 2 && x.name[0] !== ".") subs.push(walk(x.id, p, depth + 1));
+      } else {
+        seen[x.id] = 1;
+        files.push({ id: x.id, name: x.name, rel: p, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0, thumb: x.thumbnailLink || "", parent: id });
+      }
+    });
+    await Promise.all(subs);
+  }
+  if (root) await walk(root, "", 0);
+  const more = (lib && lib.gd || []).filter((id) => !seen[id]).slice(0, 300);
+  await Promise.all(more.map(async (id) => {
+    const r = await req("gd", GAPI + "/files/" + encodeURIComponent(id) + "?fields=" + encodeURIComponent(F + ",trashed"));
+    if (!r.ok) return;
+    const x = await r.json();
+    if (x.trashed) return;
+    if (x.mimeType === FOLDER) {
+      await walk(x.id, x.name, 1);
+      return;
+    }
+    files.push({ id: x.id, name: x.name, rel: "gd:" + x.id, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0, thumb: x.thumbnailLink || "", picked: true });
+  }));
+  return files;
+}
+async function gBlob(id) {
+  const r = await req("gd", GAPI + "/files/" + encodeURIComponent(id) + "?alt=media");
+  if (!r.ok) await okJson(r);
+  return r.blob();
+}
+async function gSub(name, make) {
+  const root = await gRoot(make);
+  if (!root) return null;
+  const L = await gFind("name=" + q(name) + " and mimeType=" + q(FOLDER) + " and " + q(root) + " in parents");
+  if (L.length) return L[0].id;
+  const j = await okJson(await req("gd", GAPI + "/files?fields=id", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, mimeType: FOLDER, parents: [root] }) }));
+  return j.id;
+}
+async function gPut(meta, blob, id, onp) {
+  const url = id ? GUP + "/files/" + encodeURIComponent(id) + "?uploadType=resumable&fields=id,name" : GUP + "/files?uploadType=resumable&fields=id,name";
+  const r0 = await req("gd", url, { method: id ? "PATCH" : "POST", headers: { "content-type": "application/json; charset=UTF-8", "X-Upload-Content-Type": blob.type || "application/octet-stream", "X-Upload-Content-Length": String(blob.size) }, body: JSON.stringify(id ? {} : meta) });
+  if (!r0.ok) await okJson(r0);
+  const loc = r0.headers.get("location");
+  if (!blob.size) return okJson(await fetch(loc, { method: "PUT", body: blob }));
+  const C = 256 * 1024 * 20;
+  let j = null;
+  for (let o = 0; o < blob.size; o += C) {
+    const e = Math.min(blob.size, o + C);
+    const r = await fetch(loc, { method: "PUT", headers: { "Content-Range": "bytes " + o + "-" + (e - 1) + "/" + blob.size }, body: blob.slice(o, e) });
+    if (r.status === 308) {
+      if (onp) onp(e, blob.size);
+      continue;
+    }
+    j = await okJson(r);
+    if (onp) onp(e, blob.size);
+  }
+  return j;
+}
+async function gTrash(id) {
+  const r = await req("gd", GAPI + "/files/" + encodeURIComponent(id), { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trashed: true }) });
+  if (!r.ok && r.status !== 404) await okJson(r);
+}
+async function gLibFile() {
+  const root = await gRoot(false);
+  if (!root) return null;
+  const L = await gFind("name=" + q(LIB_FILE) + " and " + q(root) + " in parents");
+  return L[0] || null;
+}
+let gapiP = null;
+function loadPicker() {
+  if (gapiP) return gapiP;
+  gapiP = new Promise((ok, ng) => {
+    const sc = document.createElement("script");
+    sc.src = "https://apis.google.com/js/api.js";
+    sc.async = true;
+    sc.onload = () => window.gapi.load("picker", { callback: ok, onerror: () => ng(new Error("Google Picker を読み込めませんでした")) });
+    sc.onerror = () => {
+      gapiP = null;
+      ng(new Error("Google Picker を読み込めませんでした"));
+    };
+    document.head.appendChild(sc);
+  });
+  return gapiP;
+}
+async function gdPick() {
+  if (!cloudUser("gd") || !(load("gd") || {}).at || load("gd").exp - 60 <= now()) await cloudLogin("gd");
+  const at = await token("gd");
+  await loadPicker();
+  const Pk = window.google.picker;
+  return new Promise((ok, ng) => {
+    const v = new Pk.DocsView(Pk.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(true).setMode(Pk.DocsViewMode.LIST);
+    new Pk.PickerBuilder().setOAuthToken(at).setAppId(String(CL.cfg.gd).split("-")[0]).addView(v).enableFeature(Pk.Feature.MULTISELECT_ENABLED).setTitle("素材を選ぶ").setLocale("ja").setCallback((d) => {
+      if (d[Pk.Response.ACTION] === Pk.Action.PICKED) ok((d[Pk.Response.DOCUMENTS] || []).map((x) => ({ id: x[Pk.Document.ID], name: x[Pk.Document.NAME], folder: x[Pk.Document.MIME_TYPE] === FOLDER })));
+      else if (d[Pk.Response.ACTION] === Pk.Action.CANCEL) ng(new Error("cancel"));
+    }).build().setVisible(true);
+  });
+}
+function gdUseRoot(id) {
+  setRoot(id);
+}
+function pair(files, metas) {
+  const M = {};
+  files.forEach((x) => {
+    if (/\.ymeta\.json$/i.test(x.name)) M[x.rel.replace(/\.ymeta\.json$/i, "")] = x;
+  });
+  return files.filter((x) => !/\.ymeta\.json$/i.test(x.name) && x.name[0] !== "." && x.name.indexOf("~$") !== 0 && !/\.part$/i.test(x.name)).map((x) => Object.assign(x, { metaFile: M[x.rel] || null, meta: metas[x.rel] || null }));
+}
+async function cloudList(pv) {
+  const lib = await cloudLib(pv);
+  const files = pv === "od" ? await odList() : await gList(lib);
+  const L = pair(files, {});
+  const need = L.filter((x) => x.metaFile).slice(0, 300);
+  await Promise.all(need.map(async (x) => {
+    try {
+      const t = await (await cloudBlob(pv, x.metaFile.id)).text();
+      const m = JSON.parse(t);
+      if (m && typeof m === "object") x.meta = m;
+    } catch (e) {
+    }
+  }));
+  return { items: L, lib };
+}
+function cloudBlob(pv, id) {
+  return pv === "od" ? odBlob(id) : gBlob(id);
+}
+async function cloudLib(pv) {
+  if (pv === "od") return parseLib(await odText(LIB_FILE));
+  const f = await gLibFile();
+  return parseLib(f ? await (await gBlob(f.id)).text() : "");
+}
+async function cloudLibSave(pv, lib) {
+  const cur = await cloudLib(pv);
+  const m = mergeLib(cur, lib), text = JSON.stringify(m);
+  if (pv === "od") await odSetText(LIB_FILE, text);
+  else {
+    const f = await gLibFile();
+    await gPut({ name: LIB_FILE, parents: [await gRoot(true)], mimeType: "application/json" }, new Blob([text], { type: "application/json" }), f ? f.id : "", null);
+  }
+  return m;
+}
+async function cloudUpload(pv, folder, file, meta, onp) {
+  let name = file.name;
+  if (pv === "od") {
+    const j2 = await odPut(folder + "/" + file.name, file, onp);
+    name = j2 && j2.name ? j2.name : file.name;
+    if (meta) await odSetText(folder + "/" + name + ".ymeta.json", JSON.stringify(Object.assign({}, meta, { name }), null, 2));
+    return name;
+  }
+  const dir = await gSub(folder, true);
+  const j = await gPut({ name, parents: [dir] }, file, "", onp);
+  name = j && j.name ? j.name : name;
+  if (meta) await gPut({ name: name + ".ymeta.json", parents: [dir], mimeType: "application/json" }, new Blob([JSON.stringify(Object.assign({}, meta, { name }), null, 2)], { type: "application/json" }), "", null);
+  return name;
+}
+async function cloudDelete(pv, x) {
+  const del = pv === "od" ? odDel : gTrash;
+  await del(x.id);
+  if (x.metaFile) await del(x.metaFile.id).catch(() => {
+  });
 }
 typeof SuppressedError === "function" ? SuppressedError : function(error, suppressed, message) {
   var e = new Error(message);
@@ -657,7 +1149,14 @@ const st = {
   pane: true,
   // サイトのタブの右のパネル
   err: "",
-  busy: false
+  busy: false,
+  // クラウド（Web 版）：od・gd → 素材の一覧（null は読み込んでいない）
+  cloud: { od: null, gd: null },
+  cbusy: {},
+  cprev: {},
+  // 素材の key → プレビューの URL
+  up: { pv: "od", site: "" }
+  // アップロードの画面
 };
 function h(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -886,7 +1385,9 @@ const I = {
   pc: '<rect x="3" y="4" width="14" height="9" rx="1"/><path d="M7 16.5h6M10 13v3.5"/>',
   cloud: '<path d="M6 15.5h8.5a3 3 0 0 0 .3-6A4.5 4.5 0 0 0 6.2 8.6 3.5 3.5 0 0 0 6 15.5z"/>',
   doc: '<path d="M5.5 3h6l3 3v11h-9zM11.5 3v3h3M8 10h4.5M8 13h4.5"/>',
-  send: '<path d="M3.5 10 16.5 4l-4 12.5-3-5.5z"/>'
+  send: '<path d="M3.5 10 16.5 4l-4 12.5-3-5.5z"/>',
+  up: '<path d="M10 13.5v-9M6 8l4-4 4 4M4 16.5h12"/>',
+  out: '<path d="M8 4H4v12h4M12 6.5 15.5 10 12 13.5M15.5 10H8"/>'
 };
 const svg = (k) => '<svg viewBox="0 0 20 20" aria-hidden="true">' + I[k] + "</svg>";
 const ib = (a, v, k, name, cls) => '<button class="ib' + (cls ? " " + cls : "") + '" data-a="' + a + '"' + (v != null ? ' data-v="' + h(v) + '"' : "") + ' title="' + name + '" aria-label="' + name + '">' + svg(k) + "</button>";
@@ -904,8 +1405,8 @@ function tabs() {
     return tb(t2.id, (s ? s.name : "規約") + (t2.a ? "：規約の比較" : "：規約の写し"), true);
   }).join("");
   const portal = DESK ? ib("portal", null, "house", "Yahibo Studio Portal", "hm") : '<a class="ib hm" href="' + PORTAL + '" title="Yahibo Studio Portal" aria-label="Yahibo Studio Portal">' + svg("house") + "</a>";
-  const q = '<label class="tsr hide-s">' + svg("srch") + '<input data-in="tq" type="search" placeholder="素材とサイトを検索" aria-label="素材とサイトを検索" value="' + h(st.q) + '"></label>';
-  return '<header class="tabs" id="bar">' + portal + '<div class="tbs">' + tb("home", "ホーム", false) + more + "</div>" + (DESK ? '<button class="btn sm nt" data-a="newTab">' + svg("plus") + '<span class="hide-s">新しいタブ</span></button>' : "") + '<span class="grow"></span>' + q + acct + "</header>";
+  const q2 = '<label class="tsr hide-s">' + svg("srch") + '<input data-in="tq" type="search" placeholder="素材とサイトを検索" aria-label="素材とサイトを検索" value="' + h(st.q) + '"></label>';
+  return '<header class="tabs" id="bar">' + portal + '<div class="tbs">' + tb("home", "ホーム", false) + more + "</div>" + (DESK ? '<button class="btn sm nt" data-a="newTab">' + svg("plus") + '<span class="hide-s">新しいタブ</span></button>' : "") + '<span class="grow"></span>' + q2 + acct + "</header>";
 }
 function siteIn(sc, id) {
   return (sc === "me" ? st.mine : st.team[sc] || []).find((x) => x.id === id) || null;
@@ -918,12 +1419,13 @@ function termsCell(s) {
 function nav() {
   const n = (v, icon, label, c, cls) => '<button class="nv' + (st.view === v ? " on" : "") + (cls ? " " + cls : "") + '" data-a="view" data-v="' + h(v) + '">' + svg(icon) + '<span class="nl">' + h(label) + "</span>" + (c ? '<span class="c">' + c + "</span>" : "") + "</button>";
   const hd = (t, extra) => '<div class="nvh"><span>' + h(t) + "</span></div>";
-  let s = n("home", "clock", "最近") + (DESK ? n("star", "star", "スター付き", Object.keys(META).filter((k) => META[k].star).length || "") : "");
-  if (DESK) {
-    const M = mats(), cnt = (c) => M.filter((x) => matIn(x, c)).length || "";
-    s += n("dl", "down", "ダウンロード", st.dls.filter((r) => r.state === "doing").length ? '<b class="dot">' + st.dls.filter((r) => r.state === "doing").length + "</b>" : "");
+  const M = HASMAT() ? mats() : [], cnt = (c) => M.filter((x) => matIn(x, c)).length || "";
+  let s = n("home", "clock", "最近") + (HASMAT() ? n("star", "star", "スター付き", M.filter((x) => x.meta.star).length || "") : "");
+  if (HASMAT()) {
+    if (DESK) s += n("dl", "down", "ダウンロード", st.dls.filter((r) => r.state === "doing").length ? '<b class="dot">' + st.dls.filter((r) => r.state === "doing").length + "</b>" : "");
     s += hd("素材") + n("m:all", "grid", "すべての素材", M.length || "") + n("m:music", "note", "音楽", cnt("music")) + n("m:se", "bell", "効果音", cnt("se")) + n("m:visual", "image", "画像・動画", cnt("visual")) + n("m:nc", "warn", "要確認", cnt("nc"), cnt("nc") ? "wn" : "") + (cols().length ? hd("コレクション") + cols().map((c) => n("col:" + c[0], "folder", c[0], c[1])).join("") : "");
-    s += hd("保存先") + n("dest:pc", "pc", "この PC") + (st.conf.dests || []).map((d) => n("dest:" + d.id, d.kind === "team" || d.kind === "folder" ? "team" : "cloud", d.name, d.on ? "" : '<span class="mu">オフ</span>')).join("") + '<button class="nva" data-a="view" data-v="dl">' + svg("plus") + "保存先を追加</button>";
+    if (!DESK) s += hd("クラウド") + ["od", "gd"].filter(cloudOn).map((pv) => n("cloud:" + pv, "cloud", NAMES[pv], st.cloud[pv] ? st.cloud[pv].length || "" : cloudUser(pv) ? "" : '<span class="mu">ログイン</span>')).join("");
+    else s += hd("保存先") + n("dest:pc", "pc", "この PC") + (st.conf.dests || []).map((d) => n("dest:" + d.id, d.kind === "team" || d.kind === "folder" ? "team" : "cloud", d.name, d.on ? "" : '<span class="mu">オフ</span>')).join("") + '<button class="nva" data-a="view" data-v="dl">' + svg("plus") + "保存先を追加</button>";
   }
   if (logged()) s += hd("チームのプロジェクト") + (st.projects.length ? st.projects.map((p) => n(p.id, "team", p.name || "無題のプロジェクト", st.team[p.id] ? st.team[p.id].length : "")).join("") : '<div class="nve">なし</div>');
   s += hd("素材サイト") + n("mine", "star", "登録したサイト", st.mine.length || "") + (logged() ? n("terms", "doc", "規約の写し") : "");
@@ -935,7 +1437,50 @@ try {
 } catch (e) {
   META = {};
 }
-const metaOf = (path) => META[path] || {};
+const CLIB = {};
+const libT = {};
+function metaOfX(x) {
+  const k = x.mk;
+  if (k && CLIB[k.lib] && CLIB[k.lib].items[k.rel]) return CLIB[k.lib].items[k.rel];
+  return META[x.path] || {};
+}
+function setMetaX(x, patch) {
+  const k = x.mk;
+  if (!k) {
+    setMeta(x.path, patch);
+    return;
+  }
+  const lib = CLIB[k.lib] || parseLib("");
+  const base = lib.items[k.rel] ? {} : META[x.path] || {};
+  CLIB[k.lib] = setLibMeta(lib, k.rel, Object.assign({}, base, patch), Date.now());
+  if (META[x.path]) {
+    delete META[x.path];
+    ls("ymb.meta", JSON.stringify(META));
+  }
+  clearTimeout(libT[k.lib]);
+  libT[k.lib] = setTimeout(() => saveLib(k.lib), 800);
+}
+async function saveLib(key) {
+  try {
+    if (DESK) {
+      const cur = parseLib(await call("mb_cloud_lib", { root: key }));
+      const m = mergeLib(cur, CLIB[key]);
+      await call("mb_cloud_lib_set", { root: key, text: JSON.stringify(m) });
+      CLIB[key] = m;
+    } else CLIB[key] = await cloudLibSave(key, CLIB[key]);
+  } catch (e) {
+    toast("整理の記録を保存できませんでした：" + (e.message || e));
+  }
+}
+async function loadLibs() {
+  if (!DESK) return;
+  await Promise.all((st.conf.found || []).map(async (f) => {
+    try {
+      CLIB[f.path] = parseLib(await call("mb_cloud_lib", { root: f.path }));
+    } catch (e) {
+    }
+  }));
+}
 function setMeta(path, patch) {
   const m = Object.assign({}, META[path], patch);
   Object.keys(m).forEach((k) => {
@@ -948,12 +1493,13 @@ function setMeta(path, patch) {
 }
 function cols() {
   const o = {};
-  Object.keys(META).forEach((k) => {
-    const c = META[k].col;
+  mats().forEach((x) => {
+    const c = x.meta.col;
     if (c) o[c] = (o[c] || 0) + 1;
   });
   return Object.keys(o).sort().map((c) => [c, o[c]]);
 }
+const HASMAT = () => DESK || cloudOn("od") || cloudOn("gd");
 function hashKey(t) {
   let x = 2166136261;
   for (let i = 0; i < t.length; i++) {
@@ -970,7 +1516,16 @@ function siteAny(id) {
   if (!id) return null;
   return st.mine.find((x) => x.id === id) || Object.keys(st.team).map((k) => st.team[k].find((x) => x.id === id)).find(Boolean) || null;
 }
+function cloudMats() {
+  const L = [];
+  ["od", "gd"].forEach((pv) => (st.cloud[pv] || []).forEach((c) => {
+    const m = c.meta || {};
+    L.push({ key: "c:" + pv + ":" + c.id, name: c.name, path: "c:" + pv + ":" + c.rel, at: m.at || c.mt, size: c.size, ctx: m.site || {}, page: m.page || "", url: m.url || "", where: [NAMES[pv]], copies: [], cloud: Object.assign({ pv }, c), thumb: c.thumb || "", mk: { lib: pv, rel: c.rel } });
+  }));
+  return L;
+}
 function mats() {
+  if (!DESK) return finish(cloudMats());
   const L = st.dls.filter((r) => r.state === "done").map((r) => ({ key: "d:" + r.id, rec: r, name: r.name, path: r.path, at: r.at, size: r.size, ctx: r.ctx || {}, page: r.page, url: r.url, where: ["この PC"].concat((r.copies || []).filter((c) => c.state === "done").map((c) => c.name)), copies: r.copies || [] }));
   const names = {};
   L.forEach((x) => {
@@ -981,14 +1536,27 @@ function mats() {
     const m = x.meta || {}, d = (st.conf.dests || []).find((y) => y.id === x.dest);
     L.push({ key: "f:" + x.path, name: x.name, path: x.path, at: m.at || x.mt, size: x.size, ctx: m.site || {}, page: m.page || "", url: m.url || "", where: [d ? d.name : ""], dest: x.dest, copies: [] });
   });
-  const now = Date.now();
+  const F = st.conf.found || [];
+  L.forEach((x) => {
+    for (const f of F) {
+      const r = relOf(x.path, f.path);
+      if (r) {
+        x.mk = { lib: f.path, rel: r };
+        break;
+      }
+    }
+  });
+  return finish(L);
+}
+function finish(L) {
+  const now2 = Date.now();
   L.forEach((x) => {
     x.kind = kindOfName(x.name);
     x.site = siteAny(x.ctx.site);
-    x.meta = metaOf(x.path);
-    x.exp = expState(x.meta.exp || "", now);
+    x.meta = metaOfX(x);
+    x.exp = expState(x.meta.exp || "", now2);
     const l = x.ctx.site ? (st.latest[x.ctx.scope || "me"] || {})[x.ctx.site] : null;
-    x.old = l ? termsOld(l.at, now) : false;
+    x.old = l ? termsOld(l.at, now2) : false;
     x.dup = 0;
   });
   findDups(L).forEach((g) => g.forEach((x) => {
@@ -1030,7 +1598,7 @@ function matTable(L) {
   return '<table class="tbl mt"><thead><tr><th class="c-nm">名前</th><th class="c-wf hide-s"><span class="vh">波形</span></th><th class="c-by">素材の元</th><th class="c-by hide-s">保存先</th><th class="c-by">ダウンロード</th><th class="c-t">状態</th><th class="c-sz hide-s">サイズ</th></tr></thead><tbody>' + L.map((x) => {
     const stt = matState(x);
     const au = x.kind === "音声", star = !!x.meta.star, tags = (x.meta.tags || []).concat(x.meta.col ? [x.meta.col] : []);
-    return '<tr class="' + (st.msel === x.key ? "sel" : "") + '" data-a="msel" data-v="' + h(x.key) + '"' + (au && DESK ? ' data-au="' + h(x.path) + '"' : "") + '><td class="c-nm"><button class="sb' + (star ? " on" : "") + '" data-a="matStar" data-v="' + h(x.key) + '" title="スター" aria-label="スター" aria-pressed="' + star + '">' + svg("star") + '</button><span class="ext k-' + catOf(x) + '">' + h(EXT(x.name) || "—") + '</span><span class="nmw"><b>' + h(x.name.replace(/\.[^.]+$/, "")) + '</b><span class="mu">' + h(x.kind) + (tags.length ? '</span><span class="tgs">' + tags.slice(0, 4).map((t) => '<span class="tg">' + h(t) + "</span>").join("") : "") + '</span></span></td><td class="c-wf hide-s">' + (au && DESK ? '<canvas class="wf" width="96" height="22" data-wf="' + h(x.path) + '" data-sz="' + (x.size || 0) + '"></canvas>' : "") + '</td><td class="c-by">' + h(x.ctx.name || "—") + '</td><td class="c-by hide-s">' + h(x.where.filter(Boolean).join("・")) + '</td><td class="c-by">' + h(whenOf(x.at)) + '</td><td class="c-t"><span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span></td><td class="c-sz hide-s">' + h(fmtSize(x.size)) + "</td></tr>";
+    return '<tr class="' + (st.msel === x.key ? "sel" : "") + '" data-a="msel" data-v="' + h(x.key) + '"' + (au && DESK ? ' data-au="' + h(x.path) + '"' : "") + '><td class="c-nm"><button class="sb' + (star ? " on" : "") + '" data-a="matStar" data-v="' + h(x.key) + '" title="スター" aria-label="スター" aria-pressed="' + star + '">' + svg("star") + "</button>" + (x.thumb ? '<img class="thm" src="' + h(x.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="ext k-' + catOf(x) + '">' + h(EXT(x.name) || "—") + "</span>") + '<span class="nmw"><b>' + h(x.name.replace(/\.[^.]+$/, "")) + '</b><span class="mu">' + h(x.kind) + (tags.length ? '</span><span class="tgs">' + tags.slice(0, 4).map((t) => '<span class="tg">' + h(t) + "</span>").join("") : "") + '</span></span></td><td class="c-wf hide-s">' + (au && DESK ? '<canvas class="wf" width="96" height="22" data-wf="' + h(x.path) + '" data-sz="' + (x.size || 0) + '"></canvas>' : "") + '</td><td class="c-by">' + h(x.ctx.name || "—") + '</td><td class="c-by hide-s">' + h(x.where.filter(Boolean).join("・")) + '</td><td class="c-by">' + h(whenOf(x.at)) + '</td><td class="c-t"><span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span></td><td class="c-sz hide-s">' + h(fmtSize(x.size)) + "</td></tr>";
   }).join("") + "</tbody></table>";
 }
 function whenOf(at) {
@@ -1057,7 +1625,8 @@ function matView() {
   } else if (v.startsWith("col:")) {
     L = L.filter((x) => x.meta.col === v.slice(4));
     title = v.slice(4);
-  } else if (v === "dest:pc") {
+  } else if (v.startsWith("cloud:")) return cloudView(v.slice(6));
+  else if (v === "dest:pc") {
     L = L.filter((x) => x.rec);
     title = "この PC";
   } else {
@@ -1067,15 +1636,24 @@ function matView() {
   }
   return '<main class="main"><div class="hd"><h1>' + h(title) + '</h1><span class="mu">' + matQ(L).length + ' 件</span><span class="grow"></span>' + ib("libReload", null, "reload", "読み込み直す") + "</div>" + matTable(matQ(L)) + "</main>";
 }
+function cloudView(pv) {
+  const nm = NAMES[pv] || "";
+  if (!cloudOn(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1></div><div class="empty">使えません</div></main>';
+  if (!cloudUser(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1></div><div class="empty"><b>' + h(nm) + 'の「Yahibo Media」</b><div class="row">' + btn("cLogin", pv, h(nm) + "にログイン", "pri") + "</div></div></main>";
+  const L = matQ(mats().filter((x) => x.cloud && x.cloud.pv === pv)), u = cloudUser(pv);
+  const tools = (pv === "gd" ? btn("cPick", null, svg("folder") + '<span class="hide-s">Google ドライブから選ぶ…</span>') : "") + btn("cUp", pv, svg("up") + "<span>アップロード</span>", "pri") + ib("cLoad", pv, "reload", "読み込み直す") + ib("cOut", pv, "out", "ログインを解除");
+  const body = st.cbusy[pv] && !st.cloud[pv] ? '<div class="empty">読み込んでいます…</div>' : matTable(L);
+  return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1><span class="mu hide-s">' + h(u.email || u.name) + "・" + L.length + ' 件</span><span class="grow"></span>' + tools + "</div>" + body + "</main>";
+}
 function homeView() {
-  const sites = st.mine.slice(0, 8), M = DESK ? mats() : [], nc = M.filter(needsCheck).length;
+  const sites = st.mine.slice(0, 8), M = HASMAT() ? mats() : [], nc = M.filter(needsCheck).length;
   const why = [["クレジット未設定", M.filter(noCred).length], ["期限", M.filter((x) => x.exp.st).length], ["規約", M.filter((x) => chgOf(x) || x.old).length], ["重複", M.filter((x) => x.dup > 1).length]].filter((y) => y[1]).map((y) => y[0] + " " + y[1]).join("・");
-  const hero = '<div class="hero"><div class="hcard"><div class="hct"><b>素材サイトを<span>探して開く</span></b>' + (DESK ? btn("newTab", null, svg("plus") + "サイトを開く", "pri") : "") + "</div>" + (DESK ? "" : '<div class="wsrch">' + searchBox("wq", "Web を検索、またはアドレスを入力") + "</div>") + "</div>" + (DESK && nc ? '<div class="hcard hwn"><b>確認が必要な素材が ' + nc + ' 件</b><span class="mu">' + h(why) + "</span><div>" + btn("view", "m:nc", "素材を見る") + "</div></div>" : "") + "</div>";
+  const hero = '<div class="hero"><div class="hcard"><div class="hct"><b>素材サイトを<span>探して開く</span></b>' + (DESK ? btn("newTab", null, svg("plus") + "サイトを開く", "pri") : "") + "</div>" + (DESK ? "" : '<div class="wsrch">' + searchBox("wq", "Web を検索、またはアドレスを入力") + "</div>") + "</div>" + (M.length && nc ? '<div class="hcard hwn"><b>確認が必要な素材が ' + nc + ' 件</b><span class="mu">' + h(why) + "</span><div>" + btn("view", "m:nc", "素材を見る") + "</div></div>" : "") + "</div>";
   const cards = sites.length ? '<div class="scards">' + sites.map((x) => {
     const l = (st.latest.me || {})[x.id], chg = st.chg[tkey("me", x.id)], n = M.filter((m) => m.ctx.site === x.id).length;
     return '<button class="scard" data-a="tileGo" data-v="' + h(x.id) + '" data-scope="me" title="' + h(x.name) + '">' + fv(x) + '<span class="scn"><b>' + h(x.name) + '</b><span class="mu">' + (x.kinds || []).map(kindLabel).join("・") + '</span></span><span class="scm">' + (DESK ? "<span>" + n + " 件</span>" : "") + (chg ? '<span class="t-wn">規約が変わった</span>' : l ? '<span class="mu">規約 ' + fmtDay(l.at) + "</span>" : x.terms ? "" : '<span class="mu">規約なし</span>') + "</span></button>";
   }).join("") + "</div>" : '<div class="empty"><b>素材サイトがありません</b><div class="row">' + btn("rec", null, "おすすめから追加") + btn("add", null, svg("plus") + "サイトを追加", "pri") + "</div></div>";
-  const recent = DESK ? '<section class="sec"><div class="sh"><h2>最近の素材</h2><span class="grow"></span>' + btn("view", "m:all", "すべて") + "</div>" + matTable(matQ(M).slice(0, 8)) + "</section>" : "";
+  const recent = DESK || M.length ? '<section class="sec"><div class="sh"><h2>最近の素材</h2><span class="grow"></span>' + btn("view", "m:all", "すべて") + "</div>" + matTable(matQ(M).slice(0, 8)) + "</section>" : "";
   return '<main class="main"><section class="sec"><div class="sh"><h2>よく使う操作</h2></div>' + hero + '</section><section class="sec"><div class="sh"><h2>素材サイト</h2><span class="grow"></span>' + btn("view", "mine", "すべて") + "</div>" + cards + "</section>" + recent + "</main>";
 }
 function termsView() {
@@ -1099,7 +1677,46 @@ function matPanel() {
   const dups = x.dup > 1 ? mats().filter((m) => m !== x && dupKey(m.name, m.size) === dupKey(x.name, x.size)) : [];
   const teams = st.projects.filter((p) => canEditScope(p.id)), inT = allowIn(x);
   const allowRows = teams.length ? '<div class="fld"><span class="k mu">チームで使ってよい素材</span>' + teams.map((p) => '<label class="ck"><input type="checkbox" data-ch="mallow" value="' + h(p.id) + '"' + (inT.includes(p) ? " checked" : "") + "> " + h(p.name || "無題のプロジェクト") + "</label>").join("") + "</div>" : inT.length ? kvRow("チームで許可", h(inT.map((p) => p.name).join("・"))) : "";
-  return '<aside class="rp" aria-label="素材の情報"><div class="rph">' + ib("msel", "", "back", "戻る", "only-s") + '<b>素材の情報</b><span class="grow"></span><button class="ib sb' + (star ? " on" : "") + '" data-a="matStar" data-v="' + h(x.key) + '" title="スター" aria-label="スター" aria-pressed="' + star + '">' + svg("star") + "</button>" + ib("msel", "", "x", "閉じる", "hide-s") + '</div><div class="rpb">' + (au ? '<div class="mprev k-' + catOf(x) + ' au"><canvas class="wf big" width="520" height="80" data-wf="' + h(x.path) + '" data-sz="' + (x.size || 0) + '"></canvas><button class="pl" data-a="matPlay" data-v="' + h(x.key) + '" title="再生" aria-label="再生">' + svg("play") + "</button></div>" : '<div class="mprev k-' + catOf(x) + '">' + svg(catOf(x) === "visual" ? "image" : catOf(x) === "se" ? "bell" : "note") + "<span>" + h(EXT(x.name)) + "</span></div>") + '<div><div class="mnm">' + h(x.name) + '</div><div class="mu">' + h([x.kind, fmtSize(x.size)].filter(Boolean).join("・")) + '</div></div><div class="kvg">' + kv("素材の元", x.ctx.name ? h(x.ctx.name) : '<span class="t-wn">未設定</span>') + kv("ページ", x.page ? '<span class="lnk" title="' + h(x.page) + '">' + h(x.page.replace(/^https?:\/\//, "")) + "</span>" : "") + kv("クレジット", h(x.ctx.credit || s && s.credit || "")) + kv("規約の写し", (l ? h(fmtDay(l)) : "—") + (chg ? '・<span class="t-wn">変更あり</span>' : "")) + kv("保存先", h(x.where.filter(Boolean).join("・"))) + kv("状態", '<span class="st st-' + stt[0] + '">' + h(stt[1]) + "</span>") + (x.old ? kv("規約", '<span class="t-wn">写しが 90 日より前</span>') : "") + (dups.length ? kv("重複", h(dups.map((m) => m.name + "（" + m.where.filter(Boolean).join("・") + "）").join("、"))) : "") + '</div><div class="fld"><label class="k mu" for="mtg">タグ</label><input id="mtg" class="pin" data-ch="mtags" value="' + h((x.meta.tags || []).join("、")) + '"></div><div class="fld"><label class="k mu" for="mcl">コレクション</label><input id="mcl" class="pin" data-ch="mcol" list="mcols" value="' + h(x.meta.col || "") + '"><datalist id="mcols">' + cols().map((c) => '<option value="' + h(c[0]) + '">').join("") + '</datalist></div><div class="fld"><label class="k mu" for="mex">利用の期限</label><input id="mex" class="pin" type="date" data-ch="mexp" value="' + h(x.meta.exp || "") + '"></div>' + allowRows + '<button class="btn pri wide" data-a="matSend" data-v="' + h(x.key) + '">' + svg("send") + 'Matsuko Editor に送る</button><div class="row">' + btn("matOpen", x.key, "開く") + btn("matShow", x.key, "フォルダーで表示") + (s && s.terms ? btn("termsGo", s.id, "規約を見る") : "") + "</div></div></aside>";
+  return '<aside class="rp" aria-label="素材の情報"><div class="rph">' + ib("msel", "", "back", "戻る", "only-s") + '<b>素材の情報</b><span class="grow"></span><button class="ib sb' + (star ? " on" : "") + '" data-a="matStar" data-v="' + h(x.key) + '" title="スター" aria-label="スター" aria-pressed="' + star + '">' + svg("star") + "</button>" + ib("msel", "", "x", "閉じる", "hide-s") + '</div><div class="rpb">' + (x.cloud ? cloudPrev(x) : au ? '<div class="mprev k-' + catOf(x) + ' au"><canvas class="wf big" width="520" height="80" data-wf="' + h(x.path) + '" data-sz="' + (x.size || 0) + '"></canvas><button class="pl" data-a="matPlay" data-v="' + h(x.key) + '" title="再生" aria-label="再生">' + svg("play") + "</button></div>" : '<div class="mprev k-' + catOf(x) + '">' + svg(catOf(x) === "visual" ? "image" : catOf(x) === "se" ? "bell" : "note") + "<span>" + h(EXT(x.name)) + "</span></div>") + '<div><div class="mnm">' + h(x.name) + '</div><div class="mu">' + h([x.kind, fmtSize(x.size)].filter(Boolean).join("・")) + '</div></div><div class="kvg">' + kv("素材の元", x.ctx.name ? h(x.ctx.name) : '<span class="t-wn">未設定</span>') + kv("ページ", x.page ? '<span class="lnk" title="' + h(x.page) + '">' + h(x.page.replace(/^https?:\/\//, "")) + "</span>" : "") + kv("クレジット", h(x.ctx.credit || s && s.credit || "")) + kv("規約の写し", (l ? h(fmtDay(l)) : "—") + (chg ? '・<span class="t-wn">変更あり</span>' : "")) + kv("保存先", h(x.where.filter(Boolean).join("・"))) + kv("状態", '<span class="st st-' + stt[0] + '">' + h(stt[1]) + "</span>") + (x.old ? kv("規約", '<span class="t-wn">写しが 90 日より前</span>') : "") + (dups.length ? kv("重複", h(dups.map((m) => m.name + "（" + m.where.filter(Boolean).join("・") + "）").join("、"))) : "") + '</div><div class="fld"><label class="k mu" for="mtg">タグ</label><input id="mtg" class="pin" data-ch="mtags" value="' + h((x.meta.tags || []).join("、")) + '"></div><div class="fld"><label class="k mu" for="mcl">コレクション</label><input id="mcl" class="pin" data-ch="mcol" list="mcols" value="' + h(x.meta.col || "") + '"><datalist id="mcols">' + cols().map((c) => '<option value="' + h(c[0]) + '">').join("") + '</datalist></div><div class="fld"><label class="k mu" for="mex">利用の期限</label><input id="mex" class="pin" type="date" data-ch="mexp" value="' + h(x.meta.exp || "") + '"></div>' + allowRows + (x.cloud ? '<div class="row">' + btn("cDl", x.key, svg("down") + "ダウンロード", "pri") + (s && s.terms ? openLink(s.terms, "規約のページ", "", s.id) : "") + btn("cDel", x.key, "削除", "dng") + "</div>" : '<button class="btn pri wide" data-a="matSend" data-v="' + h(x.key) + '">' + svg("send") + 'Matsuko Editor に送る</button><div class="row">' + btn("matOpen", x.key, "開く") + btn("matShow", x.key, "フォルダーで表示") + (s && s.terms ? btn("termsGo", s.id, "規約を見る") : "") + "</div>") + "</div></aside>";
+}
+function cloudPrev(x) {
+  const u = st.cprev[x.key], c = catOf(x);
+  if (u && x.kind === "画像") return '<div class="mprev cp"><img src="' + h(u) + '" alt=""></div>';
+  if (u && x.kind === "映像") return '<div class="mprev cp"><video src="' + h(u) + '" controls preload="metadata"></video></div>';
+  if (u && x.kind === "音声") return '<div class="mprev k-' + c + ' cp au"><audio src="' + h(u) + '" controls preload="metadata"></audio></div>';
+  if (x.thumb) return '<div class="mprev cp"><img src="' + h(x.thumb) + '" alt="" referrerpolicy="no-referrer"></div>';
+  return '<div class="mprev k-' + c + '">' + svg(c === "visual" ? "image" : c === "se" ? "bell" : "note") + "<span>" + h(st.cprev[x.key] === "" ? "読み込んでいます…" : EXT(x.name)) + "</span></div>";
+}
+async function cloudPreview(x) {
+  if (!x || !x.cloud || st.cprev[x.key] != null || (x.size || 0) > 60 * 1048576 || !/^(画像|映像|音声)$/.test(x.kind)) return;
+  st.cprev[x.key] = "";
+  try {
+    const b = await cloudBlob(x.cloud.pv, x.cloud.id);
+    st.cprev[x.key] = URL.createObjectURL(b);
+  } catch (e) {
+    delete st.cprev[x.key];
+    toast(cloudErr(e));
+  }
+  draw();
+}
+function cloudErr(e) {
+  const m = String(e && e.message || e);
+  return m === "LOGIN" ? "もう一度ログインしてください" : m;
+}
+async function loadCloud(pv) {
+  if (!cloudUser(pv)) return;
+  st.cbusy[pv] = true;
+  draw();
+  try {
+    const j = await cloudList(pv);
+    st.cloud[pv] = j.items;
+    CLIB[pv] = CLIB[pv] ? mergeLib(j.lib, CLIB[pv]) : j.lib;
+  } catch (e) {
+    const m = cloudErr(e);
+    if (m !== "cancel") toast(NAMES[pv] + "：" + m);
+  }
+  st.cbusy[pv] = false;
+  draw();
 }
 function table() {
   const L = filterSites(list(), st.kind, st.q), team = isProj(st.view), ed = canEdit();
@@ -1201,6 +1818,23 @@ function dlg() {
   if (st.dlg === "destTeam") {
     return sheet("チームの共有フォルダー", '<ul class="cps">' + st.projects.map((p) => '<li><span class="grow"><b>' + h(p.name) + "</b></span>" + btn("destTeamPick", p.id, "フォルダーを選ぶ…", "sm") + "</li>").join("") + "</ul>", btn("close", null, "キャンセル"));
   }
+  if (st.dlg === "up") {
+    const pvs = ["od", "gd"].filter(cloudOn), opt = (v, l, on) => '<option value="' + h(v) + '"' + (on ? " selected" : "") + ">" + h(l) + "</option>";
+    const sites = opt("", "なし", !st.up.site) + (st.mine.length ? '<optgroup label="登録したサイト">' + st.mine.map((x) => opt("me|" + x.id, x.name, st.up.site === "me|" + x.id)).join("") + "</optgroup>" : "") + st.projects.filter((p) => (st.team[p.id] || []).length).map((p) => '<optgroup label="' + h(p.name || "プロジェクト") + '">' + st.team[p.id].map((x) => opt(p.id + "|" + x.id, x.name, st.up.site === p.id + "|" + x.id)).join("") + "</optgroup>").join("");
+    return sheet(
+      "アップロード",
+      '<div class="form"><div class="fld"><span>保存先</span><div class="cks">' + pvs.map((pv) => '<label class="ck"><input type="radio" name="upPv" data-ch="upPv" value="' + pv + '"' + (st.up.pv === pv ? " checked" : "") + ">" + h(NAMES[pv]) + "</label>").join("") + '</div></div><label class="fld"><span>素材サイト</span><select class="isel" data-ch="upSite">' + sites + '</select></label><input type="file" id="upf" data-ch="upf" multiple hidden></div>',
+      btn("close", null, "キャンセル") + btn("upGo", null, "ファイルを選ぶ…", "pri")
+    );
+  }
+  if (st.dlg === "cdel") {
+    const x = mats().find((m) => m.key === st.cdel);
+    return sheet(
+      "素材を削除",
+      "<p>「" + h(x ? x.name : "") + "」を" + h(x ? NAMES[x.cloud.pv] : "") + "のごみ箱に移します。</p>" + (st.err ? '<p class="er">' + h(st.err) + "</p>" : ""),
+      btn("close", null, "キャンセル") + '<button class="btn dngp" data-a="cDelOk"' + (st.busy ? " disabled" : "") + ">削除する</button>"
+    );
+  }
   if (st.dlg === "menu") {
     const t = me(), a = st.acct || {};
     return '<div class="shade clear" data-a="shade"><div class="menu" role="menu"><div class="mh"><b>' + h(a.name || t && t.name || "") + '</b><span class="mu">' + h(a.email || t && t.email || "") + "</span></div>" + (DESK ? '<a role="menuitem" href="#" data-a="portal">Yahibo Studio Portal</a><a role="menuitem" href="#" data-a="portal">アカウント</a>' : '<a role="menuitem" href="' + PORTAL + '">Yahibo Studio Portal</a><a role="menuitem" href="' + PORTAL + '?acct=1">アカウント</a>') + "</div></div>";
@@ -1211,7 +1845,7 @@ function draw() {
   const a = document.activeElement, kin = a && a.dataset && a.dataset.in, keep = kin === "q" || kin === "tq" ? a.selectionStart : null;
   const t = st.tabsList.find((x) => x.id === st.tab);
   if (!t) st.tab = "home";
-  const v = st.view, isMat = v.startsWith("m:") || v.startsWith("dest:") || v === "star" || v.startsWith("col:");
+  const v = st.view, isMat = v.startsWith("m:") || v.startsWith("dest:") || v.startsWith("cloud:") || v === "star" || v.startsWith("col:");
   const center = v === "dl" ? dlView() : v === "home" ? homeView() + matPanel() : isMat ? matView() + matPanel() : v === "terms" ? termsView() : main() + panel();
   const has = (v === "home" || isMat) && st.msel || st.sel && (v === "mine" || isProj(v));
   const home = () => '<div class="body' + (has ? " has-sel" : "") + '">' + nav() + center + "</div>";
@@ -1221,10 +1855,10 @@ function draw() {
     place();
   }
   if (keep != null) {
-    const q = document.querySelector('[data-in="' + kin + '"]');
-    if (q) {
-      q.focus();
-      q.setSelectionRange(keep, keep);
+    const q2 = document.querySelector('[data-in="' + kin + '"]');
+    if (q2) {
+      q2.focus();
+      q2.setSelectionRange(keep, keep);
     }
   }
   const f = document.querySelector(".sheet input:not([type=checkbox]),.sheet button.pri:not([disabled])");
@@ -1235,12 +1869,12 @@ function engine() {
   const id = ls("ymb.engine");
   return ENGINES.find((e) => e.id === id) || ENGINES[0];
 }
-function toUrl(q, site) {
-  q = (q || "").trim();
-  if (!q) return "";
-  if (/^https?:\/\//i.test(q)) return q;
-  if (!/\s/.test(q) && /^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(q)) return "https://" + q;
-  return engine().url + encodeURIComponent(q);
+function toUrl(q2, site) {
+  q2 = (q2 || "").trim();
+  if (!q2) return "";
+  if (/^https?:\/\//i.test(q2)) return q2;
+  if (!/\s/.test(q2) && /^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(q2)) return "https://" + q2;
+  return engine().url + encodeURIComponent(q2);
 }
 function searchBox(id, ph, val) {
   return '<form class="sbox" data-f="' + id + '"><span class="sic">' + svg("srch") + '</span><input data-in="' + id + '" value="' + h("") + '" placeholder="' + h(ph) + '" aria-label="' + h(ph) + '" spellcheck="false" autocomplete="off"><button class="btn pri" type="submit">検索</button></form><div class="engs" role="group" aria-label="検索エンジン">' + ENGINES.map((e) => '<button class="fl' + (engine().id === e.id ? " on" : "") + '" data-a="engine" data-v="' + e.id + '">' + h(e.name) + "</button>").join("") + "</div>";
@@ -1410,8 +2044,18 @@ function webPane(t, s) {
   const L = st.dls.filter((r) => r.ctx && s ? r.ctx.site === s.id && r.ctx.scope === t.scope : false).slice(0, 12);
   return '<aside class="rp wp" aria-label="サイトの情報"><div class="rpb">' + (s ? '<div class="fld"><label>素材サイト</label><div class="val"><b>' + h(s.name) + "</b></div></div>" + (s.credit ? '<div class="fld"><label>クレジットの書き方</label><div class="val">' + h(s.credit) + "</div></div>" : "") + (s.terms ? '<div class="fld"><label>利用規約</label><div class="row">' + btn("webGo", s.terms, "規約のページ", "sm") + "</div></div>" : "") : '<div class="mu">' + h(hostOf(t.url)) + "</div>") + '<div class="fld"><label>ダウンロード</label>' + (L.length ? '<ul class="cps dls">' + L.map((r) => dlRow(r, true)).join("") + "</ul>" : '<div class="mu">なし</div>') + '</div><div class="fld"><label>保存の場所</label><div class="val mu">' + h(st.conf.dir) + '</div></div><div class="fld"><label>ほかの保存先にも保存</label>' + destList(true) + "</div></div></aside>";
 }
+function dirList() {
+  const sep = (p) => p.includes("\\") ? "\\" : "/", cur = st.conf.dir;
+  const O = [{ v: "", path: st.conf.def, name: "この PC" }].concat((st.conf.found || []).map((f) => ({ v: f.path + sep(f.path) + "Yahibo Media", name: f.name || CLOUD_NAMES[f.service] || f.service, cloud: true })));
+  O.forEach((o) => {
+    if (o.v) o.path = o.v;
+  });
+  const same = (a, b) => (a || "").replace(/[\\/]+$/, "").toLowerCase() === (b || "").replace(/[\\/]+$/, "").toLowerCase();
+  if (!O.some((o) => same(o.path, cur))) O.push({ v: cur, path: cur, name: "ほかのフォルダー" });
+  return '<ul class="cps dests">' + O.map((o) => '<li><label class="dck"><input type="radio" name="dirSel" data-ch="dirSel" value="' + h(o.v) + '"' + (same(o.path, cur) ? " checked" : "") + '><span class="dnm"><b>' + h(o.name) + '</b><span class="mu">' + h(o.path) + "</span></span></label>" + (o.cloud ? '<span class="tag">同期</span>' : "") + "</li>").join("") + "</ul>";
+}
 function dlView() {
-  const dir = '<div class="flt"><span class="mu">保存の場所：</span><span class="val">' + h(st.conf.dir) + '</span><span class="grow"></span>' + btn("dirOpen", null, "フォルダーを開く", "sm") + btn("dirPick", null, "変更…", "sm") + (st.conf.dir && st.conf.def && st.conf.dir !== st.conf.def ? btn("dirReset", null, "初期に戻す", "sm") : "") + '</div><div class="flt"><label class="ck"><input type="checkbox" data-ch="rename"' + (st.conf.rename ? " checked" : "") + "> 名前をそろえる（サイト名_素材名_日付）</label></div>";
+  const dir = '<div class="dsec"><h2>保存の場所</h2>' + dirList() + '<div class="row">' + btn("dirOpen", null, "フォルダーを開く", "sm") + btn("dirPick", null, "ほかのフォルダーを選ぶ…", "sm") + '</div></div><div class="flt"><label class="ck"><input type="checkbox" data-ch="rename"' + (st.conf.rename ? " checked" : "") + "> 名前をそろえる（サイト名_素材名_日付）</label></div>";
   const body = st.dls.length ? '<table class="tbl"><thead><tr><th class="c-nm">ファイル</th><th class="c-by">素材サイト</th><th class="c-by">日時</th><th class="c-t"></th><th class="c-cp">ほかの保存先</th><th class="c-op"></th></tr></thead><tbody>' + st.dls.map((r) => dlRow(r, false)).join("") + "</tbody></table>" : '<div class="empty">ダウンロードはありません</div>';
   const ds = '<div class="dsec"><h2>ほかの保存先にも保存</h2>' + destList(false) + "</div>";
   return '<main class="main"><div class="hd"><h1>ダウンロード</h1></div>' + dir + ds + body + "</main>";
@@ -1565,12 +2209,6 @@ function DESK_ACT() {
       const x = mats().find((m) => m.key === v);
       if (x) call("mb_open_path", { path: x.path, reveal: true }).catch((e) => toast(String(e)));
     },
-    matStar: (v) => {
-      const x = mats().find((m) => m.key === v);
-      if (!x) return;
-      setMeta(x.path, { star: !x.meta.star });
-      draw();
-    },
     matPlay: (v) => {
       const x = mats().find((m) => m.key === v);
       if (x) playPath(x.path, true);
@@ -1669,10 +2307,12 @@ const ACT = {
     st.sel = "";
     st.msel = "";
     st.err = "";
-    if (v === "dl" || v === "home" || v.startsWith("m:") || v.startsWith("dest:") || v === "star" || v.startsWith("col:")) {
+    if (v === "dl" || v === "home" || v.startsWith("m:") || v.startsWith("dest:") || v.startsWith("cloud:") || v === "star" || v.startsWith("col:")) {
       if (DESK) {
         await Promise.all([loadDls(), loadLib()]);
-      }
+      } else ["od", "gd"].forEach((pv) => {
+        if (!st.cloud[pv] && cloudUser(pv) && !st.cbusy[pv]) loadCloud(pv);
+      });
       draw();
       return;
     }
@@ -1700,7 +2340,90 @@ const ACT = {
   msel: (v) => {
     st.msel = v || "";
     draw();
+    if (!DESK && v) cloudPreview(mats().find((m) => m.key === v));
   },
+  matStar: (v) => {
+    const x = mats().find((m) => m.key === v);
+    if (!x) return;
+    setMetaX(x, { star: !x.meta.star });
+    draw();
+  },
+  /* ---------- クラウド（Web 版） ---------- */
+  cLogin: async (v) => {
+    try {
+      await cloudLogin(v);
+      toast(NAMES[v] + "にログインしました");
+      await loadCloud(v);
+    } catch (e) {
+      const m = cloudErr(e);
+      if (m !== "cancel") toast("ログインできませんでした：" + m);
+    }
+  },
+  cLoad: (v) => loadCloud(v),
+  cOut: (v) => {
+    cloudLogout(v);
+    st.cloud[v] = null;
+    delete CLIB[v];
+    st.msel = "";
+    toast(NAMES[v] + "のログインを解除しました");
+    draw();
+  },
+  cPick: async () => {
+    try {
+      const L = await gdPick();
+      const root = L.find((x) => x.folder && x.name === "Yahibo Media");
+      if (root) gdUseRoot(root.id);
+      const ids = L.filter((x) => x !== root).map((x) => x.id);
+      if (ids.length) {
+        const lib = CLIB.gd || parseLib("");
+        CLIB.gd = Object.assign({}, lib, { gd: Array.from(new Set(lib.gd.concat(ids))) });
+        CLIB.gd = await cloudLibSave("gd", CLIB.gd);
+      }
+      await loadCloud("gd");
+    } catch (e) {
+      const m = cloudErr(e);
+      if (m !== "cancel") toast(m);
+    }
+  },
+  cUp: (v) => {
+    st.up = { pv: v || st.up.pv, site: st.up.site };
+    st.dlg = "up";
+    draw();
+  },
+  upGo: () => {
+    const f = document.getElementById("upf");
+    if (f) f.click();
+  },
+  cDl: async (v) => {
+    const x = mats().find((m) => m.key === v);
+    if (!x) return;
+    try {
+      toast("「" + x.name + "」を読み込んでいます");
+      const u = st.cprev[x.key] || URL.createObjectURL(await cloudBlob(x.cloud.pv, x.cloud.id));
+      const a = document.createElement("a");
+      a.href = u;
+      a.download = x.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (e) {
+      toast(cloudErr(e));
+    }
+  },
+  cDel: (v) => {
+    st.cdel = v;
+    st.err = "";
+    st.dlg = "cdel";
+    draw();
+  },
+  cDelOk: () => run(async () => {
+    const x = mats().find((m) => m.key === st.cdel);
+    if (!x) return;
+    await cloudDelete(x.cloud.pv, x.cloud);
+    st.cloud[x.cloud.pv] = (st.cloud[x.cloud.pv] || []).filter((c) => c.id !== x.cloud.id);
+    if (st.msel === x.key) st.msel = "";
+    toast("削除しました");
+  }),
   allowDel: async (v) => {
     const pid = st.view;
     try {
@@ -1720,8 +2443,8 @@ const ACT = {
   engine: (v) => {
     ls("ymb.engine", v);
     draw();
-    const q = document.querySelector('[data-in="ntq"],[data-in="wq"]');
-    if (q) q.focus();
+    const q2 = document.querySelector('[data-in="ntq"],[data-in="wq"]');
+    if (q2) q2.focus();
   },
   sel: (v) => {
     st.sel = v || "";
@@ -1824,9 +2547,9 @@ const ACT = {
     toast("削除しました");
   }),
   recOk: () => run(async () => {
-    const now = Date.now(), L = list();
+    const now2 = Date.now(), L = list();
     const picks = Object.keys(st.rec).filter((k) => st.rec[k]).map((k) => RECOMMENDED[+k]).filter((r) => r && !hasSite(L, r.url));
-    for (let i = 0; i < picks.length; i++) await saveSite(cleanSite(Object.assign({}, picks[i], { created: now + i }), newSiteId()));
+    for (let i = 0; i < picks.length; i++) await saveSite(cleanSite(Object.assign({}, picks[i], { created: now2 + i }), newSiteId()));
     toast(picks.length + " 件を追加しました");
   })
 };
@@ -1884,6 +2607,31 @@ document.addEventListener("change", (e) => {
   const el = e.target, k = el.dataset && el.dataset.ch;
   if (!k) return;
   const x = mats().find((m) => m.key === st.msel);
+  if (k === "dirSel") {
+    call("mb_set_dir", { dir: el.value }).then((c) => {
+      st.conf = c;
+      toast("保存の場所を変えました");
+      draw();
+    }, (er) => {
+      toast(String(er));
+      draw();
+    });
+    return;
+  }
+  if (k === "upPv") {
+    st.up.pv = el.value;
+    return;
+  }
+  if (k === "upSite") {
+    st.up.site = el.value;
+    return;
+  }
+  if (k === "upf") {
+    const f = Array.from(el.files || []);
+    el.value = "";
+    if (f.length) upload(f);
+    return;
+  }
   if (k === "rename") {
     call("mb_set_rename", { on: el.checked, tz: -(/* @__PURE__ */ new Date()).getTimezoneOffset() }).then((c) => {
       st.conf = c;
@@ -1892,15 +2640,41 @@ document.addEventListener("change", (e) => {
     return;
   }
   if (!x) return;
-  if (k === "mtags") setMeta(x.path, { tags: parseTags(el.value) });
-  else if (k === "mcol") setMeta(x.path, { col: el.value.trim().slice(0, 40) });
-  else if (k === "mexp") setMeta(x.path, { exp: el.value });
+  if (k === "mtags") setMetaX(x, { tags: parseTags(el.value) });
+  else if (k === "mcol") setMetaX(x, { col: el.value.trim().slice(0, 40) });
+  else if (k === "mexp") setMetaX(x, { exp: el.value });
   else if (k === "mallow") {
     allowSet(el.value, x, el.checked);
     return;
   }
   draw();
 });
+async function upload(files) {
+  const pv = st.up.pv, [sc, sid] = (st.up.site || "").split("|"), s = sid ? siteIn(sc, sid) : null;
+  st.dlg = "";
+  draw();
+  try {
+    if (!cloudUser(pv)) await cloudLogin(pv);
+    const l = s ? (st.latest[sc] || {})[s.id] : null;
+    const ctx = s ? { site: s.id, scope: sc, name: s.name, credit: s.credit || "", url: s.url, tid: l ? l.id : "", tat: l ? l.at : 0 } : null;
+    let i = 0;
+    for (const f of files) {
+      i++;
+      const pre = (files.length > 1 ? i + "/" + files.length + "：" : "") + f.name;
+      toast(pre + " をアップロードしています");
+      const meta = ctx ? { v: 1, app: "Yahibo Media Browser", name: f.name, url: "", page: s.url, at: Date.now(), size: f.size, site: ctx } : null;
+      await cloudUpload(pv, folderName(s ? s.name : ""), f, meta, (a, b) => {
+        if (b > 4 * 1048576) toast(pre + "：" + Math.round(a / b * 100) + "%");
+      });
+    }
+    toast(files.length + " 件をアップロードしました");
+    st.view = "cloud:" + pv;
+    await loadCloud(pv);
+  } catch (e) {
+    const m = cloudErr(e);
+    if (m !== "cancel") toast("アップロードできませんでした：" + m);
+  }
+}
 async function allowSet(pid, x, on) {
   const id = hashKey(dupKey(x.name, x.size)), path = "media/allow/" + id;
   try {
@@ -2023,15 +2797,15 @@ async function wfNext() {
 }
 const FIND_CAT = { music: "m:music", se: "m:se", image: "m:visual", video: "m:visual" };
 const FIND_WORD = { music: "フリー BGM", se: "フリー 効果音", image: "フリー素材 画像", video: "フリー素材 動画" };
-function applyFind(q) {
-  if (!q || typeof q !== "object") return;
-  const kind = String(q.kind || ""), s = q.site ? siteIn(q.sc || "me", String(q.site)) : null;
-  st.q = String(q.q || "").slice(0, 60);
+function applyFind(q2) {
+  if (!q2 || typeof q2 !== "object") return;
+  const kind = String(q2.kind || ""), s = q2.site ? siteIn(q2.sc || "me", String(q2.site)) : null;
+  st.q = String(q2.q || "").slice(0, 60);
   if (DESK) {
     st.view = FIND_CAT[kind] || "m:all";
     st.msel = "";
-    if (s && s.url) openWeb(s.url, q.sc || "me", s.id);
-    else openWeb(toUrl(((q.q || "") + " " + (FIND_WORD[kind] || "フリー素材")).trim()), "me", "");
+    if (s && s.url) openWeb(s.url, q2.sc || "me", s.id);
+    else openWeb(toUrl(((q2.q || "") + " " + (FIND_WORD[kind] || "フリー素材")).trim()), "me", "");
   } else {
     st.view = "mine";
     st.kind = KINDS.some((k) => k.id === kind) ? kind : "all";
@@ -2078,12 +2852,17 @@ document.addEventListener("keydown", (e) => {
 });
 (async function start() {
   deskStart();
+  if (!DESK) await cloudCfg(API);
   draw();
   try {
     await Promise.all([loadMine(), loadProjects(), loadAcct(), loadLatest("me"), loadDls(), loadConf(), loadLib()]);
   } catch (e) {
     st.err = e.message;
   }
+  await loadLibs();
+  if (!DESK) ["od", "gd"].forEach((pv) => {
+    if (cloudOn(pv) && cloudUser(pv)) loadCloud(pv);
+  });
   await Promise.all(st.projects.map((p) => loadTeam(p.id).catch(() => {
   })));
   if (DESK && st.conf.rename) call("mb_set_rename", { on: true, tz: -(/* @__PURE__ */ new Date()).getTimezoneOffset() }).catch(() => {

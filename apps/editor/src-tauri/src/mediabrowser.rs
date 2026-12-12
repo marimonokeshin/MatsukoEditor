@@ -458,12 +458,35 @@ pub(crate) fn on_download(app: &AppHandle, tab: &str, page: String, ev: Download
             if let Some(rec) = rec {
                 let _ = app.emit_to(WIN, "mb-dl", json!({ "rec": rec }));
                 if rec.state == "done" {
+                    side_meta(app, &rec);
                     start_copies(app, &rec);
                 }
             }
             true
         }
         _ => true,
+    }
+}
+
+/// 同期フォルダー（OneDrive など）の中にある場所なら、その同期フォルダー
+fn cloud_root_of(p: &Path) -> Option<PathBuf> {
+    crate::cloud::cloud_folders()
+        .into_iter()
+        .map(|f| PathBuf::from(f.path))
+        .find(|r| p.starts_with(r))
+}
+
+/// 保存の場所が同期フォルダーの中なら、ダウンロードの横にも素材の元の記録を置く（ブラウザ版・ほかの PC が読む）
+fn side_meta(app: &AppHandle, rec: &Rec) {
+    let p = PathBuf::from(&rec.path);
+    if cloud_root_of(&save_dir(app)).is_none() || cloud_root_of(&p).is_none() {
+        return;
+    }
+    if let (Some(dir), Some(n)) = (p.parent(), p.file_name()) {
+        let _ = std::fs::write(
+            dir.join(meta_name(&n.to_string_lossy())),
+            serde_json::to_string_pretty(&meta_json(rec)).unwrap_or_default(),
+        );
     }
 }
 
@@ -549,10 +572,12 @@ fn set_copies(app: &AppHandle, id: &str, cps: Vec<Copy>) {
 
 /// ダウンロードが終わったら、選んである保存先へ写す（別のスレッドで）
 fn start_copies(app: &AppHandle, rec: &Rec) {
+    // 保存の場所と同じ場所（同期フォルダーの「Yahibo Media」を保存の場所にしたときなど）には写さない
+    let dir = save_dir(app);
     let dests: Vec<Dest> = read_conf(app)
         .dests
         .into_iter()
-        .filter(|d| d.on && Path::new(&d.path).is_absolute())
+        .filter(|d| d.on && Path::new(&d.path).is_absolute() && !dir.starts_with(dest_root(d)))
         .collect();
     if dests.is_empty() {
         return;
@@ -1060,13 +1085,58 @@ pub fn scan_dest(d: &Dest) -> Vec<LibItem> {
 #[tauri::command]
 pub async fn mb_library(app: AppHandle) -> Value {
     let dests = read_conf(&app).dests;
-    let items: Vec<LibItem> = tauri::async_runtime::spawn_blocking({
-        let dests = dests.clone();
-        move || dests.iter().flat_map(scan_dest).collect()
-    })
-    .await
-    .unwrap_or_default();
+    // 保存の場所が同期フォルダーの中なら、そこも見る（ブラウザ版・ほかの PC が入れた素材）
+    let dir = save_dir(&app);
+    let mut scan = dests.clone();
+    if cloud_root_of(&dir).is_some() && !dests.iter().any(|d| d.on && dir.starts_with(dest_root(d)))
+    {
+        scan.push(Dest {
+            id: "save".into(),
+            name: "保存の場所".into(),
+            path: dir.to_string_lossy().to_string(),
+            kind: "folder".into(),
+            pid: String::new(),
+            on: true,
+        });
+    }
+    let items: Vec<LibItem> =
+        tauri::async_runtime::spawn_blocking(move || scan.iter().flat_map(scan_dest).collect())
+            .await
+            .unwrap_or_default();
     json!({ "dests": dests, "items": items })
+}
+
+/// 同期フォルダーの「Yahibo Media」の整理の記録（スター・タグなど。ブラウザ版と共有する）
+fn lib_file_of(root: &str) -> Result<PathBuf, String> {
+    if !crate::cloud::cloud_folders().iter().any(|f| f.path == root) {
+        return Err("同期フォルダーが見つかりません".into());
+    }
+    Ok(PathBuf::from(root).join("Yahibo Media").join(LIB_FILE))
+}
+pub const LIB_FILE: &str = ".yahibo-library.json";
+
+/// 画面から：整理の記録を読む（なければ空）
+#[tauri::command]
+pub fn mb_cloud_lib(root: String) -> Result<String, String> {
+    let p = lib_file_of(&root)?;
+    Ok(std::fs::read_to_string(p).unwrap_or_default())
+}
+
+/// 画面から：整理の記録を書く（書きかけを同期させないよう、~$ の名前で書いてから名前を変える）
+#[tauri::command]
+pub fn mb_cloud_lib_set(root: String, text: String) -> Result<(), String> {
+    if text.len() > 2 * 1024 * 1024 || serde_json::from_str::<Value>(&text).is_err() {
+        return Err("記録が正しくありません".into());
+    }
+    let p = lib_file_of(&root)?;
+    let dir = p.parent().ok_or("場所が正しくありません")?;
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let tmp = dir.join("~$library.part");
+    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &p).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        e.to_string()
+    })
 }
 
 /// 画面から：写しに失敗した保存先へ、もう一度写す

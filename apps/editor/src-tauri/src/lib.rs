@@ -161,6 +161,8 @@ pub fn run() {
             mediabrowser::mb_open_path,
             mediabrowser::mb_conf,
             mediabrowser::mb_set_dir,
+            mediabrowser::mb_cloud_lib,
+            mediabrowser::mb_cloud_lib_set,
             mediabrowser::mb_set_dests,
             mediabrowser::mb_copy_retry,
             mediabrowser::mb_library,
