@@ -12,7 +12,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .er{color:var(--dn);margin:8px 0}
 /* タブの帯 */
 .tabs{display:flex;align-items:flex-end;gap:4px;height:40px;padding:0 10px 0 12px;background:var(--bg2);border-bottom:1px solid var(--bd);flex:none}
-.logo{width:20px;height:20px;border-radius:5px;background:url(../../src-tauri/icons/media/128x128.png) center/cover;align-self:center;margin-right:6px;-webkit-mask:none;position:relative}
+.logo{width:20px;height:20px;background:url(../../src-tauri/icons/media/folder.png) center/cover;align-self:center;margin-right:6px;-webkit-mask:none;position:relative}
 .tab{height:32px;display:flex;align-items:center;background:var(--bg);border:1px solid var(--bd);border-bottom:0;border-radius:7px 7px 0 0;margin-bottom:-1px;font-weight:500}
 .tabs .btn,.acct{align-self:center}
 .acct{width:28px;height:28px;border-radius:50%;border:0;background:var(--ac);color:#fff;font-weight:700;font-size:12px;cursor:pointer}
@@ -183,7 +183,7 @@ body.desk input,body.desk textarea,body.desk .val,body.desk .dif,body.desk .uni{
 /* 新しいタブのはじめのページ（検索）・Web 版の検索 */
 .start{flex:1;min-width:0;overflow:auto;display:flex;justify-content:center;background:var(--bg)}
 .stw{width:min(640px,100%);padding:12vh 16px 32px;display:flex;flex-direction:column;align-items:center;gap:14px}
-.stlogo{width:64px;height:64px;background:url(../../src-tauri/icons/media/128x128.png) center/cover;margin-bottom:6px}
+.stlogo{width:64px;height:64px;background:url(../../src-tauri/icons/media/folder.png) center/cover;margin-bottom:6px}
 .sbox{width:100%;display:flex;align-items:center;gap:6px;height:44px;padding:0 6px 0 14px;border:1px solid var(--bd);border-radius:22px;background:var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.06)}
 .sbox:focus-within{border-color:var(--ac);box-shadow:0 0 0 3px var(--acs)}
 .sbox .sic{color:var(--mu);display:grid;place-items:center}
