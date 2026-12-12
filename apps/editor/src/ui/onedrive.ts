@@ -727,6 +727,24 @@ function shSaved(c) {
 }
 
 /* 読み込んだときの準備（main.ts が、ACT ができた後に呼ぶ） *//* 読み込んだときの準備（main.ts が、ACT ができた後に呼ぶ） */
+/* ---------- 保存・開くの画面（fileDialog.ts）から使う ---------- */
+export var CLOUD_DIR = DIR;
+export function cloudBack(pv) { return pv === 'gd' ? GD : ODB; }
+/** 一覧（新しい順。lockedBy：ほかの人が使っていれば、その人） */
+export function cloudList(pv) {
+  var b = cloudBack(pv);
+  return b.list().then(function (L) { L.forEach(function (x) { if (x.lockedBy === undefined) x.lockedBy = other(x.lock, b); }); L.sort(function (x, y) { return y.mt - x.mt; }); return L; });
+}
+export function cloudLogin(pv) { PV = pv === 'gd' ? 'gd' : 'od'; return odLogin().then(function (u) { afterCfg(); return u; }); }
+export function cloudOpen(pv, x) { PV = pv === 'gd' ? 'gd' : 'od'; OD.files = [x]; openItem(0); }
+/** 名前を決めて保存する（force：同じ名前のファイルに上書きする） */
+export function cloudSaveAs(pv, name, force) { PV = pv === 'gd' ? 'gd' : 'od'; return odSave(true, !!force, name); }
+/** 今のプロジェクトを、クラウドのファイルから切り離す（ほかの場所に保存したとき） */
+export function cloudDetach() { if (!S.od) return; shRelease(); release(); clearInterval(SHT); SHT = 0; S.od = null; afterCfg(); }
+export function lockWho(o) { return who(o); }
+export function teamList() { return tapi('edshares').then(function (j) { return j.shares || []; }); }
+export function teamShareStart() { shareStart(); }
+
 export function init(rerender) {
   afterCfg = rerender || function () { };
   check();

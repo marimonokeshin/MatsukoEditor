@@ -15,6 +15,7 @@ import { draw, go } from './render';
 import { clampProg, drawFrame, E } from './engine';
 import { historyReset, historyTick } from './history';
 import { nameDlg } from './myTemplates';
+import { fileDlg } from './fileDialog';
 
 export var WEB_KEY = 'matsuko.web.projects';
 export var LIB = null;
@@ -123,24 +124,14 @@ function when(t) {
   return (d.toDateString() === n.toDateString() ? '今日 ' : (d.getMonth() + 1) + '月' + d.getDate() + '日 ') + p(d.getHours()) + ':' + p(d.getMinutes());
 }
 
-/* プロジェクトを開く：このブラウザに保存したもの（新しい順）と、ファイルから */
-export function webOpenDlg() {
+/** このブラウザに保存したプロジェクトの一覧（新しい順。保存の画面：fileDialog.ts） */
+export function webList() {
   if (!LIB) readLib();
   if (P.name !== undefined) LIB = touch(LIB, P.name || '', current(LIB).at || Date.now());
-  var d = document.getElementById('dlg'), A = function (a, v) { return ' data-a="' + a + '"' + (v != null ? ' data-v="' + h(v) + '"' : ''); };
-  /* 一度も保存していない空のもの（はじめから一覧にあるもの）は出さない */
-  var rows = sorted(LIB).filter(function (e) { return e.at || e.id === LIB.cur; }).map(function (e) {
-    var on = e.id === LIB.cur, nm = e.name || '無題のプロジェクト';
-    return '<div class="wpl-r' + (on ? ' on' : '') + '"><button class="wpl-o"' + A('webOpen', e.id) + ' aria-label="' + h(nm) + ' を開く">' +
-      '<span class="wpl-th"' + (e.thumb ? ' style="background-image:url(' + e.thumb + ')"' : '') + '></span>' +
-      '<span class="wpl-t"><b>' + h(nm) + '</b><span class="mu">' + (on ? '開いています・' : '') + when(e.at) + '</span></span></button>' +
-      (on ? '' : '<button class="ib"' + A('webDel', e.id) + ' aria-label="' + h(nm) + ' を削除" title="削除">' + ic('trash') + '</button>') + '</div>';
-  }).join('');
-  d.innerHTML = '<div class="dlg wpl" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h2 id="dlgT">プロジェクトを開く</h2>' +
-    '<div class="wpl-l">' + rows + '</div>' +
-    '<div class="row" style="gap:8px;margin-top:14px"><button class="b sec"' + A('webFile') + '>ファイルから開く…</button><span class="grow"></span><button class="b sec"' + A('webNew') + '>新規プロジェクト…</button><button class="b pri"' + A('dlgNo') + '>閉じる</button></div></div>';
-  d.hidden = false;
+  return sorted(LIB).filter(function (e) { return e.at || e.id === LIB.cur; }).map(function (e) { return { id: e.id, name: e.name || '無題のプロジェクト', at: e.at || 0, thumb: e.thumb || '', cur: e.id === LIB.cur }; });
 }
 
+/* プロジェクトを開く：保存の画面の「このブラウザ」 */
+export function webOpenDlg() { fileDlg('open', 'web'); }
 /* ファイル（.matsuko）を開くとき：新しいプロジェクトとして入れる（今のプロジェクトは一覧に残る） */
 export function webFromFile(name, then) { return webCreate(name).then(then); }

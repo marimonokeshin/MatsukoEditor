@@ -20,6 +20,7 @@ mod dfn;
 mod export;
 mod face;
 mod files;
+mod fsbrowse;
 mod gdapi;
 mod history;
 mod mbshot;
@@ -209,6 +210,9 @@ pub fn run() {
             package::project_unpack,
             cloud::cloud_folders,
             cloud::cloud_projects,
+            fsbrowse::fs_list,
+            fsbrowse::fs_places,
+            fsbrowse::fs_mkdir,
             apps::app_open_package,
             pkglock::pkg_info,
             pkglock::pkg_lock,

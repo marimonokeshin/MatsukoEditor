@@ -194,6 +194,12 @@ export interface Host {
     set(opts: { out_dev: string; buffer: number; hwdec: boolean; encoder: string; threads: number; cloud: string }): Promise<void>;
     /** この PC のクラウドの同期フォルダー（OneDrive・Google ドライブ・iCloud Drive・Dropbox） */
     cloudFolders(): Promise<{ service: string; name: string; path: string }[]>;
+    /** フォルダーの中身（フォルダーと .matsuko）。dir がなければ、前に保存した場所か「書類」 */
+    fsList(dir?: string | null): Promise<{ dir: string; parent: string | null; exists: boolean; items: { name: string; path: string; dir: boolean; size: number; mt: number | null; locked_by: unknown }[] }>;
+    /** よく使う場所（ホーム・デスクトップ・書類・ダウンロード） */
+    fsPlaces(): Promise<{ id: string; name: string; path: string }[]>;
+    /** 新しいフォルダー（name がなければ dir そのものを作る）。作ったフォルダーのパス */
+    fsMkdir(dir: string, name?: string | null): Promise<string>;
     devices(): Promise<{ host: string; outputs: { name: string; default: boolean }[]; inputs: { name: string; default: boolean }[] }>;
     encoders(): Promise<string[]>;
     pickFolder(title: string): Promise<string | null>;
@@ -385,6 +391,10 @@ const host: Host = {
     encoders: () => invoke('sys_encoders'),
     pickFolder: (title) => invoke('sys_pick_folder', { title }),
     cloudFolders: () => invoke('cloud_folders'),
+    /* 保存・開くの画面（ui/fileDialog.ts）：フォルダーの中身・よく使う場所・新しいフォルダー（fsbrowse.rs） */
+    fsList: (dir) => invoke('fs_list', { dir: dir || null }),
+    fsPlaces: () => invoke('fs_places'),
+    fsMkdir: (dir, name) => invoke('fs_mkdir', { dir, name: name || null }),
     testTone: () => invoke('audio_test_tone'),
     pluginDirs: () => invoke('plugin_default_dirs'),
     pluginScan: (dirs) => invoke('plugin_scan', { dirs }),

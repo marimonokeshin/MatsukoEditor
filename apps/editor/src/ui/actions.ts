@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { libImport, libReset } from './library';
 import { libWeb } from './onedrive';
+import { fileDlg, saveHere } from './fileDialog';
 import { teamGet, teamImport, teamOff, teamPick } from './teamScript';
 import { creditFmt, mbFind, termsDlg, termsOk, credCand, credOff, credPick, credSet, creditCopy, creditSave, credits, mbDownloads, mbImp, mbSites } from './mediaLink';
 import { setSpeed, speedKfPrep } from './speedOps';
@@ -160,9 +161,9 @@ ACT={
   psScriptPick:function(){pickScriptFile();},psScriptOff:function(){setScriptSetting('path');setScriptSetting('name');syncScriptWatch(true);renderProjectSettings();},
   projOpenFile:function(){if(HOST)return unpackProject();openProjectFile();},
   /* 保存：プロジェクトを素材ごと 1 つのファイル（.matsuko）に保存する。2 回目からは同じファイルに上書き。名前を付けて保存は保存先を選び直す */
-  save:function(){if(HOST){if(S.od&&S.od.p===P&&ACT.cloudSave)return ACT.cloudSave();return packProject(false);}saveProjectFile(false);},saveAs:function(){if(HOST)return packProject(true);saveProjectFile(true);},
+  save:function(){saveHere();},saveAs:function(){fileDlg('save');},
   /* プロジェクトを開く：デスクトップ版はプロジェクトファイル（.matsuko）とプロジェクトフォルダー（project.json）のどちらでも。ブラウザ版はプロジェクトファイル */
-  open:function(){if(HOST)return openProject(function(){return HOST.project.openDialog();});webOpenDlg();},
+  open:function(){fileDlg('open');},
   /* ブラウザ版：このブラウザに保存したプロジェクト（webProjects.ts） */
   phPane:function(v){setPhonePane(v);draw();},
   webOpen:function(v){webOpen(v);},webDel:function(v){webDelete(v);},webFile:function(){document.getElementById('dlg').hidden=true;openProjectFile();},webNew:function(){webNewDlg();},

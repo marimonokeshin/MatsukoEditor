@@ -110,16 +110,13 @@ export function newProjectDlg(){var d=document.getElementById('dlg');
 export function createProject(){var d=document.getElementById('dlg'),name=(d.querySelector('#npName').value||'').trim()||'無題のプロジェクト';
   saveNow().then(function(){var np=emptyProject();np.name=name;return HOST.project.create(name,null,np);}).then(function(o){d.hidden=true;loadOpened(o);go('media');toast('プロジェクト「'+o.name+'」を作成しました');}).catch(function(e){toast(String(e));});}
 export function openProject(fn){PKG=1;saveNow().then(fn).then(function(o){pkgEnd();if(o){loadOpened(o);toast('「'+o.name+'」を開きました');}}).catch(function(e){pkgEnd();toast(String(e));});}
-export function fileItems(){var o=[['新規プロジェクト…','new'],['プロジェクトを開く…','open']];
+export function fileItems(){var o=[['新規プロジェクト…','new'],['開く…','open']];
   if(HOST){var r=RECENT.filter(function(x){return !HOST.project.current||x.dir!==HOST.project.current.dir;}).slice(0,5);if(r.length){o.push('-',{h:'最近使ったプロジェクト'});r.forEach(function(x,i){o.push([h(x.name),'orec:'+i]);});}}
-  else o=[['新規プロジェクト…','new'],['プロジェクトを開く…','open']];
-  /* 保存：プロジェクトを素材ごと 1 つのファイル（.matsuko）に保存する（ブラウザ版は projectFile.ts、デスクトップ版は package.rs） */
-  /* ブラウザ版（Yahibo Studio のサイト）：OneDrive に保存する・開く（onedrive.ts） */
-  var od=odOn()?['-',['OneDrive に保存','odSave'],['OneDrive に別の名前で保存…','odSaveAs'],['OneDrive から開く…','odOpen']]:[];
-  if(gdOn())od=od.concat(['-',['Google ドライブに保存','gdSave'],['Google ドライブに別の名前で保存…','gdSaveAs'],['Google ドライブから開く…','gdOpen']]);
-  /* チームで共有（段階 4）：Yahibo Studio にログインしていて、クラウドに保存しているとき */
-  if(od.length&&shareOk())od=od.concat([['チームに共有…','teamShare']]);
-  return o.concat(['-',['サンプルプロジェクトを開く…','sample'],'-',['素材を読み込む…','imp'],'-',['保存','save'],['名前を付けて保存…','saveAs']],od,['-',['書き出し…','go:export'],['現在のフレームを画像で書き出す…','frameOut'],'-',['環境設定…','prefs']]);}
+  /* 保存：前に保存した場所に上書き。名前を付けて保存・開くは、保存の画面（fileDialog.ts）で場所を選ぶ */
+  o=o.concat(['-',['保存','save'],['名前を付けて保存…','saveAs']]);
+  /* チームで共有：Yahibo Studio にログインしていて、クラウドに保存しているとき */
+  if(shareOk()&&S.od&&S.od.p===P)o.push(['チームに共有…','teamShare']);
+  return o.concat(['-',['素材を読み込む…','imp'],['サンプルプロジェクトを開く…','sample'],'-',['書き出し…','go:export'],['現在のフレームを画像で書き出す…','frameOut'],'-',['環境設定…','prefs']]);}
 /* ほかのモジュールから置き換えるための関数 */
 export function setJOBS(v){JOBS=v;}
 
@@ -152,9 +149,11 @@ else queryLocalFontsIfGranted().then(function(ok){if(ok&&S.page==='edit')draw();
 
 /* ---------- プロジェクトファイル（.matsuko）：素材ごと 1 つのファイルに保存する・開く（package.rs） ---------- */
 /** 保存（asNew：名前を付けて保存。保存先を選び直す）。保存先は P.saveFile（前に保存した・開いた .matsuko） */
-export function packProject(asNew,force){if(!HOST.project.current)return ensureProject().then(function(){if(HOST.project.current)packProject(true);});
+/** to：保存の画面（fileDialog.ts）で選んだ保存先（.matsuko のパス） */
+export function packProject(asNew,force,to){if(!HOST.project.current)return ensureProject().then(function(){if(HOST.project.current)packProject(!to,force,to);});
   if(P.media.some(function(m){return m.loading;}))return toast('素材の読み込みが完了してから保存してください');
-  var dest=asNew?null:(P.saveFile||null);
+  var dest=to||(asNew?null:(P.saveFile||null));
+  if(to&&to!==P.saveFile)S.pkgRo=null;
   if(dest&&S.pkgRo&&!force){roDlg();return Promise.resolve(null);}
   PKG=1;progressShow('プロジェクトを保存しています');progressSet(null);return saveNow().then(function(){
     return HOST.project.pack(forDisk(),dest,!!force).then(function(p){pkgEnd();if(!p)return null;if(P.saveFile!==p){P.saveFile=p;saveP();}S.dirty=false;S.pkgRo=null;toast('「'+p.split(/[\\/]/).pop()+'」に保存しました');checkPkg(false);head();return p;});})
