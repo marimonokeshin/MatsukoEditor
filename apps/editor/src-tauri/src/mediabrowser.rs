@@ -1,0 +1,681 @@
+//! Yahibo Media Browser のデスクトップ版（docs/media-browser-plan.md の MB3）
+//!
+//! - 素材サイトを、窓 "media" の中のタブ（子のウェブ "mbt-<ID>"）で開く。画面（media.html）がタブの帯と道具の帯を描き、
+//!   ページを出す場所（論理 px）を mb_tab_bounds で知らせる
+//! - ダウンロードを受け取り、保存の場所（初期値は「ダウンロード/Yahibo Media」）に置いて、記録（どのサイトのどのページから）を残す
+//! - 「規約を保存」：開いているページの HTML と画面の画像（mbshot.rs）を取る。文はサイトのサーバーに送って保存し、画像はこの PC に置く
+//!
+//! 開いたサイトのページは、アプリの命令（invoke）を使えない（ローカルのページではないため）。
+//! http・https 以外へは移らない。新しい窓を開こうとしたら、新しいタブとして画面に知らせる
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl};
+
+/// Media Browser の窓
+const WIN: &str = "media";
+/// 記録を残すダウンロードの数
+const KEEP: usize = 2000;
+
+/// ダウンロードの記録
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct Rec {
+    pub id: String,
+    /// 始めた時刻（ミリ秒）
+    pub at: u64,
+    /// ファイルの名前と置いた場所
+    pub name: String,
+    pub path: String,
+    /// ファイルのアドレスと、ダウンロードしたときに開いていたページ
+    pub url: String,
+    pub page: String,
+    /// サイトの情報（画面から：サイトの ID・名前・持ち主・クレジットの書き方・規約の写しの ID）
+    pub ctx: Value,
+    /// doing・done・fail
+    pub state: String,
+    pub size: u64,
+}
+
+/// 設定（保存の場所）
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+struct Conf {
+    dir: String,
+}
+
+/// タブ → サイトの情報
+static CTX: Mutex<Option<HashMap<String, Value>>> = Mutex::new(None);
+/// ダウンロード中：ファイルのアドレス → 記録の ID
+static PENDING: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+/// 記録（読み込んだもの）
+static RECS: Mutex<Option<Vec<Rec>>> = Mutex::new(None);
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn ok_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 24 && id.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+fn label(id: &str) -> String {
+    format!("mbt-{id}")
+}
+
+/// 開いてよいアドレス（http・https だけ）
+fn ok_url(u: &Url) -> bool {
+    matches!(u.scheme(), "http" | "https") && u.host_str().is_some()
+}
+
+fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let d = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    Ok(d)
+}
+
+fn conf_path(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(data_dir(app)?.join("media-browser.json"))
+}
+
+fn recs_path(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(data_dir(app)?.join("media-downloads.json"))
+}
+
+fn read_conf(app: &AppHandle) -> Conf {
+    conf_path(app)
+        .ok()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+/// 初期の保存の場所：ダウンロード/Yahibo Media
+fn default_dir(app: &AppHandle) -> PathBuf {
+    app.path()
+        .download_dir()
+        .or_else(|_| app.path().home_dir())
+        .unwrap_or_else(|_| std::env::temp_dir())
+        .join("Yahibo Media")
+}
+
+/// 保存の場所
+fn save_dir(app: &AppHandle) -> PathBuf {
+    let c = read_conf(app);
+    if !c.dir.is_empty() && Path::new(&c.dir).is_absolute() {
+        PathBuf::from(c.dir)
+    } else {
+        default_dir(app)
+    }
+}
+
+fn with_recs<T>(app: &AppHandle, f: impl FnOnce(&mut Vec<Rec>) -> T) -> T {
+    let mut g = RECS.lock().unwrap();
+    if g.is_none() {
+        let v: Vec<Rec> = recs_path(app)
+            .ok()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        *g = Some(v);
+    }
+    f(g.as_mut().unwrap())
+}
+
+fn store_recs(app: &AppHandle) {
+    let v = with_recs(app, |v| {
+        if v.len() > KEEP {
+            let n = v.len() - KEEP;
+            v.drain(..n);
+        }
+        v.clone()
+    });
+    if let (Ok(p), Ok(s)) = (recs_path(app), serde_json::to_string(&v)) {
+        let tmp = p.with_extension("json.tmp");
+        if std::fs::write(&tmp, s).is_ok() {
+            let _ = std::fs::rename(&tmp, &p);
+        }
+    }
+}
+
+/// ファイルの名前に使えない文字を置き換える
+pub fn clean_name(s: &str) -> String {
+    let mut o: String = s
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    o = o.trim().trim_matches('.').trim().to_string();
+    if o.chars().count() > 120 {
+        let ext = Path::new(&o)
+            .extension()
+            .map(|e| format!(".{}", e.to_string_lossy()))
+            .unwrap_or_default();
+        let stem: String = o.chars().take(100).collect();
+        o = format!("{stem}{ext}");
+    }
+    if o.is_empty() {
+        "download".into()
+    } else {
+        o
+    }
+}
+
+/// 同じ名前のファイルがあれば「名前 (2).拡張子」にする
+pub fn unique(dir: &Path, name: &str) -> PathBuf {
+    let p = dir.join(name);
+    if !p.exists() {
+        return p;
+    }
+    let stem = Path::new(name)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| name.to_string());
+    let ext = Path::new(name)
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    for i in 2..10000 {
+        let q = dir.join(format!("{stem} ({i}){ext}"));
+        if !q.exists() {
+            return q;
+        }
+    }
+    dir.join(format!("{stem}-{}{ext}", now_ms()))
+}
+
+/// ダウンロードのファイルの名前（ブラウザーの部品が決めた名前。なければアドレスの最後）
+fn file_name(dest: &Path, url: &Url) -> String {
+    let n = dest
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .filter(|n| !n.is_empty())
+        .or_else(|| {
+            url.path_segments()
+                .and_then(|mut s| s.next_back().map(|x| x.to_string()))
+                .filter(|x| !x.is_empty())
+                .map(|x| percent_decode(&x))
+        })
+        .unwrap_or_else(|| "download".into());
+    clean_name(&n)
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            let h = |c: u8| (c as char).to_digit(16);
+            if let (Some(x), Some(y)) = (h(b[i + 1]), h(b[i + 2])) {
+                out.push((x * 16 + y) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn on_download(app: &AppHandle, tab: &str, page: String, ev: DownloadEvent<'_>) -> bool {
+    match ev {
+        DownloadEvent::Requested { url, destination } => {
+            let dir = save_dir(app);
+            if std::fs::create_dir_all(&dir).is_err() {
+                let _ = app.emit_to(
+                    WIN,
+                    "mb-dl",
+                    json!({ "error": "保存の場所を作れませんでした" }),
+                );
+                return false;
+            }
+            let path = unique(&dir, &file_name(destination, &url));
+            *destination = path.clone();
+            let ctx = CTX
+                .lock()
+                .unwrap()
+                .as_ref()
+                .and_then(|m| m.get(tab).cloned())
+                .unwrap_or(Value::Null);
+            let rec = Rec {
+                id: format!("d{}", now_ms()),
+                at: now_ms(),
+                name: path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default(),
+                path: path.to_string_lossy().to_string(),
+                url: url.to_string(),
+                page,
+                ctx,
+                state: "doing".into(),
+                size: 0,
+            };
+            PENDING
+                .lock()
+                .unwrap()
+                .get_or_insert_with(HashMap::new)
+                .insert(url.to_string(), rec.id.clone());
+            with_recs(app, |v| v.push(rec.clone()));
+            store_recs(app);
+            let _ = app.emit_to(WIN, "mb-dl", json!({ "rec": rec }));
+            true
+        }
+        DownloadEvent::Finished { url, path, success } => {
+            let id = PENDING
+                .lock()
+                .unwrap()
+                .as_mut()
+                .and_then(|m| m.remove(url.as_str()));
+            let Some(id) = id else { return true };
+            let rec = with_recs(app, |v| {
+                let r = v.iter_mut().find(|r| r.id == id)?;
+                if let Some(p) = path.filter(|p| !p.as_os_str().is_empty()) {
+                    r.path = p.to_string_lossy().to_string();
+                }
+                let size = std::fs::metadata(&r.path).map(|m| m.len()).unwrap_or(0);
+                r.state = if success && size > 0 { "done" } else { "fail" }.into();
+                r.size = size;
+                Some(r.clone())
+            });
+            store_recs(app);
+            if let Some(rec) = rec {
+                let _ = app.emit_to(WIN, "mb-dl", json!({ "rec": rec }));
+            }
+            true
+        }
+        _ => true,
+    }
+}
+
+/// 画面から：サイトのタブを開く（あれば、そのタブで開き直す）。x・y・w・h はページを出す場所（論理 px）
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub fn mb_tab_open(
+    app: AppHandle,
+    id: String,
+    url: String,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    ctx: Value,
+) -> Result<(), String> {
+    if !ok_id(&id) {
+        return Err("タブの名前が違います".into());
+    }
+    let u: Url = url.parse().map_err(|_| "アドレスが正しくありません")?;
+    if !ok_url(&u) {
+        return Err("http か https のアドレスだけを開けます".into());
+    }
+    CTX.lock()
+        .unwrap()
+        .get_or_insert_with(HashMap::new)
+        .insert(id.clone(), ctx);
+    let lb = label(&id);
+    if let Some(v) = app.get_webview(&lb) {
+        v.navigate(u).map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    let win = app
+        .get_window(WIN)
+        .ok_or("Media Browser の窓がありません")?;
+    let (a1, a2, a3, a4) = (app.clone(), app.clone(), app.clone(), app.clone());
+    let (i1, i2, i3, i4) = (id.clone(), id.clone(), id.clone(), id.clone());
+    let b = WebviewBuilder::new(&lb, WebviewUrl::External(u))
+        .on_navigation(ok_url)
+        .on_page_load(move |_v, p| {
+            let _ = a1.emit_to(
+                WIN,
+                "mb-nav",
+                json!({ "id": i1, "url": p.url().as_str(), "loading": matches!(p.event(), PageLoadEvent::Started) }),
+            );
+        })
+        .on_document_title_changed(move |_v, t| {
+            let _ = a2.emit_to(WIN, "mb-title", json!({ "id": i2, "title": t }));
+        })
+        .on_download(move |v, ev| {
+            let page = v.url().map(|u| u.to_string()).unwrap_or_default();
+            on_download(&a3, &i3, page, ev)
+        })
+        .on_new_window(move |u, _f| {
+            if ok_url(&u) {
+                let _ = a4.emit_to(WIN, "mb-newtab", json!({ "from": i4, "url": u.as_str() }));
+            }
+            NewWindowResponse::Deny
+        });
+    win.add_child(
+        b,
+        LogicalPosition::new(x.max(0.0), y.max(0.0)),
+        LogicalSize::new(w.max(1.0), h.max(1.0)),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// 画面から：タブのページを出す場所を変える（窓の大きさが変わったときなど）
+#[tauri::command]
+pub fn mb_tab_bounds(
+    app: AppHandle,
+    id: String,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+) -> Result<(), String> {
+    let v = app.get_webview(&label(&id)).ok_or("タブがありません")?;
+    v.set_position(LogicalPosition::new(x.max(0.0), y.max(0.0)))
+        .map_err(|e| e.to_string())?;
+    v.set_size(LogicalSize::new(w.max(1.0), h.max(1.0)))
+        .map_err(|e| e.to_string())
+}
+
+/// 画面から：そのタブだけを見せる（空なら、どのタブも隠す：ホーム・ダイアログを出すとき）
+#[tauri::command]
+pub fn mb_tab_show(app: AppHandle, id: String) {
+    let want = label(&id);
+    for (l, v) in app.webviews() {
+        if l.starts_with("mbt-") {
+            let _ = if l == want { v.show() } else { v.hide() };
+        }
+    }
+}
+
+/// 画面から：タブを閉じる
+#[tauri::command]
+pub fn mb_tab_close(app: AppHandle, id: String) {
+    if let Some(v) = app.get_webview(&label(&id)) {
+        let _ = v.close();
+    }
+    if let Some(m) = CTX.lock().unwrap().as_mut() {
+        m.remove(&id);
+    }
+}
+
+/// 画面から：戻る・進む・再読み込み・止める
+#[tauri::command]
+pub fn mb_tab_go(app: AppHandle, id: String, act: String) -> Result<(), String> {
+    let v = app.get_webview(&label(&id)).ok_or("タブがありません")?;
+    match act.as_str() {
+        "back" => v.eval("history.back()"),
+        "forward" => v.eval("history.forward()"),
+        "reload" => v.reload(),
+        "stop" => v.eval("window.stop()"),
+        _ => return Err("知らない操作です".into()),
+    }
+    .map_err(|e| e.to_string())
+}
+
+/// 画面から：タブのサイトの情報を変える（規約の写しを保存したあとなど）
+#[tauri::command]
+pub fn mb_tab_ctx(id: String, ctx: Value) {
+    CTX.lock()
+        .unwrap()
+        .get_or_insert_with(HashMap::new)
+        .insert(id, ctx);
+}
+
+/// 規約を保存するときに取るもの
+#[derive(Serialize)]
+pub struct Capture {
+    pub url: String,
+    pub html: String,
+    /// 画面の画像を置いた場所（取れなかったら空）
+    pub shot: String,
+    /// 画面の画像を取れなかったわけ
+    pub shot_err: String,
+}
+
+/// 画面から：開いているページの HTML と画面の画像を取る
+#[tauri::command]
+pub async fn mb_tab_capture(app: AppHandle, id: String) -> Result<Capture, String> {
+    let v = app.get_webview(&label(&id)).ok_or("タブがありません")?;
+    let url = v.url().map(|u| u.to_string()).unwrap_or_default();
+    // HTML（2 MB まで）
+    let (tx, rx) = tokio::sync::oneshot::channel::<String>();
+    let tx = Mutex::new(Some(tx));
+    v.eval_with_callback(
+        "(function(){try{return document.documentElement.outerHTML.slice(0,2000000)}catch(e){return ''}})()",
+        move |s| {
+            if let Some(t) = tx.lock().unwrap().take() {
+                let _ = t.send(s);
+            }
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    let raw = tokio::time::timeout(std::time::Duration::from_secs(10), rx)
+        .await
+        .map_err(|_| "ページの応答がありませんでした")?
+        .map_err(|_| "ページの文を取れませんでした")?;
+    let html: String = serde_json::from_str(&raw).unwrap_or_default();
+    if html.is_empty() {
+        return Err("ページの文を取れませんでした".into());
+    }
+    // 画面の画像
+    let (shot, shot_err) = match shot_png(&v).await {
+        Ok(png) => {
+            let host = Url::parse(&url)
+                .ok()
+                .and_then(|u| u.host_str().map(|h| h.to_string()))
+                .unwrap_or_else(|| "page".into());
+            let dir = save_dir(&app).join("規約の画面").join(clean_name(&host));
+            match std::fs::create_dir_all(&dir).and_then(|_| {
+                let p = unique(&dir, &format!("{}.png", stamp(now_ms())));
+                std::fs::write(&p, png).map(|_| p)
+            }) {
+                Ok(p) => (p.to_string_lossy().to_string(), String::new()),
+                Err(e) => (String::new(), e.to_string()),
+            }
+        }
+        Err(e) => (String::new(), e),
+    };
+    Ok(Capture {
+        url,
+        html,
+        shot,
+        shot_err,
+    })
+}
+
+/// 時刻（ミリ秒）を「20261212-153000」の形（UTC）にする。ファイルの名前が重ならないようにするためのもの
+pub fn stamp(ms: u64) -> String {
+    let s = ms / 1000;
+    let (d, t) = (s / 86400, s % 86400);
+    // 1970-01-01 からの日数を年月日に直す（Howard Hinnant の方法）
+    let z = d as i64 + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let dd = doy - (153 * mp + 2) / 5 + 1;
+    let mm = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if mm <= 2 { y + 1 } else { y };
+    format!(
+        "{y:04}{mm:02}{dd:02}-{:02}{:02}{:02}",
+        t / 3600,
+        t % 3600 / 60,
+        t % 60
+    )
+}
+
+/// 画面の画像（PNG）を取る（OS ごと。mbshot.rs）
+async fn shot_png(v: &tauri::Webview) -> Result<Vec<u8>, String> {
+    let (tx, rx) = tokio::sync::oneshot::channel::<Result<Vec<u8>, String>>();
+    let done: crate::mbshot::Done = Box::new(move |r| {
+        let _ = tx.send(r);
+    });
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+    {
+        v.with_webview(move |pw| {
+            #[cfg(windows)]
+            crate::mbshot::capture_win(&pw.controller(), done);
+            #[cfg(target_os = "macos")]
+            unsafe {
+                crate::mbshot::capture_mac(pw.inner(), done)
+            };
+            #[cfg(target_os = "linux")]
+            crate::mbshot::capture_gtk(&pw.inner(), done);
+        })
+        .map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+    {
+        let _ = v;
+        done(Err("この OS では画面の画像を取れません".into()));
+    }
+    tokio::time::timeout(std::time::Duration::from_secs(15), rx)
+        .await
+        .map_err(|_| "画面の画像を取れませんでした（時間切れ）".to_string())?
+        .map_err(|_| "画面の画像を取れませんでした".to_string())?
+}
+
+/// 画面から：ダウンロードの記録（新しい順）
+#[tauri::command]
+pub fn mb_downloads(app: AppHandle) -> Vec<Rec> {
+    let mut v = with_recs(&app, |v| v.clone());
+    v.reverse();
+    v
+}
+
+/// 画面から：記録を消す（ファイルは消さない）
+#[tauri::command]
+pub fn mb_download_forget(app: AppHandle, id: String) {
+    with_recs(&app, |v| v.retain(|r| r.id != id));
+    store_recs(&app);
+}
+
+/// 保存の場所・記録のファイル・規約の画面の画像だけを開いてよい
+fn allowed(app: &AppHandle, p: &Path) -> bool {
+    let Ok(p) = p.canonicalize() else {
+        return false;
+    };
+    if let Ok(d) = save_dir(app).canonicalize() {
+        if p.starts_with(&d) {
+            return true;
+        }
+    }
+    with_recs(app, |v| {
+        v.iter()
+            .any(|r| Path::new(&r.path).canonicalize().is_ok_and(|q| q == p))
+    })
+}
+
+/// 画面から：ファイルを OS のアプリで開く（reveal でフォルダーの中で見せる）
+#[tauri::command]
+pub fn mb_open_path(app: AppHandle, path: String, reveal: bool) -> Result<(), String> {
+    let p = PathBuf::from(&path);
+    if !allowed(&app, &p) {
+        return Err("開けないファイルです".into());
+    }
+    let r = if cfg!(target_os = "windows") {
+        if reveal {
+            std::process::Command::new("explorer")
+                .arg(format!("/select,{}", p.display()))
+                .spawn()
+        } else {
+            std::process::Command::new("explorer").arg(&p).spawn()
+        }
+    } else if cfg!(target_os = "macos") {
+        let mut c = std::process::Command::new("open");
+        if reveal {
+            c.arg("-R");
+        }
+        c.arg(&p).spawn()
+    } else {
+        let target = if reveal && p.is_file() {
+            p.parent().map(|d| d.to_path_buf()).unwrap_or(p.clone())
+        } else {
+            p.clone()
+        };
+        std::process::Command::new("xdg-open").arg(target).spawn()
+    };
+    r.map(|_| ()).map_err(|e| format!("開けませんでした：{e}"))
+}
+
+/// 画面から：保存の場所（今の場所と初期の場所）
+#[tauri::command]
+pub fn mb_conf(app: AppHandle) -> Value {
+    json!({
+        "dir": save_dir(&app).to_string_lossy(),
+        "def": default_dir(&app).to_string_lossy(),
+    })
+}
+
+/// 画面から：保存の場所を変える（空で初期の場所に戻す）
+#[tauri::command]
+pub fn mb_set_dir(app: AppHandle, dir: String) -> Result<Value, String> {
+    if !dir.is_empty() && !Path::new(&dir).is_absolute() {
+        return Err("フォルダーの場所が正しくありません".into());
+    }
+    let c = Conf { dir };
+    let p = conf_path(&app)?;
+    std::fs::write(p, serde_json::to_string(&c).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    Ok(mb_conf(app))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names() {
+        assert_eq!(clean_name("a/b:c?.mp3"), "a_b_c_.mp3");
+        assert_eq!(clean_name("  ..  "), "download");
+        assert_eq!(clean_name("曲.wav"), "曲.wav");
+        let long = "あ".repeat(200) + ".mp3";
+        let c = clean_name(&long);
+        assert!(c.ends_with(".mp3") && c.chars().count() == 104);
+        let u: Url = "https://x.example/files/%E6%9B%B2%201.mp3?dl=1"
+            .parse()
+            .unwrap();
+        assert_eq!(file_name(Path::new(""), &u), "曲 1.mp3");
+        assert_eq!(file_name(Path::new("/tmp/a.zip"), &u), "a.zip");
+    }
+
+    #[test]
+    fn unique_names() {
+        let d = std::env::temp_dir().join(format!("mb-test-{}", now_ms()));
+        std::fs::create_dir_all(&d).unwrap();
+        assert_eq!(unique(&d, "a.mp3"), d.join("a.mp3"));
+        std::fs::write(d.join("a.mp3"), b"x").unwrap();
+        assert_eq!(unique(&d, "a.mp3"), d.join("a (2).mp3"));
+        std::fs::write(d.join("a (2).mp3"), b"x").unwrap();
+        assert_eq!(unique(&d, "a.mp3"), d.join("a (3).mp3"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn urls_and_ids() {
+        assert!(ok_url(&"https://dova-s.jp/".parse().unwrap()));
+        assert!(!ok_url(&"file:///etc/passwd".parse().unwrap()));
+        assert!(!ok_url(&"javascript:alert(1)".parse().unwrap()));
+        assert!(ok_id("t12ab"));
+        assert!(!ok_id("a-b"));
+        assert!(!ok_id(""));
+    }
+
+    #[test]
+    fn stamps() {
+        assert_eq!(stamp(0), "19700101-000000");
+        assert_eq!(stamp(1_797_038_127_983), "20261212-011527");
+    }
+}

@@ -45,3 +45,16 @@ matsuko-whisper = { path = "../../../crates/matsuko-whisper" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 matsuko-whisper = { path = "../../../crates/matsuko-whisper", features = ["metal"] }
+block2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSData", "NSDictionary", "NSError"] }
+objc2-app-kit = { version = "0.3", features = ["NSImage", "NSImageRep", "NSBitmapImageRep"] }
+objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfiguration", "block2", "objc2-app-kit"] }
+
+# Yahibo Media Browser：規約のページの画面の画像（mbshot.rs）
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "=2.0.2"
+cairo-rs = { version = "0.18", features = ["png"] }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell"] }

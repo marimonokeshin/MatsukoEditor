@@ -4,13 +4,22 @@
 // - 自分の一覧：ログインしているときはサーバー（/api/media/sites）、していないときはこのブラウザの中（localStorage の ymb.sites）
 // - チームのプロジェクトの一覧：/api/p/<id>/ の media/sites/<サイトの ID>（書けるのは管理者・企画担当。サーバーでも確かめる）
 // - ログインは、同じサイトの Portal と同じ（localStorage の ysw.team）
+// デスクトップ版（MB3。media.html）：
+// - サーバーはサイト（yahibostudio.pages.dev）の API。ログインはデスクトップ版の Portal と同じ（localStorage の yahibo.acct）
+// - 素材サイトは、アプリの中のタブ（Rust の mediabrowser.rs が作る子のウェブ）で開く。ダウンロードは保存の場所に置いて記録する
+// - 「規約を保存」：開いているページの文と画面の画像を取る。文はサーバーへ、画像はこの PC の保存の場所へ
 import './media.css';
 import { KINDS, RECOMMENDED, cleanSite, filterSites, hasSite, hostOf, kindLabel, mark, newSiteId, siteData } from '../core/mediaSites';
 import { diffCount, diffLines, foldSame, sideBySide, splitLines } from '../core/mediaTerms';
+import { listen } from '@tauri-apps/api/event';
 
-const API = new URL('../api/', location.href).href;
+const T = window.__TAURI_INTERNALS__;
+const DESK = !!T;
+const SITE = 'https://yahibostudio.pages.dev/';
+const API = DESK ? SITE + 'api/' : new URL('../api/', location.href).href;
 const PORTAL = new URL('../app/', location.href).href;
 const LKEY = 'ymb.sites';
+const call = (cmd, args) => T.invoke(cmd, args || {});
 const EDIT_ROLES = ['管理者', '企画担当'];
 
 const st = {
@@ -35,13 +44,17 @@ const st = {
   tabsList: [], // 比べるタブ：{ id, scope, site, a, b }
   fold: true,
   saving: '',
+  // デスクトップ版（MB3）
+  dls: [], // ダウンロードの記録（新しい順）
+  conf: { dir: '', def: '' },
+  pane: true, // サイトのタブの右のパネル
   err: '',
   busy: false,
 };
 
 function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
-function me() { let t = null; try { t = JSON.parse(ls('ysw.team') || 'null'); } catch (e) { } return t && t.pid && t.tok ? t : null; }
+function me() { let t = null; try { t = JSON.parse(ls(DESK ? 'yahibo.acct' : 'ysw.team') || 'null'); } catch (e) { } return t && t.pid && t.tok ? t : null; }
 function logged() { const t = me(); return !!(t && /^(ms|ya)_/.test(t.pid)); }
 async function api(path, body) {
   const t = me();
@@ -159,21 +172,29 @@ const I = {
   pane: '<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M12 4v12"/>',
   srch: '<circle cx="9" cy="9" r="5"/><path d="m13 13 4 4"/>',
   back: '<path d="M12.5 4.5 7 10l5.5 5.5"/>',
+  fwd: '<path d="M7.5 4.5 13 10l-5.5 5.5"/>',
+  reload: '<path d="M15.5 10a5.5 5.5 0 1 1-1.6-3.9M16 3.5v3.5h-3.5"/>',
+  down: '<path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12"/>',
+  folder: '<path d="M3 5.5h5l1.5 2H17v8H3z"/>',
+  play: '<path d="M7 5v10l8-5z"/>',
 };
 const svg = (k) => '<svg viewBox="0 0 20 20" aria-hidden="true">' + I[k] + '</svg>';
 const ib = (a, v, k, name, cls) => '<button class="ib' + (cls ? ' ' + cls : '') + '" data-a="' + a + '"' + (v != null ? ' data-v="' + h(v) + '"' : '') + ' title="' + name + '" aria-label="' + name + '">' + svg(k) + '</button>';
 const btn = (a, v, label, cls) => '<button class="btn' + (cls ? ' ' + cls : '') + '" data-a="' + a + '"' + (v != null ? ' data-v="' + h(v) + '"' : '') + '>' + label + '</button>';
 const fv = (s) => '<span class="fv" aria-hidden="true">' + h(mark(s.name)) + '</span>';
-const openLink = (url, label, cls) => '<a class="btn' + (cls ? ' ' + cls : '') + '" href="' + h(url) + '" target="_blank" rel="noopener noreferrer">' + svg('ext') + label + '</a>';
+const openLink = (url, label, cls, site) => DESK
+  ? '<button class="btn' + (cls ? ' ' + cls : '') + '" data-a="web" data-v="' + h(url) + '"' + (site ? ' data-site="' + h(site) + '"' : '') + '>' + svg('ext') + label + '</button>'
+  : '<a class="btn' + (cls ? ' ' + cls : '') + '" href="' + h(url) + '" target="_blank" rel="noopener noreferrer">' + svg('ext') + label + '</a>';
+const loginBtn = (cls) => DESK ? '<button class="' + cls + '" data-a="portal">ログイン</button>' : '<a class="' + cls + '" href="' + PORTAL + '?login=1&amp;ret=' + encodeURIComponent('/media/') + '">ログイン</a>';
 
 function tabs() {
   const t = me(), name = (st.acct && st.acct.name) || (t && t.name) || '';
   const acct = logged()
     ? '<button class="acct" data-a="menu" title="' + h(name || 'アカウント') + '" aria-label="' + h(name || 'アカウント') + '">' + h(mark(name || 'Y')) + '</button>'
-    : '<a class="btn sm" href="' + PORTAL + '?login=1&amp;ret=' + encodeURIComponent('/media/') + '">ログイン</a>';
+    : loginBtn('btn sm');
   const tb = (id, label, x) => '<span class="tab' + (st.tab === id ? ' on' : '') + '"><button class="tl" data-a="tab" data-v="' + h(id) + '">' + h(label) + '</button>' + (x ? '<button class="tx" data-a="tabClose" data-v="' + h(id) + '" title="閉じる" aria-label="閉じる">' + svg('x') + '</button>' : '') + '</span>';
-  const more = st.tabsList.map((t) => { const s = siteIn(t.scope, t.site); return tb(t.id, (s ? s.name : '規約') + (t.a ? '：規約の比較' : '：規約の写し'), true); }).join('');
-  return '<header class="tabs"><span class="logo" aria-hidden="true"></span><div class="tbs">' + tb('home', 'ホーム', false) + more + '</div><span class="grow"></span>' + acct + '</header>';
+  const more = st.tabsList.map((t) => { if (t.web) return tb(t.id, (t.loading ? '… ' : '') + (t.title || hostOf(t.url) || '新しいタブ'), true); const s = siteIn(t.scope, t.site); return tb(t.id, (s ? s.name : '規約') + (t.a ? '：規約の比較' : '：規約の写し'), true); }).join('');
+  return '<header class="tabs" id="bar"><span class="logo" aria-hidden="true"></span><div class="tbs">' + tb('home', 'ホーム', false) + more + '</div>' + (DESK ? ib('newTab', null, 'plus', '新しいタブ', 'nt') : '') + '<span class="grow"></span>' + acct + '</header>';
 }
 function siteIn(sc, id) { return (sc === 'me' ? st.mine : st.team[sc] || []).find((x) => x.id === id) || null; }
 function termsCell(s) {
@@ -184,6 +205,7 @@ function termsCell(s) {
 function nav() {
   const n = (v, icon, label, c) => '<button class="nv' + (st.view === v ? ' on' : '') + '" data-a="view" data-v="' + h(v) + '">' + svg(icon) + '<span class="nl">' + h(label) + '</span>' + (c != null ? '<span class="c">' + c + '</span>' : '') + '</button>';
   let s = n('mine', 'star', '素材サイト', st.mine.length);
+  if (DESK) s += n('dl', 'down', 'ダウンロード', st.dls.length || null);
   if (logged()) {
     s += '<div class="nvh">プロジェクト</div>';
     s += st.projects.length ? st.projects.map((p) => n(p.id, 'team', p.name || '無題のプロジェクト', st.team[p.id] ? st.team[p.id].length : null)).join('') : '<div class="nve">なし</div>';
@@ -199,7 +221,7 @@ function table() {
       '<td class="c-k">' + s.kinds.map((k) => '<span class="tag">' + kindLabel(k) + '</span>').join('') + '</td>' +
       (logged() ? '<td class="c-t">' + termsCell(s) + '</td>' : '') +
       (team ? '<td class="c-by">' + h(s.byName || '') + '</td>' : '') +
-      '<td class="c-op">' + openLink(s.url, '開く') + '</td></tr>').join('') + '</tbody></table>';
+      '<td class="c-op">' + openLink(s.url, '開く', '', s.id) + '</td></tr>').join('') + '</tbody></table>';
 }
 function main() {
   const p = proj(), ed = canEdit();
@@ -215,7 +237,7 @@ function panel() {
   if (!s) return '';
   const ed = canEdit();
   return '<aside class="rp" aria-label="サイトの情報"><div class="rph">' + ib('sel', '', 'back', '戻る', 'only-s') + '<b>' + h(s.name) + '</b><span class="grow"></span>' + ib('sel', '', 'x', '閉じる', 'hide-s') + '</div><div class="rpb">' +
-    '<div class="row">' + openLink(s.url, 'サイトを開く', 'pri') + (s.terms ? openLink(s.terms, '規約のページ') : '') + '</div>' +
+    '<div class="row">' + openLink(s.url, 'サイトを開く', 'pri', s.id) + (s.terms ? openLink(s.terms, '規約のページ', '', s.id) : '') + '</div>' +
     '<div class="fld"><label>アドレス</label><div class="val">' + h(s.url) + '</div></div>' +
     (s.kinds.length ? '<div class="fld"><label>種類</label><div>' + s.kinds.map((k) => '<span class="tag">' + kindLabel(k) + '</span>').join('') + '</div></div>' : '') +
     (s.credit ? '<div class="fld"><label>クレジットの書き方</label><div class="val">' + h(s.credit) + '</div></div>' : '') +
@@ -228,7 +250,7 @@ function panel() {
 
 function termsBox(s, ed) {
   if (!s.terms) return '';
-  if (!logged()) return '<div class="fld"><label>規約の写し</label><div><a class="btn" href="' + PORTAL + '?login=1&amp;ret=' + encodeURIComponent('/media/') + '">ログイン</a></div></div>';
+  if (!logged()) return '<div class="fld"><label>規約の写し</label><div>' + loginBtn('btn') + '</div></div>';
   const sc = scopeOf(), k = tkey(sc, s.id), L = st.copies[k], chg = st.chg[k];
   let body = '';
   if (!L) body = '<div class="mu">読み込んでいます…</div>';
@@ -243,7 +265,8 @@ function compareView(t) {
   const ca = L.find((c) => c.id === t.a), cb = L.find((c) => c.id === t.b);
   const ta = t.a ? st.texts[t.a] : '', tbx = st.texts[t.b];
   const head = '<div class="hd"><h1>' + h(s ? s.name : '') + (t.a ? '：規約の比較' : '：規約の写し') + '</h1><span class="grow"></span>' +
-    (cb ? openLink(cb.url, '規約のページ') : '') + '</div>';
+    (DESK && t.a && shotOf(t.a) ? btn('shot', t.a, '前の画面の画像') : '') + (DESK && shotOf(t.b) ? btn('shot', t.b, '画面の画像') : '') +
+    (cb ? openLink(cb.url, '規約のページ', '', t.site) : '') + '</div>';
   if (tbx == null || (t.a && ta == null)) return '<main class="main cmpw">' + head + '<div class="empty">読み込んでいます…</div></main>';
   const d = diffLines(splitLines(ta || ''), splitLines(tbx)), n = diffCount(d);
   const rows = sideBySide(d), F = st.fold && t.a ? foldSame(rows) : rows;
@@ -298,7 +321,8 @@ function dlg() {
   if (st.dlg === 'menu') {
     const t = me(), a = st.acct || {};
     return '<div class="shade clear" data-a="shade"><div class="menu" role="menu"><div class="mh"><b>' + h(a.name || (t && t.name) || '') + '</b><span class="mu">' + h(a.email || (t && t.email) || '') + '</span></div>' +
-      '<a role="menuitem" href="' + PORTAL + '">Yahibo Studio Portal</a><a role="menuitem" href="' + PORTAL + '?acct=1">アカウント</a></div></div>';
+      (DESK ? '<a role="menuitem" href="#" data-a="portal">Yahibo Studio Portal</a><a role="menuitem" href="#" data-a="portal">アカウント</a>'
+        : '<a role="menuitem" href="' + PORTAL + '">Yahibo Studio Portal</a><a role="menuitem" href="' + PORTAL + '?acct=1">アカウント</a>') + '</div></div>';
   }
   return '';
 }
@@ -307,9 +331,153 @@ function draw() {
   const a = document.activeElement, keep = a && a.dataset && a.dataset.in === 'q' ? a.selectionStart : null;
   const t = st.tabsList.find((x) => x.id === st.tab);
   if (!t) st.tab = 'home';
-  document.getElementById('app').innerHTML = tabs() + (t ? '<div class="body">' + compareView(t) + '</div>' : '<div class="body' + (st.sel ? ' has-sel' : '') + '">' + nav() + main() + panel() + '</div>') + dlg();
+  const home = () => '<div class="body' + (st.sel && st.view !== 'dl' ? ' has-sel' : '') + '">' + nav() + (st.view === 'dl' ? dlView() : main() + panel()) + '</div>';
+  document.getElementById('app').innerHTML = tabs() + (t ? '<div class="body">' + (t.web ? webView(t) : compareView(t)) + '</div>' : home()) + dlg();
+  if (DESK) { if (window.MTB) window.MTB.init(document.getElementById('bar')); place(); }
   if (keep != null) { const q = document.querySelector('[data-in="q"]'); if (q) { q.focus(); q.setSelectionRange(keep, keep); } }
   const f = document.querySelector('.sheet input:not([type=checkbox]),.sheet button.pri:not([disabled])'); if (f && st.dlg && st.dlg !== 'menu' && !document.querySelector('.sheet :focus')) f.focus();
+}
+
+
+/* ---------- デスクトップ版（MB3）：アプリの中のタブ・ダウンロード・規約の画面の画像 ---------- */
+let placed = null; // 今見せているタブ（'' はどれも見せていない）
+let seq = 0;
+const newId = () => 'w' + Date.now().toString(36) + (seq++).toString(36);
+function shots() { return loadJson('ymb.shots'); }
+function shotOf(id) { return shots()[id] || ''; }
+function setShot(id, path) { const o = shots(); o[id] = path; ls('ymb.shots', JSON.stringify(o)); }
+function canEditScope(sc) { if (sc === 'me') return true; const p = st.projects.find((x) => x.id === sc); return !!(p && (p.roles || []).some((r) => EDIT_ROLES.includes(r))); }
+function ctxOf(t) { const s = t.site ? siteIn(t.scope, t.site) : null; return s ? { site: s.id, scope: t.scope, name: s.name, credit: s.credit || '', url: s.url } : null; }
+function sameUrl(a, b) { try { const x = new URL(a), y = new URL(b); x.hash = ''; y.hash = ''; return x.href.replace(/\/$/, '') === y.href.replace(/\/$/, ''); } catch (e) { return a === b; } }
+function fmtSize(n) { return !n ? '' : n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB'; }
+async function loadDls() { if (DESK) { try { st.dls = await call('mb_downloads'); } catch (e) { st.dls = []; } } }
+async function loadConf() { if (DESK) { try { st.conf = await call('mb_conf'); } catch (e) { } } }
+function typing() { const a = document.activeElement; return !!(a && a.dataset && a.dataset.in === 'addr'); }
+function redraw() { if (!typing()) draw(); }
+function openWeb(url, sc, site, cap) {
+  const t = { id: newId(), web: true, url, title: '', loading: true, scope: sc || 'me', site: site || '', made: false, cap: !!cap };
+  st.tabsList.push(t); st.tab = t.id; draw();
+  return t;
+}
+/** 開いているタブのページを、画面の場所（id="wv"）に合わせる。ほかのタブ・ホーム・ダイアログのときは、どれも隠す */
+function place() {
+  if (!DESK) return;
+  const t = st.tabsList.find((x) => x.id === st.tab), el = document.getElementById('wv');
+  if (!t || !t.web || !t.url || st.dlg || !el) { if (placed !== '') { placed = ''; call('mb_tab_show', { id: '' }).catch(() => { }); } return; }
+  const r = el.getBoundingClientRect(), b = { x: r.left, y: r.top, w: r.width, h: r.height };
+  if (!t.made) {
+    t.made = true; placed = t.id;
+    call('mb_tab_open', Object.assign({ id: t.id, url: t.url, ctx: ctxOf(t) }, b)).then(() => call('mb_tab_show', { id: st.tab === t.id && !st.dlg ? t.id : '' }), (e) => { t.made = false; t.loading = false; toast(String(e)); draw(); });
+    return;
+  }
+  call('mb_tab_bounds', Object.assign({ id: t.id }, b)).catch(() => { });
+  if (placed !== t.id) { placed = t.id; call('mb_tab_show', { id: t.id }).catch(() => { }); }
+}
+function webView(t) {
+  const s = t.site ? siteIn(t.scope, t.site) : null;
+  const canTerms = s && s.terms && logged() && canEditScope(t.scope);
+  const bar = '<div class="wbar">' + ib('go', 'back', 'back', '戻る') + ib('go', 'forward', 'fwd', '進む') + (t.loading ? ib('go', 'stop', 'x', '止める') : ib('go', 'reload', 'reload', '再読み込み')) +
+    '<form id="af" class="addr"><input data-in="addr" value="' + h(t.url) + '" placeholder="アドレス" aria-label="アドレス" spellcheck="false" autocomplete="off"></form>' +
+    (canTerms ? btn('webTerms', t.id, st.saving === t.id ? '保存しています…' : '規約を保存', 'sm') : '') +
+    ib('pane', null, 'pane', st.pane ? 'パネルを閉じる' : 'パネルを開く', st.pane ? 'on' : '') + '</div>';
+  return '<main class="web">' + bar + '<div class="wvw"><div class="wv" id="wv">' + (t.url ? '' : '<div class="empty">' + svg('srch') + '</div>') + '</div>' + (st.pane ? webPane(t, s) : '') + '</div></main>';
+}
+function dlRow(r, short) {
+  const c = r.ctx || {}, stt = r.state === 'doing' ? '<span class="mu">ダウンロード中…</span>' : r.state === 'fail' ? '<span class="tag warn">失敗</span>' : '<span class="mu">' + fmtSize(r.size) + '</span>';
+  const ops = (r.state === 'done' ? ib('dlOpen', r.id, 'play', '開く') : '') + ib('dlShow', r.id, 'folder', 'フォルダーで表示') + (short ? '' : ib('dlForget', r.id, 'x', '記録を削除'));
+  return short
+    ? '<li><span class="grow"><b>' + h(r.name) + '</b>' + stt + '</span>' + ops + '</li>'
+    : '<tr><td class="c-nm"><span class="nmw"><b>' + h(r.name) + '</b><span class="mu">' + h(hostOf(r.page || r.url)) + '</span></span></td><td class="c-by">' + h(c.name || '') + '</td><td class="c-by">' + fmtAt(r.at) + '</td><td class="c-t">' + stt + '</td><td class="c-op"><span class="ops">' + ops + '</span></td></tr>';
+}
+function webPane(t, s) {
+  const L = st.dls.filter((r) => r.ctx && s ? r.ctx.site === s.id && r.ctx.scope === t.scope : false).slice(0, 12);
+  return '<aside class="rp wp" aria-label="サイトの情報"><div class="rpb">' +
+    (s ? '<div class="fld"><label>素材サイト</label><div class="val"><b>' + h(s.name) + '</b></div></div>' +
+      (s.credit ? '<div class="fld"><label>クレジットの書き方</label><div class="val">' + h(s.credit) + '</div></div>' : '') +
+      (s.terms ? '<div class="fld"><label>利用規約</label><div class="row">' + btn('webGo', s.terms, '規約のページ', 'sm') + '</div></div>' : '') : '<div class="mu">' + h(hostOf(t.url)) + '</div>') +
+    '<div class="fld"><label>ダウンロード</label>' + (L.length ? '<ul class="cps dls">' + L.map((r) => dlRow(r, true)).join('') + '</ul>' : '<div class="mu">なし</div>') + '</div>' +
+    '<div class="fld"><label>保存の場所</label><div class="val mu">' + h(st.conf.dir) + '</div></div>' +
+    '</div></aside>';
+}
+function dlView() {
+  const dir = '<div class="flt"><span class="mu">保存の場所：</span><span class="val">' + h(st.conf.dir) + '</span><span class="grow"></span>' + btn('dirOpen', null, 'フォルダーを開く', 'sm') + btn('dirPick', null, '変更…', 'sm') + (st.conf.dir && st.conf.def && st.conf.dir !== st.conf.def ? btn('dirReset', null, '初期に戻す', 'sm') : '') + '</div>';
+  const body = st.dls.length ? '<table class="tbl"><thead><tr><th class="c-nm">ファイル</th><th class="c-by">素材サイト</th><th class="c-by">日時</th><th class="c-t"></th><th class="c-op"></th></tr></thead><tbody>' + st.dls.map((r) => dlRow(r, false)).join('') + '</tbody></table>'
+    : '<div class="empty">ダウンロードはありません</div>';
+  return '<main class="main"><div class="hd"><h1>ダウンロード</h1></div>' + dir + body + '</main>';
+}
+async function capture(t) {
+  const s = siteIn(t.scope, t.site);
+  if (!s || st.saving) return;
+  st.saving = t.id; draw();
+  try {
+    const c = await call('mb_tab_capture', { id: t.id });
+    const j = await api('media/terms/save', { scope: t.scope, site: s.id, url: c.url, html: c.html });
+    const cid = j.copy ? j.copy.id : j.last ? j.last.id : '';
+    if (c.shot && cid && (j.saved || !shotOf(cid))) setShot(cid, c.shot);
+    delete st.chg[tkey(t.scope, s.id)]; saveChg();
+    await Promise.all([loadCopies(t.scope, s.id), loadLatest(t.scope)]);
+    const sh = c.shot ? '' : '（画面の画像は取れませんでした）';
+    if (!j.saved) toast('前の写しと同じです' + sh);
+    else if (j.changed && j.last) { toast('規約が変わっていました' + sh); openCompare(t.scope, s.id, j.last.id, j.copy.id); }
+    else toast('規約の写しを保存しました' + sh);
+  } catch (e) { toast(e && e.message || String(e)); }
+  st.saving = ''; draw();
+}
+function DESK_ACT() {
+  if (!DESK) return {};
+  const cur = () => st.tabsList.find((x) => x.id === st.tab);
+  return {
+    portal: () => { st.dlg = ''; draw(); call('app_open', { name: 'portal' }).catch((e) => toast(String(e))); },
+    web: (v, e) => { const el = e && e.target.closest('[data-a]'); openWeb(v, scopeOf(), el && el.dataset.site); },
+    newTab: () => { openWeb('', 'me', ''); const a = document.querySelector('[data-in="addr"]'); if (a) a.focus(); },
+    go: (v) => { const t = cur(); if (t && t.made) call('mb_tab_go', { id: t.id, act: v }).catch(() => { }); },
+    webGo: (v) => { const t = cur(); if (!t) return; t.url = v; if (t.made) call('mb_tab_open', { id: t.id, url: v, ctx: ctxOf(t), x: 0, y: 0, w: 1, h: 1 }).then(place, (e) => toast(String(e))); else draw(); },
+    pane: () => { st.pane = !st.pane; ls('ymb.pane', st.pane ? '1' : '0'); draw(); },
+    webTerms: (v) => {
+      const t = st.tabsList.find((x) => x.id === v), s = t && siteIn(t.scope, t.site);
+      if (!t || !s || !s.terms) return;
+      if (sameUrl(t.url, s.terms) && !t.loading) { capture(t); return; }
+      t.cap = true; toast('規約のページを開いています'); ACT.webGo(s.terms);
+    },
+    dlOpen: (v) => { const r = st.dls.find((x) => x.id === v); if (r) call('mb_open_path', { path: r.path, reveal: false }).catch((e) => toast(String(e))); },
+    dlShow: (v) => { const r = st.dls.find((x) => x.id === v); if (r) call('mb_open_path', { path: r.path, reveal: true }).catch((e) => toast(String(e))); },
+    dlForget: async (v) => { await call('mb_download_forget', { id: v }); await loadDls(); draw(); },
+    shot: (v) => { const p = shotOf(v); if (p) call('mb_open_path', { path: p, reveal: false }).catch((e) => toast(String(e))); },
+    dirOpen: () => call('mb_open_path', { path: st.conf.dir, reveal: false }).catch((e) => toast(String(e))),
+    dirPick: async () => { const p = await call('sys_pick_folder', { title: 'ダウンロードの保存の場所' }); if (!p) return; try { st.conf = await call('mb_set_dir', { dir: p }); toast('保存の場所を変えました'); } catch (e) { toast(String(e)); } draw(); },
+    dirReset: async () => { st.conf = await call('mb_set_dir', { dir: '' }); draw(); },
+  };
+}
+function deskStart() {
+  if (!DESK) return;
+  st.pane = ls('ymb.pane') !== '0';
+  const on = (name, fn) => listen(name, (e) => fn(e.payload));
+  on('mb-nav', (p) => {
+    const t = st.tabsList.find((x) => x.id === p.id); if (!t) return;
+    t.url = p.url; t.loading = !!p.loading;
+    if (!t.loading && t.cap) { t.cap = false; setTimeout(() => capture(t), 900); }
+    redraw();
+  });
+  on('mb-title', (p) => { const t = st.tabsList.find((x) => x.id === p.id); if (t && p.title) { t.title = p.title; redraw(); } });
+  on('mb-newtab', (p) => { const f = st.tabsList.find((x) => x.id === p.from); openWeb(p.url, f ? f.scope : 'me', f ? f.site : ''); });
+  on('mb-dl', (p) => {
+    if (p.error) { toast(p.error); return; }
+    const r = p.rec; if (!r) return;
+    const i = st.dls.findIndex((x) => x.id === r.id);
+    if (i >= 0) st.dls[i] = r; else st.dls.unshift(r);
+    if (r.state === 'done') toast('ダウンロードしました：' + r.name);
+    else if (r.state === 'fail') toast('ダウンロードできませんでした：' + r.name);
+    redraw();
+  });
+  window.addEventListener('resize', place);
+  document.addEventListener('submit', (e) => {
+    if (e.target.id !== 'af') return;
+    e.preventDefault();
+    const t = st.tabsList.find((x) => x.id === st.tab), a = e.target.querySelector('input');
+    let u = (a.value || '').trim(); if (!t || !u) return;
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    a.blur(); ACT.webGo(u);
+  });
 }
 
 /* ---------- 操作 ---------- */
@@ -322,6 +490,7 @@ async function run(fn) {
 const ACT = {
   view: async (v) => {
     st.view = v; st.sel = ''; st.err = '';
+    if (v === 'dl') { await loadDls(); draw(); return; }
     if (v !== 'mine' && !st.team[v]) { st.loading = true; draw(); try { await Promise.all([loadTeam(v), loadLatest(v)]); } catch (e) { st.err = e.message; st.team[v] = st.team[v] || []; } st.loading = false; }
     draw();
   },
@@ -334,7 +503,13 @@ const ACT = {
     checkTerms(sc, s);
   },
   tab: (v) => { st.tab = v; draw(); },
-  tabClose: (v) => { st.tabsList = st.tabsList.filter((t) => t.id !== v); if (st.tab === v) st.tab = 'home'; draw(); },
+  tabClose: (v) => {
+    const i = st.tabsList.findIndex((t) => t.id === v), t = st.tabsList[i];
+    if (t && t.web && t.made) call('mb_tab_close', { id: v }).catch(() => { });
+    st.tabsList = st.tabsList.filter((x) => x.id !== v);
+    if (st.tab === v) { const n = st.tabsList[i] || st.tabsList[i - 1]; st.tab = n ? n.id : 'home'; }
+    draw();
+  },
   cmp: (v) => {
     const sc = scopeOf(), L = st.copies[tkey(sc, st.sel)] || [], i = L.findIndex((c) => c.id === v);
     if (i < 0) return;
@@ -343,6 +518,7 @@ const ACT = {
   termsSave: async (v) => {
     const s = list().find((x) => x.id === v), sc = scopeOf();
     if (!s || !s.terms || st.saving) return;
+    if (DESK) { openWeb(s.terms, sc, s.id, true); return; }
     st.saving = v; draw();
     try {
       const j = await api('media/terms/fetch', { scope: sc, site: v, url: s.terms, save: true });
@@ -359,6 +535,7 @@ const ACT = {
   del: (v) => { st.sel = v; st.err = ''; st.dlg = 'del'; draw(); },
   rec: () => { st.rec = {}; st.err = ''; st.dlg = 'rec'; draw(); },
   menu: () => { st.dlg = 'menu'; draw(); },
+  ...DESK_ACT(),
   close: () => { st.dlg = ''; st.err = ''; draw(); },
   shade: (v, e) => { if (e.target.classList.contains('shade')) ACT.close(); },
   delOk: () => run(async () => { await delSite(st.sel); st.sel = ''; toast('削除しました'); }),
@@ -397,8 +574,9 @@ document.addEventListener('submit', (e) => { if (e.target.id === 'sf') { e.preve
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.dlg) ACT.close(); });
 
 (async function start() {
+  deskStart();
   draw();
-  try { await Promise.all([loadMine(), loadProjects(), loadAcct(), loadLatest('me')]); } catch (e) { st.err = e.message; }
+  try { await Promise.all([loadMine(), loadProjects(), loadAcct(), loadLatest('me'), loadDls(), loadConf()]); } catch (e) { st.err = e.message; }
   st.loading = false;
   /* はじめて開いたとき（自分の一覧が空）は、おすすめを出す */
   if (!st.mine.length && !ls('ymb.seen')) { ls('ymb.seen', '1'); st.rec = {}; st.dlg = 'rec'; }

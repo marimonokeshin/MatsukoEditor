@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Yahibo Media Browser
+Comment=素材サイトの登録とダウンロードの記録
+Exec=matsuko-editor --app=media
+Icon=matsuko-media
+Terminal=false
+Categories=Utility;

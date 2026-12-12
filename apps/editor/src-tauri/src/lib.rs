@@ -21,7 +21,9 @@ mod export;
 mod face;
 mod files;
 mod history;
+mod mbshot;
 mod media;
+mod mediabrowser;
 mod menu;
 mod package;
 mod pkglock;
@@ -147,6 +149,18 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            mediabrowser::mb_tab_open,
+            mediabrowser::mb_tab_bounds,
+            mediabrowser::mb_tab_show,
+            mediabrowser::mb_tab_close,
+            mediabrowser::mb_tab_go,
+            mediabrowser::mb_tab_ctx,
+            mediabrowser::mb_tab_capture,
+            mediabrowser::mb_downloads,
+            mediabrowser::mb_download_forget,
+            mediabrowser::mb_open_path,
+            mediabrowser::mb_conf,
+            mediabrowser::mb_set_dir,
             apps::app_open,
             apps::app_open_web,
             apps::app_version,

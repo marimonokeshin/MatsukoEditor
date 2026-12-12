@@ -215,6 +215,7 @@ interface App { id: string; name: string; sub: string; mark: string; cls: string
 const DESK: App[] = [
   { id: 'editor', name: 'Matsuko Editor', sub: '動画編集', mark: 'M', cls: 'me' },
   { id: 'scenario', name: 'Scenario Writer', sub: '企画書・構成・絵コンテ・台本', mark: 'S', cls: 'sw' },
+  { id: 'media', name: 'Media Browser', sub: '素材サイト・ダウンロードの記録', mark: 'B', cls: 'mb' },
 ];
 /** Web 版（ブラウザーで開くもの。アドレスは src-tauri/src/apps.rs の WEB_APPS と同じ） */
 const WEB: App[] = [

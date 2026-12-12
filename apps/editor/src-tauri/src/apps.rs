@@ -2,6 +2,7 @@
 //! - そのまま起動：Matsuko Editor（窓 "main"）
 //! - `--app=scenario`：Scenario Writer（窓 "scenario"、画面は scenario.html）
 //! - `--app=portal`：Yahibo Studio Portal（窓 "portal"、画面は portal.html）
+//! - `--app=media`：Yahibo Media Browser（窓 "media"、画面は media.html。docs/media-browser-plan.md の MB3）
 //!
 //! 2 回目に起動したときは、動いているほうに引数を渡して、その窓を前に出す（tauri-plugin-single-instance）
 //!
@@ -24,6 +25,7 @@ pub enum Kind {
     Editor,
     Scenario,
     Portal,
+    Media,
 }
 
 impl Kind {
@@ -32,6 +34,7 @@ impl Kind {
             Kind::Editor => "main",
             Kind::Scenario => "scenario",
             Kind::Portal => "portal",
+            Kind::Media => "media",
         }
     }
     /// アプリの名前（窓の名前、Windows のプログラムの名前）
@@ -40,6 +43,7 @@ impl Kind {
             Kind::Editor => "Matsuko Editor",
             Kind::Scenario => "Scenario Writer",
             Kind::Portal => "Yahibo Studio Portal",
+            Kind::Media => "Yahibo Media Browser",
         }
     }
     /// 前の名前（改名する前の版で入れた Windows のプログラム・ショートカットの名前）
@@ -55,6 +59,7 @@ impl Kind {
             Kind::Editor => "editor",
             Kind::Scenario => "scenario",
             Kind::Portal => "portal",
+            Kind::Media => "media",
         }
     }
     fn parse(s: &str) -> Option<Kind> {
@@ -62,6 +67,7 @@ impl Kind {
             "editor" | "matsuko" | "main" => Some(Kind::Editor),
             "scenario" => Some(Kind::Scenario),
             "portal" => Some(Kind::Portal),
+            "media" => Some(Kind::Media),
             _ => None,
         }
     }
@@ -151,10 +157,12 @@ fn exe_kind() -> Option<Kind> {
 }
 
 fn kind_of_stem(stem: &str) -> Option<Kind> {
-    [Kind::Scenario, Kind::Portal].into_iter().find(|k| {
-        k.title().eq_ignore_ascii_case(stem)
-            || k.old_title().is_some_and(|o| o.eq_ignore_ascii_case(stem))
-    })
+    [Kind::Scenario, Kind::Portal, Kind::Media]
+        .into_iter()
+        .find(|k| {
+            k.title().eq_ignore_ascii_case(stem)
+                || k.old_title().is_some_and(|o| o.eq_ignore_ascii_case(stem))
+        })
 }
 
 fn exe_dir() -> Option<PathBuf> {
@@ -175,6 +183,7 @@ pub fn separate() -> bool {
             d.join("Scenario Writer.exe").is_file()
                 || d.join("Yahibo Studio Portal.exe").is_file()
                 || d.join("Yahibo Portal.exe").is_file()
+                || d.join("Yahibo Media Browser.exe").is_file()
         })
 }
 
@@ -204,10 +213,11 @@ fn editor_exe_in(d: &std::path::Path) -> Option<PathBuf> {
     if p.is_file() {
         return Some(p);
     }
-    const OTHER: [&str; 6] = [
+    const OTHER: [&str; 7] = [
         "scenario writer.exe",
         "yahibo studio portal.exe",
         "yahibo portal.exe",
+        "yahibo media browser.exe",
         "ffmpeg.exe",
         "ffprobe.exe",
         "matsuko-whisper.exe",
@@ -306,6 +316,7 @@ fn icon(kind: Kind) -> Option<tauri::image::Image<'static>> {
         Kind::Editor => return None,
         Kind::Scenario => include_bytes!("../icons/scenario/128x128.png"),
         Kind::Portal => include_bytes!("../icons/portal/128x128.png"),
+        Kind::Media => include_bytes!("../icons/media/128x128.png"),
     };
     tauri::image::Image::from_bytes(b).ok()
 }
@@ -362,6 +373,13 @@ pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
                 .title("Yahibo Studio Portal")
                 .inner_size(1100.0, 720.0)
                 .min_inner_size(800.0, 560.0)
+                .center()
+        }
+        Kind::Media => {
+            WebviewWindowBuilder::new(app, "media", WebviewUrl::App("media.html".into()))
+                .title("Yahibo Media Browser")
+                .inner_size(1280.0, 820.0)
+                .min_inner_size(820.0, 560.0)
                 .center()
         }
     };
@@ -513,6 +531,7 @@ mod win {
             Kind::Editor => "jp.yahibo.matsuko-editor",
             Kind::Scenario => "jp.yahibo.scenario-writer",
             Kind::Portal => "jp.yahibo.portal",
+            Kind::Media => "jp.yahibo.media-browser",
         }
     }
 
@@ -577,10 +596,10 @@ mod win {
             id(kind)
         );
         run("reg", &["delete", &key, "/f"]);
-        let flag = if kind == Kind::Scenario {
-            "NoScenario"
-        } else {
-            "NoPortal"
+        let flag = match kind {
+            Kind::Scenario => "NoScenario",
+            Kind::Media => "NoMedia",
+            _ => "NoPortal",
         };
         run(
             "reg",
@@ -672,6 +691,7 @@ mod tests {
         assert_eq!(kind_of_stem("Yahibo Studio Portal"), Some(Kind::Portal));
         assert_eq!(kind_of_stem("Yahibo Portal"), Some(Kind::Portal));
         assert_eq!(kind_of_stem("scenario writer"), Some(Kind::Scenario));
+        assert_eq!(kind_of_stem("Yahibo Media Browser"), Some(Kind::Media));
         assert_eq!(kind_of_stem("Matsuko Editor"), None);
     }
     #[test]
@@ -679,6 +699,7 @@ mod tests {
         assert_eq!(from_args(["x"]), Kind::Editor);
         assert_eq!(from_args(["--app=scenario"]), Kind::Scenario);
         assert_eq!(from_args(["--app", "portal"]), Kind::Portal);
+        assert_eq!(from_args(["--app=media"]), Kind::Media);
         assert_eq!(from_args(["a.matsuko"]), Kind::Editor);
         assert_eq!(from_args(["--app=nope"]), Kind::Editor);
         let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();

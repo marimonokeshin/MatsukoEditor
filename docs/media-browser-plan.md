@@ -64,6 +64,12 @@
 - 別のアプリ「Yahibo Media Browser」として、インストーラーに足す。Windows では別の exe、Mac・Linux では今と同じく 1 つのプログラムの中の窓。
 - サイトをアプリの中の画面で開く。ダウンロードを受け取り、保存の場所（設定で選ぶ。初期値は「ダウンロード/Yahibo Media」）に置き、記録を付ける。
 - 規約の写しの画面の画像：OS ごとの部品で、開いているページの画像を取る（Windows：WebView2、Mac：WKWebView、Linux：WebKitGTK）。**むずかしいところ**なので、取れない OS は文だけにする。
+- できたこと（2026/12）：
+  - Rust：`src-tauri/src/mediabrowser.rs`（タブ＝窓 "media" の中の子のウェブ `mbt-<ID>`、ダウンロードの受け取りと記録 `media-downloads.json`、保存の場所の設定 `media-browser.json`）と `src-tauri/src/mbshot.rs`（画面の画像）。
+  - 開いたサイトのページは、アプリの命令を使えない（ローカルのページではないため）。http・https 以外へは移らない。新しい窓はタブで開く。
+  - 画面：`media.html`（`src/media/desk.ts`）。画面は Web 版と同じ `web.ts` で、デスクトップのときだけタブ・ダウンロードの一覧・保存の場所を出す。
+  - 「規約を保存」：規約のページを開いて、HTML をサーバーの `POST /api/media/terms/save` に送る（文の取り出しはサーバー）。画面の画像は「保存の場所/規約の画面/<サイト>/」に置き、写しの ID と結びつけてこの PC に覚える（localStorage の `ymb.shots`）。
+  - インストーラー：Windows は「Yahibo Media Browser.exe」、Linux は `matsuko-media.desktop`。Portal のデスクトップ版のアプリの一覧に出す。
 
 ### MB4：Matsuko Editor との連携
 - メディアのページに「素材サイト」ボタン：

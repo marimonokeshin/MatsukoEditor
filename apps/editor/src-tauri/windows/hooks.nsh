@@ -56,6 +56,7 @@
   nsExec::Exec 'taskkill /F /IM "Scenario Writer.exe"'
   nsExec::Exec 'taskkill /F /IM "Yahibo Studio Portal.exe"'
   nsExec::Exec 'taskkill /F /IM "Yahibo Portal.exe"'
+  nsExec::Exec 'taskkill /F /IM "Yahibo Media Browser.exe"'
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
@@ -96,6 +97,11 @@
   ${If} $R9 != "1"
     !insertmacro SUITE_APP "Yahibo Studio Portal" "portal" "jp.yahibo.portal"
   ${EndIf}
+  ; Yahibo Media Browser (docs/media-browser-plan.md MB3)
+  ReadRegStr $R9 HKCU "Software\Yahibo\Suite" "NoMedia"
+  ${If} $R9 != "1"
+    !insertmacro SUITE_APP "Yahibo Media Browser" "media" "jp.yahibo.media-browser"
+  ${EndIf}
   WriteRegStr HKCU "${MANUPRODUCTKEY}" "SuiteShortcuts" "1"
 !macroend
 
@@ -103,6 +109,7 @@
   nsExec::Exec 'taskkill /F /IM "Scenario Writer.exe"'
   nsExec::Exec 'taskkill /F /IM "Yahibo Studio Portal.exe"'
   nsExec::Exec 'taskkill /F /IM "Yahibo Portal.exe"'
+  nsExec::Exec 'taskkill /F /IM "Yahibo Media Browser.exe"'
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
@@ -111,18 +118,22 @@
     Delete "$INSTDIR\Scenario Writer.exe"
     Delete "$INSTDIR\Yahibo Studio Portal.exe"
     Delete "$INSTDIR\Yahibo Portal.exe"
+    Delete "$INSTDIR\Yahibo Media Browser.exe"
     Delete "$SMPROGRAMS\Scenario Writer.lnk"
     Delete "$SMPROGRAMS\Yahibo Portal.lnk"
     Delete "$SMPROGRAMS\${SUITE_DIR}\Scenario Writer.lnk"
     Delete "$SMPROGRAMS\${SUITE_DIR}\Yahibo Studio Portal.lnk"
     Delete "$SMPROGRAMS\${SUITE_DIR}\Yahibo Portal.lnk"
+    Delete "$SMPROGRAMS\${SUITE_DIR}\Yahibo Media Browser.lnk"
     Delete "$SMPROGRAMS\${SUITE_DIR}\${PRODUCTNAME}.lnk"
     RMDir "$SMPROGRAMS\${SUITE_DIR}"
     Delete "$DESKTOP\Scenario Writer.lnk"
     Delete "$DESKTOP\Yahibo Studio Portal.lnk"
     Delete "$DESKTOP\Yahibo Portal.lnk"
+    Delete "$DESKTOP\Yahibo Media Browser.lnk"
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\jp.yahibo.scenario-writer"
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\jp.yahibo.portal"
+    DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\jp.yahibo.media-browser"
     DeleteRegKey HKCU "Software\Yahibo\Suite"
     DeleteRegValue HKCU "${MANUPRODUCTKEY}" "SuiteShortcuts"
     RMDir "$INSTDIR"

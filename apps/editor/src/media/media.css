@@ -160,3 +160,23 @@ td.c-nm>*{vertical-align:middle}
   .cmpw .uni{display:block}
   .tab{max-width:150px}
 }
+/* デスクトップ版（MB3）：アプリの中のタブ・ダウンロード */
+body.desk{font-family:"Noto Sans JP Variable","Noto Sans JP",-apple-system,"Segoe UI",sans-serif;user-select:none}
+body.desk input,body.desk textarea,body.desk .val,body.desk .dif,body.desk .uni{user-select:text}
+.tabs .nt{align-self:center;margin-left:2px}
+.web{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.wbar{display:flex;align-items:center;gap:2px;height:40px;padding:0 8px;border-bottom:1px solid var(--dv);flex:none}
+.addr{flex:1;min-width:0;margin:0 6px}
+.addr input{width:100%;height:28px;padding:0 10px;border:1px solid var(--bd);border-radius:14px;background:var(--bg1);outline:0;font-size:12px}
+.addr input:focus{border-color:var(--ac);background:var(--bg);box-shadow:0 0 0 3px var(--acs)}
+.wbar .btn{margin:0 4px}
+.ib.on{color:var(--ac)}
+.wvw{flex:1;display:flex;min-height:0}
+.wv{flex:1;min-width:0;background:var(--bg1);display:flex}
+.wv .empty{flex:1;justify-content:center}
+.wv .empty svg{width:40px;height:40px;opacity:.3}
+.wp{width:260px}
+.dls li{gap:2px}
+.dls b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dls .grow{min-width:0}
+.ops{display:inline-flex;gap:2px}
