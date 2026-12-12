@@ -20,6 +20,7 @@ import { fxEval, fxKfKeys } from './fxkf';
 import { decoImages, needsOrder } from './deco';
 import { colorOf } from '../core/color';
 import { srcDims } from './tracking';
+import { mixLufs } from './autoMix';
 import { animDur, hasTitleAnim } from './titleAnim';
 import { maskPreload, maskUnpin } from './segment';
 
@@ -45,13 +46,20 @@ export function xStart(j){if(HOST)return deskStart(j);if(!P.clips.length){j.st='
 function xStartWeb(j){
   audioInit();if(!E.ctx){j.st='err';j.msg='このブラウザでは音声を扱えません';draw();return;}
   if(E.ctx.state==='suspended')E.ctx.resume();stopAll();
-  var set=j.set,cv=null,cx=null,tracks=[],dest=E.ctx.createMediaStreamDestination();E.out.connect(dest);
+  /* ラウドネス合わせ：先にミックスのラウドネスを測ってから書き出す（xRunWeb） */
+  if(j.set.lufs!=null&&!j.lufsDone){j.st='run';j.p=0;j.msg='ラウドネスを測っています…';X={j:j,run:true,prep:true};draw();
+    mixLufs().then(function(now){var c=X&&X.cancel;X=null;j.lufsDone=true;j.msg='';if(c){j.st='err';j.msg='中止しました';draw();xNext();return;}
+      j.lufsGain=isFinite(now)?Math.max(-20,Math.min(20,j.set.lufs-now)):0;xStartWeb(j);},function(){X=null;j.lufsDone=true;j.lufsGain=0;j.msg='';xStartWeb(j);});return;}
+  /* 書き出しの音：ラウドネス合わせの音量と、−1 dB のリミッター（目標があるときだけ） */
+  var set=j.set,cv=null,cx=null,tracks=[],dest=E.ctx.createMediaStreamDestination(),tap=E.ctx.createGain(),lim=null;
+  tap.gain.value=Math.pow(10,(j.lufsGain||0)/20);E.out.connect(tap);
+  if(set.lufs!=null){lim=E.ctx.createDynamicsCompressor();lim.threshold.value=-1;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.001;lim.release.value=0.08;tap.connect(lim);lim.connect(dest);}else tap.connect(dest);
   if(!set.audio){var wh=set.res.split('×');cv=document.createElement('canvas');cv.width=+wh[0];cv.height=+wh[1];cx=cv.getContext('2d');drawFrame(cx,cv.width,cv.height,set.from||0);
     tracks=tracks.concat(cv.captureStream(set.fps).getVideoTracks());}
   tracks=tracks.concat(dest.stream.getAudioTracks());
-  var rec;try{rec=new MediaRecorder(new MediaStream(tracks),{mimeType:set.mime,videoBitsPerSecond:set.v||undefined,audioBitsPerSecond:set.a});}catch(e){E.out.disconnect(dest);j.st='err';j.msg='この形式では書き出せません';draw();return;}
+  var rec;try{rec=new MediaRecorder(new MediaStream(tracks),{mimeType:set.mime,videoBitsPerSecond:set.v||undefined,audioBitsPerSecond:set.a});}catch(e){E.out.disconnect(tap);j.st='err';j.msg='この形式では書き出せません';draw();return;}
   var chunks=[];rec.ondataavailable=function(ev){if(ev.data&&ev.data.size)chunks.push(ev.data);};
-  rec.onstop=function(){maskUnpin();E.out.disconnect(dest);E.mon.gain.value=1;if(X.cancel){j.st='err';j.msg='中止しました';}else{j.blob=new Blob(chunks,{type:set.mime.split(';')[0]});j.url=URL.createObjectURL(j.blob);j.st='done';j.at=hm();j.size=j.blob.size;toast('「'+j.n+'」の書き出しが終わりました');}
+  rec.onstop=function(){maskUnpin();E.out.disconnect(tap);E.mon.gain.value=1;if(X.cancel){j.st='err';j.msg='中止しました';}else{j.blob=new Blob(chunks,{type:set.mime.split(';')[0]});j.url=URL.createObjectURL(j.blob);j.st='done';j.at=hm();j.size=j.blob.size;toast('「'+j.n+'」の書き出しが終わりました');}
     X=null;sync(S.t.edit,false);draw();xNext();};
   E.mon.gain.value=0;clearTops();j.st='run';j.p=0;X={j:j,run:true,rec:rec,cv:cv,cx:cx,t:set.from||0,from:set.from||0,dur:set.to!=null?set.to:progDur(),paused:false};S.xplay=null;
   sync(X.t,false);draw();

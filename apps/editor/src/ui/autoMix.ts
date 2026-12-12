@@ -190,6 +190,21 @@ function run(kind) {
 function sec(t, body) { return '<div class="mxh2">' + t + '</div><div class="aub">' + body + '</div>'; }
 function sel(k, cur, list, label) { return '<select class="inp" data-in="' + k + '" aria-label="' + h(label) + '" style="width:auto">' + list.map(function (x) { return '<option value="' + x[0] + '"' + (String(x[0]) === String(cur) ? ' selected' : '') + '>' + h(x[1]) + '</option>'; }).join('') + '</select>'; }
 var RN = { v: '声', m: 'BGM', s: '効果音', x: '対象外' };
+/** 書き出しのラウドネス合わせ（ブラウザ版）：今のミックスの通しのラウドネス（LUFS）。測れないときは -Infinity。
+ *  マスタリング（OPS.master）と同じ求め方（トラックの線の音量とバスの音量・マスターの音量をかける） */
+export function mixLufs() {
+  return gather().then(function (ans) {
+    var sum = null;
+    var bus = function (id) { return (P.buses || []).filter(function (b) { return b.id === id; })[0] || null; };
+    aTracks().forEach(function (t) {
+      if (t.mute) return; var se = trackSeries(t.id, ans), b = t.out ? bus(t.out) : null; if (!sum) sum = new Float64Array(se.n);
+      for (var i = 0; i < se.n; i++) { var g = dbGain(stripVal(t, 'vol', i / 10)) * (b ? (b.mute ? 0 : dbGain(stripVal(b, 'vol', i / 10))) : 1); sum[i] += se.ms[i] * g * g; }
+    });
+    var mg = dbGain((P.master || {}).vol);
+    if (sum) for (var i = 0; i < sum.length; i++) sum[i] *= mg * mg;
+    return sum ? gatedLufs(sum) : -Infinity;
+  });
+}
 export function autoPanel() {
   var dis = AU.busy ? ' disabled' : '', b = function (l, k, cls) { return '<button class="b s' + (cls ? ' ' + cls : '') + '"' + A('auRun', k) + dis + '>' + l + '</button>'; };
   var roles = aTracks().map(function (t) {
