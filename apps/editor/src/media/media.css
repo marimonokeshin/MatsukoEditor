@@ -14,7 +14,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .tabs{display:flex;align-items:flex-end;gap:4px;height:40px;padding:0 10px 0 12px;background:var(--bg2);border-bottom:1px solid var(--bd);flex:none}
 .logo{width:20px;height:20px;border-radius:5px;background:var(--tx);align-self:center;margin-right:6px;-webkit-mask:none;position:relative}
 .logo::after{content:"B";position:absolute;inset:0;display:grid;place-items:center;color:var(--bg);font-weight:700;font-size:11px}
-.tab{height:32px;padding:0 16px;display:flex;align-items:center;background:var(--bg);border:1px solid var(--bd);border-bottom:0;border-radius:7px 7px 0 0;margin-bottom:-1px;font-weight:500}
+.tab{height:32px;display:flex;align-items:center;background:var(--bg);border:1px solid var(--bd);border-bottom:0;border-radius:7px 7px 0 0;margin-bottom:-1px;font-weight:500}
 .tabs .btn,.acct{align-self:center}
 .acct{width:28px;height:28px;border-radius:50%;border:0;background:var(--ac);color:#fff;font-weight:700;font-size:12px;cursor:pointer}
 /* 本体 */
@@ -116,4 +116,47 @@ td.c-nm>*{vertical-align:middle}
   .c-k,.c-by{display:none}
   .body.has-sel .main{display:none}
   .rp{width:100%;border-left:0;padding-bottom:60px}
+}
+/* 規約の写し（MB2） */
+.tbs{display:flex;align-items:flex-end;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.tab{padding:0 4px 0 0;background:var(--bg2);border-color:transparent;color:var(--mu);max-width:240px;flex:none}
+.tab.on{background:var(--bg);border-color:var(--bd);color:var(--tx)}
+.tl{border:0;background:none;height:100%;padding:0 12px;cursor:pointer;color:inherit;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.tx{width:20px;height:20px;display:grid;place-items:center;border:0;border-radius:4px;background:none;color:var(--mu);cursor:pointer}
+.tx:hover{background:var(--bg2)}
+.tx svg{width:12px;height:12px}
+.tag.warn{color:#b25e00;border-color:#f0c58a;background:#fff6e8}
+.warnbox{padding:6px 10px;border-radius:6px;color:#b25e00;background:#fff6e8;border:1px solid #f0c58a;font-size:12px}
+.cps{list-style:none;margin:0;padding:0;border:1px solid var(--dv);border-radius:8px}
+.cps li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--dv)}
+.cps li:last-child{border-bottom:0}
+.cps .grow{display:flex;flex-direction:column}
+.cps b{font-weight:500}
+.c-t{white-space:nowrap}
+.cmpw{max-width:none}
+.dif{width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid var(--dv);border-radius:8px;font-size:13px}
+.dif th{font-weight:500;color:var(--mu);font-size:12px;text-align:left;padding:6px 10px;border-bottom:1px solid var(--bd);background:var(--bg1)}
+.dif td{padding:3px 10px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;border-bottom:1px solid var(--dv)}
+.dif td.l{border-right:1px solid var(--dv)}
+.dif td.del{background:#fdecec}
+.dif td.add{background:#e8f6ec}
+.dif .fold td,.uni .fold{color:var(--mu);text-align:center;background:var(--bg1);font-size:12px;padding:4px}
+.one .dif td.r{border-right:0}
+.dn{color:var(--dn);font-weight:600}
+.ad{color:#1f8a3b;font-weight:600;margin-right:10px}
+.uni{display:none;border:1px solid var(--dv);border-radius:8px;overflow:hidden}
+.uni>div{padding:3px 10px;white-space:pre-wrap;overflow-wrap:anywhere;border-bottom:1px solid var(--dv)}
+.uni .u-d{background:#fdecec}
+.uni .u-a{background:#e8f6ec}
+@media (prefers-color-scheme:dark){
+  .tag.warn,.warnbox{color:#f0b060;border-color:#6a4a1c;background:#3a2c18}
+  .dif td.del,.uni .u-d{background:#4a2426}
+  .dif td.add,.uni .u-a{background:#1d3d27}
+  .ad{color:#5ccf7a}
+}
+@media (max-width:760px){
+  .c-t{display:none}
+  .cmpw .dif{display:none}
+  .cmpw .uni{display:block}
+  .tab{max-width:150px}
 }
