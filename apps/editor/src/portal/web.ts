@@ -24,6 +24,8 @@ const API = new URL('../api/', location.href).href;
 const EDITOR = new URL('../editor/', location.href).href;
 const DOWNLOAD = new URL('../downloads/', location.href).href;
 const GUIDE = new URL('../guide/', location.href).href;
+const PRIVACY = new URL('../privacy/', location.href).href;
+const TERMS = new URL('../terms/', location.href).href;
 
 const st = {
   page: 'home' as Page,
@@ -206,7 +208,8 @@ function dialog(): string {
       '<div class="lgn-or"><span>アカウントを選ぶ</span></div>' +
       '<div class="lgn-btns">' + (ps.length ? provBtns(ps, 'auth', ' でログイン') : '<div class="empty">' + (st.srv === 'checking' ? '読み込み中…' : 'ログインの設定がありません') + '</div>') + '</div>' +
       '<p class="er" role="alert">' + h(st.err) + '</p>' +
-      '<div class="lgn-ft"><a href="' + h(GUIDE + 'portal/#login') + '" target="_blank" rel="noopener">ログインのヘルプ</a></div>');
+      '<div class="lgn-ft"><a href="' + h(GUIDE + 'portal/#login') + '" target="_blank" rel="noopener">ログインのヘルプ</a></div>' +
+      '<div class="lgn-lg2"><a href="' + h(PRIVACY) + '" target="_blank" rel="noopener">プライバシーポリシー</a><a href="' + h(TERMS) + '" target="_blank" rel="noopener">利用規約</a></div>');
   }
   /* デスクトップ版の Portal にログインを渡す（?desk=コード。main.ts の desktopLogin） */
   if (st.dlg === 'desk') {

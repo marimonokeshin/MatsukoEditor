@@ -5,6 +5,9 @@ describe('ようこそ画面', () => {
   it('ログインが使えないときは、ログインの画面を出さない', () => {
     expect(wlSteps(true)).toEqual(['intro', 'guide', 'login', 'install']);
     expect(wlSteps(false)).toEqual(['intro', 'guide', 'install']);
+    // デスクトップ版はインストールの画面を出さない
+    expect(wlSteps(true, true)).toEqual(['intro', 'guide', 'login']);
+    expect(wlSteps(false, true)).toEqual(['intro', 'guide']);
   });
   it('はじめてだけ出す。リンクから来たときは出さない。ログインのあとは続きから', () => {
     expect(wlStart(null, '')).toBe('intro');

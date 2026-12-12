@@ -232,6 +232,7 @@ button.who{border:0;background:none;cursor:pointer;font:inherit;color:inherit;pa
 .lgn-btns .wl-ms{height:52px;border-radius:26px;font-size:15px;margin:0;gap:12px;border:1.5px solid #e2e2e6;background:#fff;color:#222}.lgn-btns .wl-ms:hover{background:#f5f6f8;border-color:#cfd0d6}
 .lgn-btns .wl-sq{grid-template-columns:10px 10px}.lgn-btns .wl-sq i{width:10px;height:10px}.lgn-btns .wl-g{width:22px;height:22px}
 .lgn .er:empty{display:none}
+.lgn-lg2{display:flex;gap:16px;margin-top:8px;font-size:12px}.lgn-lg2 a,.lgn-lg2 .lk{color:var(--mu);font-size:12px}
 .lgn-ft{margin-top:10px;font-size:13px}.lgn-ft a,.lgn-ft .lk{color:var(--ac);text-decoration:underline;background:none;border:0;padding:0;font:inherit;cursor:pointer}
 .lgn-who{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--dv);border-radius:12px;background:var(--bg1)}
 .lgn-code{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1px dashed var(--bd);border-radius:12px;margin-top:10px}
@@ -349,8 +350,9 @@ function sorted(L) {
   return L.list.slice().sort((a, b) => b.at - a.at);
 }
 const WKEY = "ysp.welcome";
-function wlSteps(login2) {
-  return login2 ? ["intro", "guide", "login", "install"] : ["intro", "guide", "install"];
+function wlSteps(login2, desk = false) {
+  const s = login2 ? ["intro", "guide", "login", "install"] : ["intro", "guide", "install"];
+  return desk ? s.filter((x) => x !== "install") : s;
 }
 function wlStart(saved2, search) {
   if (saved2 === "login") return "install";
@@ -411,6 +413,8 @@ const API = new URL("../api/", location.href).href;
 const EDITOR = new URL("../editor/", location.href).href;
 const DOWNLOAD = new URL("../downloads/", location.href).href;
 const GUIDE = new URL("../guide/", location.href).href;
+const PRIVACY = new URL("../privacy/", location.href).href;
+const TERMS = new URL("../terms/", location.href).href;
 const st = {
   page: "home",
   q: "",
@@ -572,7 +576,7 @@ function dialog() {
   const card = (inner, form = "") => '<div class="ov lgn-ov"><' + (form ? 'form data-f="' + form + '"' : "div") + ' class="lgn" role="dialog" aria-modal="true" aria-labelledby="dlgT"><button type="button" class="lgn-x" data-a="cancel" title="閉じる" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="lgn-hd">' + logo("lgn-lg") + "<span>Yahibo Studio</span></div>" + inner + "</" + (form ? "form" : "div") + "></div>";
   if (st.dlg === "login") {
     const ps = provs();
-    return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub">Yahibo アカウントでログイン</p><div class="lgn-or"><span>アカウントを選ぶ</span></div><div class="lgn-btns">' + (ps.length ? provBtns(ps, "auth", " でログイン") : '<div class="empty">' + (st.srv === "checking" ? "読み込み中…" : "ログインの設定がありません") + "</div>") + '</div><p class="er" role="alert">' + h(st.err) + '</p><div class="lgn-ft"><a href="' + h(GUIDE + "portal/#login") + '" target="_blank" rel="noopener">ログインのヘルプ</a></div>');
+    return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub">Yahibo アカウントでログイン</p><div class="lgn-or"><span>アカウントを選ぶ</span></div><div class="lgn-btns">' + (ps.length ? provBtns(ps, "auth", " でログイン") : '<div class="empty">' + (st.srv === "checking" ? "読み込み中…" : "ログインの設定がありません") + "</div>") + '</div><p class="er" role="alert">' + h(st.err) + '</p><div class="lgn-ft"><a href="' + h(GUIDE + "portal/#login") + '" target="_blank" rel="noopener">ログインのヘルプ</a></div><div class="lgn-lg2"><a href="' + h(PRIVACY) + '" target="_blank" rel="noopener">プライバシーポリシー</a><a href="' + h(TERMS) + '" target="_blank" rel="noopener">利用規約</a></div>');
   }
   if (st.dlg === "desk") {
     const id2 = me(), nm = id2.name || id2.email || "アカウント";

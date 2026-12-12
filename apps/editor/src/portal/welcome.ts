@@ -9,8 +9,10 @@ export type WStep = 'intro' | 'guide' | 'login' | 'install';
 export const WKEY = 'ysp.welcome';
 
 /** 出す画面の並び。ログインが使えないサーバーでは、ログインの画面を出さない */
-export function wlSteps(login: boolean): WStep[] {
-  return login ? ['intro', 'guide', 'login', 'install'] : ['intro', 'guide', 'install'];
+export function wlSteps(login: boolean, desk = false): WStep[] {
+  /* デスクトップ版（main.ts）は、もうインストールしているので、インストールの画面を出さない */
+  const s: WStep[] = login ? ['intro', 'guide', 'login', 'install'] : ['intro', 'guide', 'install'];
+  return desk ? s.filter((x) => x !== 'install') : s;
 }
 
 /** 開いたときに出す画面（'' は出さない）。saved は localStorage の値 */
@@ -50,6 +52,8 @@ export interface WCtx {
   ios: boolean;
   guide: string;
   download: string;
+  /** デスクトップ版の Portal */
+  desk?: boolean;
 }
 
 const SV = (d: string, st = '') => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"' + (st ? ' style="' + st + '"' : '') + '>' + d + '</svg>';

@@ -114,6 +114,7 @@ button.who{border:0;background:none;cursor:pointer;font:inherit;color:inherit;pa
 .lgn-btns .wl-ms{height:52px;border-radius:26px;font-size:15px;margin:0;gap:12px;border:1.5px solid #e2e2e6;background:#fff;color:#222}.lgn-btns .wl-ms:hover{background:#f5f6f8;border-color:#cfd0d6}
 .lgn-btns .wl-sq{grid-template-columns:10px 10px}.lgn-btns .wl-sq i{width:10px;height:10px}.lgn-btns .wl-g{width:22px;height:22px}
 .lgn .er:empty{display:none}
+.lgn-lg2{display:flex;gap:16px;margin-top:8px;font-size:12px}.lgn-lg2 a,.lgn-lg2 .lk{color:var(--mu);font-size:12px}
 .lgn-ft{margin-top:10px;font-size:13px}.lgn-ft a,.lgn-ft .lk{color:var(--ac);text-decoration:underline;background:none;border:0;padding:0;font:inherit;cursor:pointer}
 .lgn-who{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--dv);border-radius:12px;background:var(--bg1)}
 .lgn-code{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1px dashed var(--bd);border-radius:12px;margin-top:10px}
