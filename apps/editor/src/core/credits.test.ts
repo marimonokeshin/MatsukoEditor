@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanCred, credFromDownload, creditCsv, creditRows, creditText } from './credits';
+import { baseKey, cleanCred, credFromDownload, creditCsv, creditRows, creditText, matchDownload } from './credits';
 
 describe('素材の元（cred）', () => {
   it('名前がないものは使わない・知らない項目は消す', () => {
@@ -34,5 +34,26 @@ describe('クレジット一覧', () => {
     const csv = creditCsv(creditRows([{ id: 'x', n: 'a,b', cred: { name: 'S', credit: '"音"' } }], { x: 1 }));
     expect(csv.startsWith('﻿クレジット,素材サイト,アドレス,使った素材,利用規約の写し\r\n')).toBe(true);
     expect(csv).toContain('"""音""",S,,"a,b",\r\n');
+  });
+});
+
+describe('素材の元を自動で探す', () => {
+  const recs = [
+    { path: '/dl/夏の朝.mp3', name: '夏の朝.mp3', size: 100, at: 1 },
+    { path: '/dl/click (2).wav', name: 'click (2).wav', size: 5, at: 3 },
+    { path: '/dl/click.wav', name: 'click.wav', size: 7, at: 2 },
+  ];
+  it('名前のかぎ', () => {
+    expect(baseKey('C:\\a\\Click (2).WAV')).toBe('click.wav');
+    expect(baseKey('/x/a (12)')).toBe('a');
+  });
+  it('場所が同じなら確か', () => {
+    expect(matchDownload({ path: '/dl/夏の朝.mp3' }, recs)).toEqual({ rec: recs[0], sure: true });
+  });
+  it('名前と大きさが同じなら確か。名前だけなら候補（新しいもの）', () => {
+    expect(matchDownload({ path: '/other/click.wav', f: 'click.wav', size: 7 }, recs)).toEqual({ rec: recs[2], sure: true });
+    expect(matchDownload({ f: 'click.wav', size: 99 }, recs)).toEqual({ rec: recs[1], sure: false });
+    expect(matchDownload({ f: 'none.wav' }, recs)).toBeNull();
+    expect(matchDownload({ f: 'a.wav' }, [])).toBeNull();
   });
 });

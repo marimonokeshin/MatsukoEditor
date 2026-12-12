@@ -9,12 +9,13 @@
    素材サイトの一覧は、Media Browser と同じ場所から読む（ログインしていればサイトの API、していなければこのブラウザの ymb.sites） */
 import { S } from './state';
 import { P, M, isUsed } from './project';
-import { HOST, importPaths } from './desktop';
+import { HOST, importPaths, onImported } from './desktop';
+import { saveP } from './store';
 import { toast } from './menus';
 import { draw } from './render';
 import { mark, changed } from './store';
 import { btn, h } from './util';
-import { cleanCred, credFromDownload, creditCsv, creditRows, creditText, ymd } from '../core/credits';
+import { cleanCred, credFromDownload, creditCsv, creditRows, creditText, matchDownload, ymd } from '../core/credits';
 
 const SITE = 'https://yahibostudio.pages.dev';
 function who() {
@@ -140,8 +141,84 @@ export function mbPoll() {
     importRecs(fresh);
   }).catch(function () { }).then(function () { busy = false; });
 }
+/* ---------- 書き出す前の規約の確認 ----------
+   使っている素材の「規約の写し」（cred.tid）と、その素材サイトの最新の写しを比べる。変わっていたら出力のページに出す。
+   「確認した」で、その素材サイトの素材の写しを最新にする */
+export var TERMS = { at: 0, busy: false, list: [] };
+function usedCreds() { var u = usedMap(); return P.media.filter(function (m) { return u[m.id] && m.cred && m.cred.site && m.cred.tid; }); }
+export function termsCheck(force) {
+  if (TERMS.busy || (!force && Date.now() - TERMS.at < 60000)) return;
+  var L = usedCreds();
+  if (!L.length || !base() || !who()) { TERMS.list = []; TERMS.at = Date.now(); return; }
+  TERMS.busy = true;
+  var scs = {}; L.forEach(function (m) { scs[m.cred.sc || 'me'] = 1; });
+  Promise.all(Object.keys(scs).map(function (sc) { return latestOf(sc).then(function (o) { return [sc, o]; }); })).then(function (r) {
+    var lat = {}; r.forEach(function (x) { lat[x[0]] = x[1]; });
+    var by = {};
+    L.forEach(function (m) {
+      var c = m.cred, sc = c.sc || 'me', l = (lat[sc] || {})[c.site];
+      if (!l || l.id === c.tid) return;
+      var k = sc + '~' + c.site;
+      if (!by[k]) by[k] = { sc: sc, site: c.site, name: c.name, old: c.tid, oat: c.tat || 0, id: l.id, at: l.at, items: [] };
+      by[k].items.push(m.n);
+    });
+    TERMS.list = Object.keys(by).map(function (k) { return by[k]; });
+  }).catch(function () { }).then(function () { TERMS.busy = false; TERMS.at = Date.now(); if (S.page === 'export') draw(); });
+}
+export function termsDlg() {
+  var rows = TERMS.list.map(function (x, i) {
+    return '<div class="odr"><div class="odn"><b>' + h(x.name) + '</b><span class="mu">規約の写し ' + h(x.oat ? ymd(x.oat) : '—') + ' → ' + h(ymd(x.at)) + '・' + h(x.items.join('、')) + '</span></div>' +
+      (HOST ? btn('違いを見る', 'mbSites', '', 'sec') : '<a class="b sec" href="' + h(mediaUrl() + '?cmp=' + [x.sc, x.site, x.old, x.id].map(encodeURIComponent).join('~')) + '" target="_blank" rel="noopener">違いを見る</a>') +
+      btn('確認した', 'termsOk', String(i), 'sec') + '</div>';
+  }).join('');
+  dlg('規約が変わった素材サイト', rows ? '<div class="odl">' + rows + '</div>' : '<p class="mu">ありません</p>', btn('閉じる', 'dlgNo', '', 'pri'), 600);
+}
+export function termsOk(i) {
+  var x = TERMS.list[+i]; if (!x) return;
+  mark();
+  P.media.forEach(function (m) { var c = m.cred; if (c && c.site === x.site && (c.sc || 'me') === x.sc) { c.tid = x.id; c.tat = x.at; } });
+  changed();
+  TERMS.list.splice(+i, 1);
+  if (TERMS.list.length) termsDlg(); else { close(); toast('規約の確認を記録しました'); }
+}
+
+/* ---------- 素材の元を自動で付ける（デスクトップ版） ----------
+   読み込んだ素材を、Media Browser のダウンロードの記録と、ほかの保存先の記録（.ymeta.json）に照らし合わせる。
+   場所が同じ・名前と大きさが同じなら自動で付け、名前だけ同じなら候補として素材の詳細に出す（候補はプロジェクトに保存しない） */
+var CAND = {};
+export function credCandOf(mid) { return CAND[mid] || null; }
+function libRecs() {
+  if (!HOST.mbLibrary) return Promise.resolve([]);
+  return HOST.mbLibrary().then(function (j) {
+    return (j.items || []).filter(function (x) { return x.meta && x.meta.site; }).map(function (x) {
+      var m = x.meta; return { path: x.path, name: x.name, size: x.size, at: m.at || x.mt, url: m.url, page: m.page, ctx: m.site };
+    });
+  }).catch(function () { return []; });
+}
+export function autoCred(added) {
+  var L = (added || []).filter(function (m) { return !m.cred; });
+  if (!L.length || !HOST || !HOST.mbDownloads) return Promise.resolve();
+  return Promise.all([HOST.mbDownloads().catch(function () { return []; }), libRecs()]).then(function (r) {
+    var recs = (r[0] || []).filter(function (x) { return x && x.state === 'done'; }).concat(r[1]), n = 0;
+    L.forEach(function (m) {
+      var hit = matchDownload(m, recs), c = hit && credFromDownload(hit.rec);
+      if (!c) return;
+      if (hit.sure) { m.cred = c; m.src = c.name; if (m.r === 'wn') m.r = 'free'; n++; }
+      else CAND[m.id] = c;
+    });
+    if (n) { saveP(); toast(n + '件の素材に素材の元を付けました'); }
+    draw();
+  });
+}
+export function credCand(mid) {
+  var m = M(mid), c = CAND[mid];
+  if (!m || !c) return;
+  mark(); m.cred = c; m.src = c.name; if (m.r === 'wn') m.r = 'free'; delete CAND[mid]; changed();
+  toast('素材の元を「' + c.name + '」にしました');
+}
 export function initMediaLink() {
   if (!HOST || !HOST.mbDownloads) return;
+  onImported.push(autoCred);
   window.addEventListener('focus', mbPoll);
   setInterval(function () { if (!document.hidden) mbPoll(); }, 5000);
 }

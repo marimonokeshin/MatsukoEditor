@@ -55,6 +55,8 @@ export function queueJobs(m,force){if(!HOST||!m.file||m.missing||!m.path||!HOST.
   if(!r.thumb&&!r.peaks&&!r.proxy)return;JOBS[m.id]=JOBS[m.id]||{};['thumb','peaks','proxy'].forEach(function(k){if(r[k])JOBS[m.id][k]=0;});
   HOST.media.process([r]).catch(function(e){delete JOBS[m.id];toast(String(e));});}
 /* ファイルのパスから読み込む（ダイアログ・ドロップ） */
+/** 読み込んだあとに呼ぶもの（mediaLink.ts の素材の元の自動付けなど） */
+export var onImported=[];
 export function importPaths(paths,each,done){if(!paths||!paths.length)return;var have={};P.media.forEach(function(m){if(m.path)have[m.path]=m;});
   var dup=paths.filter(function(p){return have[p];});paths=paths.filter(function(p){return !have[p];});
   if(!paths.length){S.media=have[dup[0]].id;draw();return toast('すでに読み込んである素材です');}
@@ -68,6 +70,7 @@ export function importPaths(paths,each,done){if(!paths||!paths.length)return;var
     IMP.total=IMP.done=0;
     if(bad.length)toast(bad.length+'件は読み込めませんでした：'+bad.slice(0,2).join('、'));
     if(added.length){S.media=added[0].id;S.bin='all';if(!bad.length)toast(added.length+'件を読み込みました。サムネイルと波形はバックグラウンドで作成します');saveP();draw();added.forEach(function(m){queueJobs(m);});}else draw();
+    if(added.length)onImported.forEach(function(f){try{f(added);}catch(e){}});
     if(done)done(added);
   }).catch(function(e){IMP.total=IMP.done=0;toast('読み込めませんでした：'+e);draw();});}
 /* 作業の進み具合：作業中は該当の表示だけ書き換え、終わったら画面を描き直す（ドラッグや入力の邪魔をしない） */

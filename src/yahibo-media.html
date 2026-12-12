@@ -1486,6 +1486,14 @@ document.addEventListener("keydown", (e) => {
     st.dlg = "rec";
   }
   draw();
+  const cmp = new URLSearchParams(location.search).get("cmp");
+  if (cmp && logged()) {
+    const [sc, site, a, b] = cmp.split("~");
+    if (sc && site && b) {
+      history.replaceState(null, "", location.pathname);
+      openCompare(sc, site, a || "", b);
+    }
+  }
 })();
 </script>
 </body>

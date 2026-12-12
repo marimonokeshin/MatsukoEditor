@@ -686,4 +686,10 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.dlg) 
   /* はじめて開いたとき（自分の一覧が空）は、おすすめを出す */
   if (!st.mine.length && !ls('ymb.seen')) { ls('ymb.seen', '1'); st.rec = {}; st.dlg = 'rec'; }
   draw();
+  /* Matsuko Editor の「違いを見る」：?cmp=一覧~サイト~前の写し~今の写し */
+  const cmp = new URLSearchParams(location.search).get('cmp');
+  if (cmp && logged()) {
+    const [sc, site, a, b] = cmp.split('~');
+    if (sc && site && b) { history.replaceState(null, '', location.pathname); openCompare(sc, site, a || '', b); }
+  }
 })();

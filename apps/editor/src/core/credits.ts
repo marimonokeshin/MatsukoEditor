@@ -104,3 +104,26 @@ export function creditCsv(rows: CreditRow[]): string {
   const body = rows.map((r) => [r.credit, r.site, r.su, r.items.join(' / '), ymd(r.tat)].map(csvCell).join(','));
   return '﻿' + [head.join(',')].concat(body).join('\r\n') + '\r\n';
 }
+
+/** ファイルの名前（場所を除き、小文字にし、「 (2)」などの番号を除く） */
+export function baseKey(p: string): string {
+  const n = String(p || '').split(/[\\/]/).pop() || '';
+  return n.toLowerCase().replace(/ \(\d+\)(?=\.[^.]+$|$)/, '').trim();
+}
+
+/** 読み込んだ素材に合うダウンロードの記録を探す。
+ *  sure：場所が同じ・名前と大きさが同じ（自動で付けてよい）。そうでなく名前だけ同じなら候補 */
+export function matchDownload<R extends { path?: string; name?: string; size?: number; at?: number }>(
+  m: { path?: string; f?: string; size?: number },
+  recs: R[],
+): { rec: R; sure: boolean } | null {
+  if (!recs || !recs.length) return null;
+  if (m.path) { const r = recs.find((x) => x.path && x.path === m.path); if (r) return { rec: r, sure: true }; }
+  const k = baseKey(m.f || m.path || '');
+  if (!k) return null;
+  const same = recs.filter((x) => baseKey(x.name || x.path || '') === k).sort((a, b) => (b.at || 0) - (a.at || 0));
+  if (!same.length) return null;
+  const sized = m.size ? same.find((x) => x.size === m.size) : undefined;
+  if (sized) return { rec: sized, sure: true };
+  return { rec: same[0], sure: false };
+}
