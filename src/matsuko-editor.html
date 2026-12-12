@@ -4205,10 +4205,10 @@ function addTrack$1(p, kind) {
   else p.tracks.push(t);
   return t;
 }
-function freeTrackAbove(p, base, ranges, skip2 = []) {
+function freeTrackAbove(p, base2, ranges, skip2 = []) {
   const L = tracksOf(p, "v");
-  const i0 = base ? L.findIndex((t) => t.id === base) : L.length;
-  const ok2 = (t) => !t.lock && !t.hide && skip2.indexOf(t.id) < 0 && t.id !== base && ranges.every((r) => !busy$1(p, t.id, r[0], r[1]));
+  const i0 = base2 ? L.findIndex((t) => t.id === base2) : L.length;
+  const ok2 = (t) => !t.lock && !t.hide && skip2.indexOf(t.id) < 0 && t.id !== base2 && ranges.every((r) => !busy$1(p, t.id, r[0], r[1]));
   for (let k = (i0 < 0 ? L.length : i0) - 1; k >= 0; k--) if (ok2(L[k])) return L[k];
   return addTrack$1(p, "v");
 }
@@ -4921,9 +4921,9 @@ const MOTION_PRESETS = [
 ];
 function applyMotionPreset(c, id) {
   const a = c.in, b = c.out, len = Math.max(0.1, b - a), d = Math.min(0.6, len / 2);
-  const base = (p) => c[p] == null ? KF_DEF[p] : c[p];
+  const base2 = (p) => c[p] == null ? KF_DEF[p] : c[p];
   const set = (p, l) => put$1(c, p, l);
-  const sc = base("scale");
+  const sc = base2("scale");
   switch (id) {
     case "zoomIn":
       set("scale", [{ t: a, v: sc }, { t: b, v: sc * 1.2 }]);
@@ -4933,19 +4933,19 @@ function applyMotionPreset(c, id) {
       break;
     case "slideL":
     case "slideR":
-      set("x", [{ t: a, v: id === "slideL" ? -100 : 100, e: "out" }, { t: a + d, v: base("x") }]);
+      set("x", [{ t: a, v: id === "slideL" ? -100 : 100, e: "out" }, { t: a + d, v: base2("x") }]);
       break;
     case "slideUp":
-      set("y", [{ t: a, v: 100, e: "out" }, { t: a + d, v: base("y") }]);
+      set("y", [{ t: a, v: 100, e: "out" }, { t: a + d, v: base2("y") }]);
       break;
     case "fadeIn":
-      set("op", [{ t: a, v: 0 }, { t: a + Math.min(0.5, len / 2), v: base("op") }]);
+      set("op", [{ t: a, v: 0 }, { t: a + Math.min(0.5, len / 2), v: base2("op") }]);
       break;
     case "fadeOut":
-      set("op", [{ t: b - Math.min(0.5, len / 2), v: base("op") }, { t: b, v: 0 }]);
+      set("op", [{ t: b - Math.min(0.5, len / 2), v: base2("op") }, { t: b, v: 0 }]);
       break;
     case "spin":
-      set("rot", [{ t: a, v: base("rot") - 180, e: "out" }, { t: a + d, v: base("rot") }]);
+      set("rot", [{ t: a, v: base2("rot") - 180, e: "out" }, { t: a + d, v: base2("rot") }]);
       set("scale", [{ t: a, v: 0, e: "out" }, { t: a + d, v: sc }]);
       break;
     default:
@@ -7057,324 +7057,6 @@ function init$F() {
   });
   aiRefresh();
 }
-function charCenters(c, W2, H) {
-  var cv = document.createElement("canvas");
-  cv.width = W2;
-  cv.height = H;
-  var cx = cv.getContext("2d"), rec = [], fill = cx.fillText.bind(cx), last2 = null;
-  cx.fillText = function(s, x, y) {
-    var m = cx.getTransform(), w = cx.measureText(s).width, al = cx.textAlign;
-    var lx = al === "center" ? x : al === "right" || al === "end" ? x - w / 2 : x + w / 2;
-    var p = { s, x: m.a * lx + m.c * y + m.e, y: m.b * lx + m.d * y + m.f };
-    if (!(last2 && last2.s === s && Math.abs(last2.x - p.x) < 0.5 && Math.abs(last2.y - p.y) < 0.5)) rec.push(p);
-    last2 = p;
-    fill(s, x, y);
-  };
-  var ti = titleInfo(c);
-  ti.anim = { k: "type", u: 1 };
-  drawTitle(cx, W2, H, ti, S.t.edit);
-  return rec;
-}
-function runAt$1(c, i) {
-  var R2 = c.runs || [];
-  for (var k = 0; k < R2.length; k++) if (i >= R2[k].s && i < R2[k].e) return R2[k].st;
-  return null;
-}
-function splittable(c) {
-  return !!c && c.type === "title" && c.st !== "shape" && c.st !== "credit" && c.st !== "q" && c.st !== "sub" && Array.from(String(c.label || "")).filter(function(ch) {
-    return ch.trim();
-  }).length >= 2;
-}
-function splitChars(c) {
-  if (!c || c.type !== "title" || locked(c)) return toast("テロップを選んでください");
-  if (c.st === "shape" || c.st === "credit" || c.st === "q" || c.st === "sub") return toast("このテロップは文字ごとに分けられません");
-  var text = String(c.label || ""), cs = Array.from(text);
-  if (cs.filter(function(ch) {
-    return ch !== "\n" && ch.trim();
-  }).length < 2) return toast("2 文字以上のテロップを選んでください");
-  var wh = seqWH(), W2 = wh[0], H = wh[1], rec = charCenters(c, W2, H);
-  var list2 = [], j = 0, pos = 0;
-  cs.forEach(function(ch) {
-    if (ch !== "\n") {
-      var r = rec[j++];
-      if (r && ch.trim()) list2.push({ ch, at: pos, x: r.x, y: r.y });
-    }
-    pos += ch.length;
-  });
-  if (list2.length < 2) return toast("文字の位置を特定できませんでした");
-  var t = S.t.edit, ox = valueAt(c, "x", t), oy = valueAt(c, "y", t), sc = Math.max(0, valueAt(c, "scale", t)) / 100, rot = valueAt(c, "rot", t), op = valueAt(c, "op", t);
-  var ca = Math.cos(rot * Math.PI / 180), sa = Math.sin(rot * Math.PI / 180);
-  var L = vTracks(), i0 = L.findIndex(function(tr) {
-    return tr.id === c.tr;
-  }), s0 = c.start, e0 = cEnd(c);
-  var free = function(tr) {
-    return tr.id !== c.tr && !tr.lock && !P.clips.some(function(x) {
-      return x.tr === tr.id && x.start < e0 - 1e-6 && cEnd(x) > s0 + 1e-6;
-    });
-  };
-  var tracks = [c.tr];
-  for (var k = i0 - 1; k >= 0 && tracks.length < list2.length; k--) if (free(L[k])) tracks.push(L[k].id);
-  mark();
-  while (tracks.length < list2.length) tracks.push(addTrack("v").id);
-  var base = JSON.parse(JSON.stringify(c));
-  ["kf", "runs", "kfRep", "id", "label", "x", "y", "scale", "rot", "op", "ls"].forEach(function(k2) {
-    delete base[k2];
-  });
-  var grp = uid("L");
-  var made = list2.map(function(q2, n) {
-    var dx = (q2.x - W2 / 2) * sc, dy = (q2.y - H / 2) * sc;
-    var o = JSON.parse(JSON.stringify(base));
-    o.id = uid("c");
-    o.tr = tracks[n];
-    o.link = grp;
-    o.label = q2.ch;
-    o.st = "center";
-    o.align = "center";
-    o.x = +(ox + (dx * ca - dy * sa) / W2 * 100).toFixed(2);
-    o.y = +(oy + (dx * sa + dy * ca) / H * 100).toFixed(2);
-    if (sc !== 1) o.scale = +(sc * 100).toFixed(1);
-    if (rot) o.rot = +rot.toFixed(2);
-    if (op !== 100) o.op = +op.toFixed(1);
-    var st = runAt$1(c, q2.at);
-    if (st) {
-      if (st.look) o.look = JSON.parse(JSON.stringify(st.look));
-      if (st.fill) o.look = Object.assign({}, o.look || {}, { fill: st.fill, fill2: void 0, stops: void 0 });
-      if (st.font) o.font = st.font;
-      if (st.weight) o.weight = st.weight;
-      if (st.size) o.fsz = Math.round((c.fsz || 59) * st.size / 100);
-    }
-    return o;
-  });
-  P.clips.splice(P.clips.indexOf(c), 1);
-  made.forEach(function(o) {
-    P.clips.push(o);
-  });
-  S.sel = made.map(function(o) {
-    return o.id;
-  });
-  changed();
-  toast(made.length + " 文字ごとに分割してグループ化しました");
-}
-function prevOf(b) {
-  return P.clips.filter(function(c) {
-    return c !== b && c.tr === b.tr && c.type === "media" && Math.abs(cEnd(c) - b.start) < 1e-3;
-  })[0];
-}
-function isCutB(b) {
-  var tr = b && T(b.tr), m = b && M(b.m);
-  return !!(b && b.type === "media" && tr && tr.kind === "v" && m && (m.k === "映像" || m.k === "画像") && prevOf(b));
-}
-function trTarget() {
-  var c = primary();
-  if (c && isCutB(c)) return c;
-  var t = S.t.edit, best = null;
-  P.clips.forEach(function(b) {
-    if (isCutB(b) && (!best || Math.abs(b.start - t) < Math.abs(best.start - t))) best = b;
-  });
-  return best;
-}
-function transGallery() {
-  return TRANSITION_GROUPS.map(function(g2) {
-    return '<div class="tsh">' + h(g2[0]) + '</div><div class="tsg" role="list" aria-label="' + h(g2[0]) + '">' + g2[1].map(function(id) {
-      var x = transitionById(id);
-      if (!x) return "";
-      return '<button class="tsl" role="listitem" data-trn="' + x.id + '" title="' + h(x.name) + '" aria-label="' + h(x.name) + '"' + A("trApply", x.id) + '><span class="tsb"><img src="' + transitionThumb(x.id) + '" alt=""></span><span class="tsn">' + h(x.name) + "</span></button>";
-    }).join("") + "</div>";
-  }).join("");
-}
-function placeTransObj(id, t, rowId) {
-  var def = transitionById(id);
-  if (!def) return null;
-  var d = TRANSITION_DEFAULT_D, L = vTracks(), i = rowId ? L.findIndex(function(x) {
-    return x.id === rowId;
-  }) : 0;
-  if (i < 0) i = 0;
-  var free = function(tr2) {
-    return !tr2.lock && !P.clips.some(function(c2) {
-      return c2.tr === tr2.id && c2.start < t + d - 1e-6 && cEnd(c2) > t + 1e-6;
-    });
-  };
-  mark();
-  var tr = null;
-  for (var k = i; k >= 0; k--) if (free(L[k])) {
-    tr = L[k];
-    break;
-  }
-  if (!tr) tr = addTrack("v");
-  var c = { id: uid("c"), tr: tr.id, type: "trans", start: Math.max(0, t), in: 0, out: d, tk: id };
-  P.clips.push(c);
-  S.sel = [c.id];
-  changed();
-  toast("「" + def.name + "」を置きました");
-  return c;
-}
-function applyTransition(id) {
-  var def = transitionById(id), cur2 = primary();
-  if (!def) return;
-  if (cur2 && cur2.type === "trans") {
-    mark();
-    cur2.tk = id;
-    changed();
-    return toast("「" + def.name + "」に変えました");
-  }
-  var b = trTarget();
-  if (!b || !(cur2 && cur2 === b) && Math.abs(b.start - S.t.edit) > 0.5) {
-    placeTransObj(id, S.t.edit, null);
-    return;
-  }
-  mark();
-  b.xin = { k: id, d: b.xin && b.xin.d || TRANSITION_DEFAULT_D };
-  changed();
-  toast("「" + def.name + "」を適用しました");
-}
-var PV$2 = null;
-function stopPreview() {
-  if (!PV$2) return;
-  cancelAnimationFrame(PV$2.raf);
-  E.prevTr = null;
-  S.t.edit = PV$2.saved;
-  if (E.mon && PV$2.mon != null) E.mon.gain.value = PV$2.mon;
-  PV$2 = null;
-  sync$1(S.t.edit, false);
-  heads();
-  redrawProg();
-}
-function startPreview(id) {
-  stopPreview();
-  var b = trTarget();
-  if (!b || !transitionById(id)) return;
-  if (E.playing) progStop();
-  PV$2 = { id, saved: S.t.edit, raf: 0, mon: null };
-  E.prevTr = { bid: b.id, k: id, d: b.xin && b.xin.d || TRANSITION_DEFAULT_D };
-  var q2 = trPairs().filter(function(x) {
-    return x.b === b;
-  })[0];
-  if (!q2) return stopPreview();
-  if (E.mon) {
-    PV$2.mon = E.mon.gain.value;
-    E.mon.gain.value = 0;
-  }
-  var L0 = Math.max(0, q2.w0 - 0.6), L1 = q2.w1 + 0.6, len = L1 - L0, me2 = PV$2;
-  sync$1(L0, false);
-  var w0 = performance.now();
-  (function ready2() {
-    if (PV$2 !== me2) return;
-    var wait2 = activeVideos(L0).some(function(e) {
-      return e.readyState < 2 || e.seeking;
-    });
-    if (wait2 && performance.now() - w0 < 1200) {
-      me2.raf = requestAnimationFrame(ready2);
-      return;
-    }
-    var t0 = performance.now(), last2 = -1;
-    (function loop() {
-      if (PV$2 !== me2) return;
-      var k = (performance.now() - t0) / 1e3, t = L0 + k % len, wrap = Math.floor(k / len) !== last2;
-      last2 = Math.floor(k / len);
-      S.t.edit = t;
-      sync$1(t, !wrap);
-      heads();
-      redrawProg();
-      me2.raf = requestAnimationFrame(loop);
-    })();
-  })();
-}
-function init$E() {
-  PV$2 = null;
-  document.addEventListener("mouseover", function(e) {
-    var el = e.target.closest && e.target.closest("[data-trn]");
-    if (!el || e.relatedTarget && el.contains(e.relatedTarget)) return;
-    startPreview(el.dataset.trn);
-  });
-  document.addEventListener("mouseout", function(e) {
-    var el = e.target.closest && e.target.closest("[data-trn]");
-    if (!el || e.relatedTarget && el.contains(e.relatedTarget)) return;
-    stopPreview();
-  });
-  addEventListener("pointerdown", function(e) {
-    if (PV$2 && !(e.target.closest && e.target.closest("[data-trn]"))) stopPreview();
-  }, true);
-}
-var U$1 = null;
-var AV = null;
-var BUSY = false;
-function dlgHtml(inner) {
-  var d = document.getElementById("dlg");
-  d.innerHTML = '<div class="dlg upd" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="ph2"><h2 id="dlgT">更新</h2></div>' + inner + "</div>";
-  d.hidden = false;
-}
-function render$1(state, extra) {
-  var cur2 = U$1 ? U$1.current : "";
-  if (state === "checking") return dlgHtml("<p>確認中…</p>");
-  if (state === "none") return dlgHtml("<p>お使いのバージョン（" + h(cur2) + '）は最新です。</p><div class="row" style="justify-content:flex-end">' + btn("閉じる", "dlgNo", "", "pri") + "</div>");
-  if (state === "error") return dlgHtml('<p class="t-er">' + h(extra || "") + '</p><div class="row" style="justify-content:flex-end">' + btn("閉じる", "dlgNo", "", "pri") + "</div>");
-  if (state === "off") return dlgHtml('<p>このビルドには更新機能がありません。</p><div class="row" style="justify-content:flex-end">' + btn("閉じる", "dlgNo", "", "pri") + "</div>");
-  if (state === "found") return dlgHtml("<p>新しいバージョン <b>" + h(AV.version) + "</b> があります（現在のバージョン " + h(cur2) + "）。</p>" + (AV.notes ? '<div class="box" style="max-height:220px;overflow:auto;white-space:pre-wrap;margin:10px 0">' + h(AV.notes) + "</div>" : "") + '<div class="row" style="justify-content:flex-end;gap:8px">' + btn("あとで", "dlgNo", "", "sec") + btn("更新して再起動", "updInstall", "", "pri") + "</div>");
-  if (state === "installing") return dlgHtml("<p>" + h(AV.version) + ' をインストール中…</p><div class="prog" style="width:100%"><i data-updp style="width:' + Math.round((extra || 0) * 100) + '%"></i></div>');
-}
-function checkUpdate(quiet) {
-  if (!HOST || !HOST.update || BUSY) return;
-  var go2 = function() {
-    if (!U$1.enabled) {
-      if (!quiet) render$1("off");
-      return;
-    }
-    if (!quiet) render$1("checking");
-    HOST.update.check().then(function(a) {
-      AV = a;
-      if (a) {
-        if (quiet) toast("新しいバージョン " + a.version + " があります（ヘルプ → 更新を確認…）");
-        else render$1("found");
-      } else if (!quiet) render$1("none");
-    }).catch(function(e) {
-      if (!quiet) render$1("error", String(e));
-    });
-  };
-  if (U$1) go2();
-  else HOST.update.info().then(function(i) {
-    U$1 = i;
-    go2();
-  }).catch(function() {
-  });
-}
-function installUpdate() {
-  if (!AV || BUSY) return;
-  BUSY = true;
-  render$1("installing", 0);
-  HOST.update.install().catch(function(e) {
-    BUSY = false;
-    render$1("error", String(e));
-  });
-}
-function init$D() {
-  if (!HOST || !HOST.update) return;
-  HOST.update.onProgress(function(e) {
-    var i = document.querySelector("[data-updp]");
-    if (i) i.style.width = Math.round(e.p * 100) + "%";
-  });
-  HOST.update.info().then(function(i) {
-    U$1 = i;
-    if (i.enabled && PREF.autoUpdate) setTimeout(function() {
-      checkUpdate(true);
-    }, 8e3);
-  }).catch(function() {
-  });
-  var last2 = "", n = 0;
-  var put2 = function(lv, msg) {
-    if (msg === last2 || n > 200) return;
-    last2 = msg;
-    n++;
-    HOST.log.write(lv, msg).catch(function() {
-    });
-  };
-  addEventListener("error", function(e) {
-    put2("error", (e.message || "") + (e.filename ? " @" + e.filename.split("/").pop() + ":" + e.lineno : "") + (e.error && e.error.stack ? "\n" + e.error.stack : ""));
-  });
-  addEventListener("unhandledrejection", function(e) {
-    var r = e.reason;
-    put2("error", "Promise: " + (r && r.stack ? r.stack : String(r)));
-  });
-}
 const ROW_TEXT_KEYS = ["time", "music", "video", "body", "type"];
 function rowText(r) {
   const o = {};
@@ -8089,7 +7771,7 @@ function wrapCut(name) {
   g2.__wrapped = true;
   ACT[name] = g2;
 }
-function init$C() {
+function init$E() {
   wrapCut("cutIns");
   wrapCut("cutOvr");
   S.imp = null;
@@ -8101,6 +7783,445 @@ function init$C() {
     S.scrNotice = true;
     toast("台本が更新されました。台本ページの「取り込む」から反映できます");
     if (S.page === "script") draw();
+  });
+}
+const SITE = "https://yahibostudio.pages.dev";
+const SECS = ["plan", "scenes", "rows", "cards", "memos", "cast", "link"];
+function who$1() {
+  var t = null;
+  try {
+    t = JSON.parse(localStorage.getItem(HOST ? "yahibo.acct" : "ysw.team") || "null");
+  } catch (e) {
+  }
+  return t && t.pid && t.tok ? t : null;
+}
+function base() {
+  if (HOST) return SITE;
+  return /^https?:$/.test(location.protocol) && /\/editor\//.test(location.pathname) ? location.origin : "";
+}
+function teamOk() {
+  return !!(base() && who$1());
+}
+function api(path) {
+  var t = who$1();
+  if (!t) return Promise.reject(new Error("ログインしていません"));
+  return fetch(base() + "/api/" + path, { headers: { "x-pid": t.pid, "x-tok": t.tok }, cache: "no-store" }).then(function(r) {
+    return r.json().catch(function() {
+      return {};
+    }).then(function(j) {
+      if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
+      return j;
+    });
+  });
+}
+function dlg$2(body, btns) {
+  var d = document.getElementById("dlg");
+  d.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" style="width:520px"><h2 id="dlgT">チームのプロジェクトから取り込む</h2>' + body + '<div class="row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap">' + btns + "</div></div>";
+  d.hidden = false;
+  var b = d.querySelector(".pri");
+  if (b) b.focus();
+}
+var LIST = [];
+function teamPick() {
+  if (!teamOk()) return toast(HOST ? "Yahibo Studio Portal でログインしてください" : "Yahibo Studio にログインしてください");
+  dlg$2('<p class="mu">読み込んでいます…</p>', btn("閉じる", "dlgNo", "", "sec"));
+  api("projects").then(function(j) {
+    LIST = (j.projects || []).filter(function(p) {
+      return p && p.id;
+    });
+    var cur2 = scriptSettings().team;
+    dlg$2(LIST.length ? '<div class="odl">' + LIST.map(function(p, i) {
+      return '<div class="odr"><div class="odn"><b title="' + h(p.name || p.id) + '">' + h(p.name || "無題のプロジェクト") + '</b><span class="mu">' + h((p.roles || []).join("・")) + (p.id === cur2 ? "・紐づけ中" : "") + "</span></div>" + btn("取り込む", "teamGet", String(i), p.id === cur2 ? "pri" : "sec") + "</div>";
+    }).join("") + "</div>" : '<p class="mu">チームのプロジェクトがありません</p>', btn("閉じる", "dlgNo", "", LIST.length ? "sec" : "pri"));
+  }).catch(function(e) {
+    dlg$2('<p class="t-er">' + h(e.message) + "</p>", btn("閉じる", "dlgNo", "", "pri"));
+  });
+}
+function teamGet(i) {
+  var p = LIST[+i];
+  if (!p) return;
+  document.getElementById("dlg").hidden = true;
+  setScriptSetting("team", p.id);
+  setScriptSetting("teamName", p.name || "");
+  setScriptSetting("path");
+  setScriptSetting("name", p.name || "");
+  teamImport();
+}
+var VER = {};
+function fetchSnap(id) {
+  return api("p/" + encodeURIComponent(id) + "/sync?since=0").then(function(j) {
+    if (!j.member && !j.guest) throw new Error("このプロジェクトのメンバーではありません");
+    var o = { app: "Yahibo Scenario Writer", v: 1 };
+    (j.docs || []).forEach(function(d) {
+      var m = /^sections\/([a-z]+)$/.exec(d.path || "");
+      if (!m || SECS.indexOf(m[1]) < 0 || !d.data || typeof d.data.j !== "string") return;
+      try {
+        o[m[1]] = JSON.parse(d.data.j);
+      } catch (e) {
+      }
+    });
+    if (!Array.isArray(o.rows) || !Array.isArray(o.scenes)) throw new Error("台本がまだありません");
+    VER[id] = j.ver || 0;
+    return o;
+  });
+}
+function teamImport() {
+  var st = scriptSettings();
+  if (!st.team) return teamPick();
+  if (!teamOk()) return toast(HOST ? "Yahibo Studio Portal でログインしてください" : "Yahibo Studio にログインしてください");
+  toast("チームのプロジェクトを読み込んでいます…");
+  fetchSnap(st.team).then(function(o) {
+    S.scrNotice = false;
+    importText(JSON.stringify(o), st.teamName || "チームのプロジェクト");
+  }).catch(function(e) {
+    toast("読み込めませんでした：" + e.message);
+  });
+}
+function teamOff() {
+  setScriptSetting("team");
+  setScriptSetting("teamName");
+  draw();
+}
+var timer = null;
+function check$1() {
+  var st = scriptSettings();
+  if (!st.team || !teamOk() || document.hidden || S.page !== "script" || S.scrNotice || !(st.team in VER)) return;
+  api("p/" + encodeURIComponent(st.team) + "/sync?since=" + VER[st.team]).then(function(j) {
+    var ch = (j.docs || []).some(function(d) {
+      return /^sections\/(plan|scenes|rows|cards)$/.test(d.path || "");
+    });
+    VER[st.team] = Math.max(VER[st.team], j.ver || 0);
+    if (ch && !S.scrNotice) {
+      S.scrNotice = true;
+      toast("チームのプロジェクトの台本が更新されました");
+      draw();
+    }
+  }).catch(function() {
+  });
+}
+function teamWatch() {
+  if (!timer) timer = setInterval(check$1, 6e4);
+}
+function teamBadge() {
+  var st = scriptSettings();
+  return st.team ? '<span class="chip c-mu" title="チームのプロジェクト">' + h(st.teamName || st.team) + '</span><button class="x" aria-label="チームのプロジェクトの紐づけを解除" title="チームのプロジェクトの紐づけを解除"' + A("teamOff") + ">×</button>" : "";
+}
+function charCenters(c, W2, H) {
+  var cv = document.createElement("canvas");
+  cv.width = W2;
+  cv.height = H;
+  var cx = cv.getContext("2d"), rec = [], fill = cx.fillText.bind(cx), last2 = null;
+  cx.fillText = function(s, x, y) {
+    var m = cx.getTransform(), w = cx.measureText(s).width, al = cx.textAlign;
+    var lx = al === "center" ? x : al === "right" || al === "end" ? x - w / 2 : x + w / 2;
+    var p = { s, x: m.a * lx + m.c * y + m.e, y: m.b * lx + m.d * y + m.f };
+    if (!(last2 && last2.s === s && Math.abs(last2.x - p.x) < 0.5 && Math.abs(last2.y - p.y) < 0.5)) rec.push(p);
+    last2 = p;
+    fill(s, x, y);
+  };
+  var ti = titleInfo(c);
+  ti.anim = { k: "type", u: 1 };
+  drawTitle(cx, W2, H, ti, S.t.edit);
+  return rec;
+}
+function runAt$1(c, i) {
+  var R2 = c.runs || [];
+  for (var k = 0; k < R2.length; k++) if (i >= R2[k].s && i < R2[k].e) return R2[k].st;
+  return null;
+}
+function splittable(c) {
+  return !!c && c.type === "title" && c.st !== "shape" && c.st !== "credit" && c.st !== "q" && c.st !== "sub" && Array.from(String(c.label || "")).filter(function(ch) {
+    return ch.trim();
+  }).length >= 2;
+}
+function splitChars(c) {
+  if (!c || c.type !== "title" || locked(c)) return toast("テロップを選んでください");
+  if (c.st === "shape" || c.st === "credit" || c.st === "q" || c.st === "sub") return toast("このテロップは文字ごとに分けられません");
+  var text = String(c.label || ""), cs = Array.from(text);
+  if (cs.filter(function(ch) {
+    return ch !== "\n" && ch.trim();
+  }).length < 2) return toast("2 文字以上のテロップを選んでください");
+  var wh = seqWH(), W2 = wh[0], H = wh[1], rec = charCenters(c, W2, H);
+  var list2 = [], j = 0, pos = 0;
+  cs.forEach(function(ch) {
+    if (ch !== "\n") {
+      var r = rec[j++];
+      if (r && ch.trim()) list2.push({ ch, at: pos, x: r.x, y: r.y });
+    }
+    pos += ch.length;
+  });
+  if (list2.length < 2) return toast("文字の位置を特定できませんでした");
+  var t = S.t.edit, ox = valueAt(c, "x", t), oy = valueAt(c, "y", t), sc = Math.max(0, valueAt(c, "scale", t)) / 100, rot = valueAt(c, "rot", t), op = valueAt(c, "op", t);
+  var ca = Math.cos(rot * Math.PI / 180), sa = Math.sin(rot * Math.PI / 180);
+  var L = vTracks(), i0 = L.findIndex(function(tr) {
+    return tr.id === c.tr;
+  }), s0 = c.start, e0 = cEnd(c);
+  var free = function(tr) {
+    return tr.id !== c.tr && !tr.lock && !P.clips.some(function(x) {
+      return x.tr === tr.id && x.start < e0 - 1e-6 && cEnd(x) > s0 + 1e-6;
+    });
+  };
+  var tracks = [c.tr];
+  for (var k = i0 - 1; k >= 0 && tracks.length < list2.length; k--) if (free(L[k])) tracks.push(L[k].id);
+  mark();
+  while (tracks.length < list2.length) tracks.push(addTrack("v").id);
+  var base2 = JSON.parse(JSON.stringify(c));
+  ["kf", "runs", "kfRep", "id", "label", "x", "y", "scale", "rot", "op", "ls"].forEach(function(k2) {
+    delete base2[k2];
+  });
+  var grp = uid("L");
+  var made = list2.map(function(q2, n) {
+    var dx = (q2.x - W2 / 2) * sc, dy = (q2.y - H / 2) * sc;
+    var o = JSON.parse(JSON.stringify(base2));
+    o.id = uid("c");
+    o.tr = tracks[n];
+    o.link = grp;
+    o.label = q2.ch;
+    o.st = "center";
+    o.align = "center";
+    o.x = +(ox + (dx * ca - dy * sa) / W2 * 100).toFixed(2);
+    o.y = +(oy + (dx * sa + dy * ca) / H * 100).toFixed(2);
+    if (sc !== 1) o.scale = +(sc * 100).toFixed(1);
+    if (rot) o.rot = +rot.toFixed(2);
+    if (op !== 100) o.op = +op.toFixed(1);
+    var st = runAt$1(c, q2.at);
+    if (st) {
+      if (st.look) o.look = JSON.parse(JSON.stringify(st.look));
+      if (st.fill) o.look = Object.assign({}, o.look || {}, { fill: st.fill, fill2: void 0, stops: void 0 });
+      if (st.font) o.font = st.font;
+      if (st.weight) o.weight = st.weight;
+      if (st.size) o.fsz = Math.round((c.fsz || 59) * st.size / 100);
+    }
+    return o;
+  });
+  P.clips.splice(P.clips.indexOf(c), 1);
+  made.forEach(function(o) {
+    P.clips.push(o);
+  });
+  S.sel = made.map(function(o) {
+    return o.id;
+  });
+  changed();
+  toast(made.length + " 文字ごとに分割してグループ化しました");
+}
+function prevOf(b) {
+  return P.clips.filter(function(c) {
+    return c !== b && c.tr === b.tr && c.type === "media" && Math.abs(cEnd(c) - b.start) < 1e-3;
+  })[0];
+}
+function isCutB(b) {
+  var tr = b && T(b.tr), m = b && M(b.m);
+  return !!(b && b.type === "media" && tr && tr.kind === "v" && m && (m.k === "映像" || m.k === "画像") && prevOf(b));
+}
+function trTarget() {
+  var c = primary();
+  if (c && isCutB(c)) return c;
+  var t = S.t.edit, best = null;
+  P.clips.forEach(function(b) {
+    if (isCutB(b) && (!best || Math.abs(b.start - t) < Math.abs(best.start - t))) best = b;
+  });
+  return best;
+}
+function transGallery() {
+  return TRANSITION_GROUPS.map(function(g2) {
+    return '<div class="tsh">' + h(g2[0]) + '</div><div class="tsg" role="list" aria-label="' + h(g2[0]) + '">' + g2[1].map(function(id) {
+      var x = transitionById(id);
+      if (!x) return "";
+      return '<button class="tsl" role="listitem" data-trn="' + x.id + '" title="' + h(x.name) + '" aria-label="' + h(x.name) + '"' + A("trApply", x.id) + '><span class="tsb"><img src="' + transitionThumb(x.id) + '" alt=""></span><span class="tsn">' + h(x.name) + "</span></button>";
+    }).join("") + "</div>";
+  }).join("");
+}
+function placeTransObj(id, t, rowId) {
+  var def = transitionById(id);
+  if (!def) return null;
+  var d = TRANSITION_DEFAULT_D, L = vTracks(), i = rowId ? L.findIndex(function(x) {
+    return x.id === rowId;
+  }) : 0;
+  if (i < 0) i = 0;
+  var free = function(tr2) {
+    return !tr2.lock && !P.clips.some(function(c2) {
+      return c2.tr === tr2.id && c2.start < t + d - 1e-6 && cEnd(c2) > t + 1e-6;
+    });
+  };
+  mark();
+  var tr = null;
+  for (var k = i; k >= 0; k--) if (free(L[k])) {
+    tr = L[k];
+    break;
+  }
+  if (!tr) tr = addTrack("v");
+  var c = { id: uid("c"), tr: tr.id, type: "trans", start: Math.max(0, t), in: 0, out: d, tk: id };
+  P.clips.push(c);
+  S.sel = [c.id];
+  changed();
+  toast("「" + def.name + "」を置きました");
+  return c;
+}
+function applyTransition(id) {
+  var def = transitionById(id), cur2 = primary();
+  if (!def) return;
+  if (cur2 && cur2.type === "trans") {
+    mark();
+    cur2.tk = id;
+    changed();
+    return toast("「" + def.name + "」に変えました");
+  }
+  var b = trTarget();
+  if (!b || !(cur2 && cur2 === b) && Math.abs(b.start - S.t.edit) > 0.5) {
+    placeTransObj(id, S.t.edit, null);
+    return;
+  }
+  mark();
+  b.xin = { k: id, d: b.xin && b.xin.d || TRANSITION_DEFAULT_D };
+  changed();
+  toast("「" + def.name + "」を適用しました");
+}
+var PV$2 = null;
+function stopPreview() {
+  if (!PV$2) return;
+  cancelAnimationFrame(PV$2.raf);
+  E.prevTr = null;
+  S.t.edit = PV$2.saved;
+  if (E.mon && PV$2.mon != null) E.mon.gain.value = PV$2.mon;
+  PV$2 = null;
+  sync$1(S.t.edit, false);
+  heads();
+  redrawProg();
+}
+function startPreview(id) {
+  stopPreview();
+  var b = trTarget();
+  if (!b || !transitionById(id)) return;
+  if (E.playing) progStop();
+  PV$2 = { id, saved: S.t.edit, raf: 0, mon: null };
+  E.prevTr = { bid: b.id, k: id, d: b.xin && b.xin.d || TRANSITION_DEFAULT_D };
+  var q2 = trPairs().filter(function(x) {
+    return x.b === b;
+  })[0];
+  if (!q2) return stopPreview();
+  if (E.mon) {
+    PV$2.mon = E.mon.gain.value;
+    E.mon.gain.value = 0;
+  }
+  var L0 = Math.max(0, q2.w0 - 0.6), L1 = q2.w1 + 0.6, len = L1 - L0, me2 = PV$2;
+  sync$1(L0, false);
+  var w0 = performance.now();
+  (function ready2() {
+    if (PV$2 !== me2) return;
+    var wait2 = activeVideos(L0).some(function(e) {
+      return e.readyState < 2 || e.seeking;
+    });
+    if (wait2 && performance.now() - w0 < 1200) {
+      me2.raf = requestAnimationFrame(ready2);
+      return;
+    }
+    var t0 = performance.now(), last2 = -1;
+    (function loop() {
+      if (PV$2 !== me2) return;
+      var k = (performance.now() - t0) / 1e3, t = L0 + k % len, wrap = Math.floor(k / len) !== last2;
+      last2 = Math.floor(k / len);
+      S.t.edit = t;
+      sync$1(t, !wrap);
+      heads();
+      redrawProg();
+      me2.raf = requestAnimationFrame(loop);
+    })();
+  })();
+}
+function init$D() {
+  PV$2 = null;
+  document.addEventListener("mouseover", function(e) {
+    var el = e.target.closest && e.target.closest("[data-trn]");
+    if (!el || e.relatedTarget && el.contains(e.relatedTarget)) return;
+    startPreview(el.dataset.trn);
+  });
+  document.addEventListener("mouseout", function(e) {
+    var el = e.target.closest && e.target.closest("[data-trn]");
+    if (!el || e.relatedTarget && el.contains(e.relatedTarget)) return;
+    stopPreview();
+  });
+  addEventListener("pointerdown", function(e) {
+    if (PV$2 && !(e.target.closest && e.target.closest("[data-trn]"))) stopPreview();
+  }, true);
+}
+var U$1 = null;
+var AV = null;
+var BUSY = false;
+function dlgHtml(inner) {
+  var d = document.getElementById("dlg");
+  d.innerHTML = '<div class="dlg upd" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="ph2"><h2 id="dlgT">更新</h2></div>' + inner + "</div>";
+  d.hidden = false;
+}
+function render$1(state, extra) {
+  var cur2 = U$1 ? U$1.current : "";
+  if (state === "checking") return dlgHtml("<p>確認中…</p>");
+  if (state === "none") return dlgHtml("<p>お使いのバージョン（" + h(cur2) + '）は最新です。</p><div class="row" style="justify-content:flex-end">' + btn("閉じる", "dlgNo", "", "pri") + "</div>");
+  if (state === "error") return dlgHtml('<p class="t-er">' + h(extra || "") + '</p><div class="row" style="justify-content:flex-end">' + btn("閉じる", "dlgNo", "", "pri") + "</div>");
+  if (state === "off") return dlgHtml('<p>このビルドには更新機能がありません。</p><div class="row" style="justify-content:flex-end">' + btn("閉じる", "dlgNo", "", "pri") + "</div>");
+  if (state === "found") return dlgHtml("<p>新しいバージョン <b>" + h(AV.version) + "</b> があります（現在のバージョン " + h(cur2) + "）。</p>" + (AV.notes ? '<div class="box" style="max-height:220px;overflow:auto;white-space:pre-wrap;margin:10px 0">' + h(AV.notes) + "</div>" : "") + '<div class="row" style="justify-content:flex-end;gap:8px">' + btn("あとで", "dlgNo", "", "sec") + btn("更新して再起動", "updInstall", "", "pri") + "</div>");
+  if (state === "installing") return dlgHtml("<p>" + h(AV.version) + ' をインストール中…</p><div class="prog" style="width:100%"><i data-updp style="width:' + Math.round((extra || 0) * 100) + '%"></i></div>');
+}
+function checkUpdate(quiet) {
+  if (!HOST || !HOST.update || BUSY) return;
+  var go2 = function() {
+    if (!U$1.enabled) {
+      if (!quiet) render$1("off");
+      return;
+    }
+    if (!quiet) render$1("checking");
+    HOST.update.check().then(function(a) {
+      AV = a;
+      if (a) {
+        if (quiet) toast("新しいバージョン " + a.version + " があります（ヘルプ → 更新を確認…）");
+        else render$1("found");
+      } else if (!quiet) render$1("none");
+    }).catch(function(e) {
+      if (!quiet) render$1("error", String(e));
+    });
+  };
+  if (U$1) go2();
+  else HOST.update.info().then(function(i) {
+    U$1 = i;
+    go2();
+  }).catch(function() {
+  });
+}
+function installUpdate() {
+  if (!AV || BUSY) return;
+  BUSY = true;
+  render$1("installing", 0);
+  HOST.update.install().catch(function(e) {
+    BUSY = false;
+    render$1("error", String(e));
+  });
+}
+function init$C() {
+  if (!HOST || !HOST.update) return;
+  HOST.update.onProgress(function(e) {
+    var i = document.querySelector("[data-updp]");
+    if (i) i.style.width = Math.round(e.p * 100) + "%";
+  });
+  HOST.update.info().then(function(i) {
+    U$1 = i;
+    if (i.enabled && PREF.autoUpdate) setTimeout(function() {
+      checkUpdate(true);
+    }, 8e3);
+  }).catch(function() {
+  });
+  var last2 = "", n = 0;
+  var put2 = function(lv, msg) {
+    if (msg === last2 || n > 200) return;
+    last2 = msg;
+    n++;
+    HOST.log.write(lv, msg).catch(function() {
+    });
+  };
+  addEventListener("error", function(e) {
+    put2("error", (e.message || "") + (e.filename ? " @" + e.filename.split("/").pop() + ":" + e.lineno : "") + (e.error && e.error.stack ? "\n" + e.error.stack : ""));
+  });
+  addEventListener("unhandledrejection", function(e) {
+    var r = e.reason;
+    put2("error", "Promise: " + (r && r.stack ? r.stack : String(r)));
   });
 }
 function bins() {
@@ -8123,10 +8244,10 @@ function binOptions(cur2, kinds) {
   var o = function(v, t) {
     return '<option value="' + h(v) + '"' + (cur2 === v ? " selected" : "") + ">" + h(t) + "</option>";
   };
-  var base = D$2.bins.filter(function(b) {
+  var base2 = D$2.bins.filter(function(b) {
     return !kinds || b[0] === "all" || kinds.indexOf(b[0]) >= 0;
   });
-  return base.map(function(b) {
+  return base2.map(function(b) {
     return o(b[0], b[1]);
   }).join("") + (bins().length ? '<optgroup label="ビン">' + bins().map(function(b) {
     return o("b:" + b.id, b.name);
@@ -9502,8 +9623,8 @@ function faceRemask(c) {
   }
   var ids2 = (c.fcSel || []).slice().sort(function(a, b) {
     return a - b;
-  }), base = c.fc.j.replace(/\.json$/, ""), name = base + "_s" + (ids2.length ? ids2.join("-") : "none");
-  if (name.length > 90) name = base + "_s" + ids2.length + "x" + ids2.reduce(function(a, b) {
+  }), base2 = c.fc.j.replace(/\.json$/, ""), name = base2 + "_s" + (ids2.length ? ids2.join("-") : "none");
+  if (name.length > 90) name = base2 + "_s" + ids2.length + "x" + ids2.reduce(function(a, b) {
     return (a * 31 + b) % 1000003;
   }, 7);
   var my = ++REMASK, cid = c.id;
@@ -10269,9 +10390,9 @@ function kfTarget(host, key) {
   if (i < 0) return { clip: host, k: key };
   return { clip: C(id.slice(0, i)), k: id.slice(i + 2) + "/" + key };
 }
-function kfName(p, base) {
+function kfName(p, base2) {
   var i = String(p).indexOf("/");
-  if (i < 0) return base && base[p] || FX_KF[p] || p;
+  if (i < 0) return base2 && base2[p] || FX_KF[p] || p;
   var n = p.slice(0, i).split("~")[1], pk2 = p.slice(i + 1);
   return (FX_KF[pk2] || pk2) + " " + (n || "");
 }
@@ -10412,21 +10533,21 @@ function trackStart(c, back) {
   if (!HOST || !HOST.track) return;
   if (TRK.job) return toast("追跡中です");
   var m = M(c.m), s = srcTime(c, S.t.edit), box = S.trBox && S.trBox.cid === c.id ? S.trBox : null;
-  var s0 = 1, a0 = 0, base = null;
+  var s0 = 1, a0 = 0, base2 = null;
   if (!box) {
     var p = trackAt(c, s);
     if (p && c.track.box) {
-      base = c.track.box;
+      base2 = c.track.box;
       s0 = p[2];
       a0 = p[3];
-      box = { u: p[0], v: p[1], w: base[0] * s0, h: base[1] * s0 };
+      box = { u: p[0], v: p[1], w: base2[0] * s0, h: base2[1] * s0 };
     }
   }
   if (!box) return toast("先にプレビューで追跡対象を囲んでください");
   var vit = S.trMethod === "vit" && aiHas("vit"), dm = S.trMethod === "det" ? detModel() : null;
   if (S.trMethod === "det" && (!dm || S.trCls == null || !(S.trBox && S.trBox.cid === c.id))) return toast("「対象を探す」で、追跡する対象を選択してください");
   var d = srcDims(c), id = uid("trk"), pose = S.trPose !== false;
-  TRK.job = { id, cid: c.id, p: 0, back: !!back, box: base || [box.w, box.h], s0, a0, fresh: !base, pose, path: base ? c.track.path : box.path };
+  TRK.job = { id, cid: c.id, p: 0, back: !!back, box: base2 || [box.w, box.h], s0, a0, fresh: !base2, pose, path: base2 ? c.track.path : box.path };
   HOST.track.start({ id, path: m.path, at: mediaAt(c, s), box: [box.u - box.w / 2, box.v - box.h / 2, box.w, box.h], until: mediaAt(c, back ? c.in : c.out), back: !!back, fps: fpsNum(ps().fps), ar: d[0] / d[1], pose, method: dm ? "det:" + dm : vit ? "vit" : void 0, cls: dm ? S.trCls : void 0 }).then(function() {
     draw();
   }).catch(function(e) {
@@ -11469,8 +11590,8 @@ function regions(sp, rate, gap = 1) {
   });
   return m;
 }
-function duckKfs(regs, base, depth, att = 0.3, rel = 0.8) {
-  const lo = r1$1(clamp$2(base + depth, -60, 12)), b = r1$1(base), m = [];
+function duckKfs(regs, base2, depth, att = 0.3, rel = 0.8) {
+  const lo = r1$1(clamp$2(base2 + depth, -60, 12)), b = r1$1(base2), m = [];
   regs.forEach((r) => {
     const l = m[m.length - 1];
     if (l && r[0] - att - (l[1] + rel) < 0.3) l[1] = Math.max(l[1], r[1]);
@@ -11941,8 +12062,8 @@ function supported(list2) {
   return o;
 }
 function defFile(p) {
-  var base = projName() || (P.sample ? "地元商店街" : "無題のプロジェクト");
-  return String(p.file || "").replace(/^地元商店街/, base) || base;
+  var base2 = projName() || (P.sample ? "地元商店街" : "無題のプロジェクト");
+  return String(p.file || "").replace(/^地元商店街/, base2) || base2;
 }
 function presetX(i) {
   var p = D$2.presets[i], fm = supported(p.audio ? AM : VM);
@@ -12554,8 +12675,8 @@ function readU(dv2, o, n) {
 }
 var FF = 4294967295;
 function unzip(file) {
-  var tail = Math.min(file.size, 65557 + 76), base = file.size - tail;
-  return file.slice(base).arrayBuffer().then(function(ab) {
+  var tail = Math.min(file.size, 65557 + 76), base2 = file.size - tail;
+  return file.slice(base2).arrayBuffer().then(function(ab) {
     var dv2 = new DataView(ab), e = -1;
     for (var i = ab.byteLength - 22; i >= 0; i--) if (dv2.getUint32(i, true) === 101010256) {
       e = i;
@@ -14563,13 +14684,13 @@ function previewPick(done2) {
     }
     e.preventDefault();
     e.stopPropagation();
-    var base = cv.hasAttribute("data-prog") ? cv : cv.parentElement.querySelector("canvas[data-prog]"), top = base.nextElementSibling && base.nextElementSibling.hasAttribute("data-progtop") ? base.nextElementSibling : null;
+    var base2 = cv.hasAttribute("data-prog") ? cv : cv.parentElement.querySelector("canvas[data-prog]"), top = base2.nextElementSibling && base2.nextElementSibling.hasAttribute("data-progtop") ? base2.nextElementSibling : null;
     var at = function(c) {
       var r = c.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * c.width), y = Math.floor((e.clientY - r.top) / r.height * c.height);
       if (x < 0 || y < 0 || x >= c.width || y >= c.height) return null;
       return c.getContext("2d").getImageData(x, y, 1, 1).data;
     };
-    var b = at(base) || [0, 0, 0, 255], t = top && at(top), a = t ? t[3] / 255 : 0;
+    var b = at(base2) || [0, 0, 0, 255], t = top && at(top), a = t ? t[3] / 255 : 0;
     var px = [b[0] * (1 - a) + (t ? t[0] : 0) * a, b[1] * (1 - a) + (t ? t[1] : 0) * a, b[2] * (1 - a) + (t ? t[2] : 0) * a];
     stopPreviewPick();
     done2(rgbToHex(px[0], px[1], px[2]));
@@ -14943,9 +15064,9 @@ function drawSel() {
   var c = selClip$1();
   if (!c) return;
   [].forEach.call(document.querySelectorAll("canvas[data-progtop]"), function(o) {
-    var base = o.previousElementSibling;
-    if (!base || !base.hasAttribute("data-prog")) return;
-    var cb = contentBox(base), zk = base.getBoundingClientRect().width / Math.max(1, base.offsetWidth), g2 = geomOf(c, base.width / base.height, cb[2] * zk, cb[3] * zk);
+    var base2 = o.previousElementSibling;
+    if (!base2 || !base2.hasAttribute("data-prog")) return;
+    var cb = contentBox(base2), zk = base2.getBoundingClientRect().width / Math.max(1, base2.offsetWidth), g2 = geomOf(c, base2.width / base2.height, cb[2] * zk, cb[3] * zk);
     if (!g2) return;
     GEO = g2;
     var x = o.getContext("2d"), d = window.devicePixelRatio || 1, P2 = g2.pts.map(function(q2) {
@@ -15102,9 +15223,9 @@ function onColorBtn(e) {
   var b = e.target.closest && e.target.closest('[data-cpk][data-k="look.fill"]');
   if (!b) return;
   if (ED && ED.sel && b.dataset.cid === ED.c.id) {
-    var c = ED.c, s0 = ED.sel[0], e0 = ED.sel[1], base = c.look && typeof c.look.fill === "string" ? c.look.fill : "#ffffff";
+    var c = ED.c, s0 = ED.sel[0], e0 = ED.sel[1], base2 = c.look && typeof c.look.fill === "string" ? c.look.fill : "#ffffff";
     b._get = function() {
-      return runAt(c, s0).fill || base;
+      return runAt(c, s0).fill || base2;
     };
     b._set = function(v) {
       setRun(c, s0, e0, { fill: v });
@@ -16685,7 +16806,17 @@ function init$q() {
       pickScriptFile();
     },
     scrImport: function() {
-      importScript();
+      if (scriptSettings().team) teamImport();
+      else importScript();
+    },
+    teamPick: function() {
+      teamPick();
+    },
+    teamGet: function(v) {
+      teamGet(v);
+    },
+    teamOff: function() {
+      teamOff();
     },
     scrUndo: function() {
       undoImport();
@@ -16806,7 +16937,7 @@ function init$q() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.36.0（ブラウザ版）"], ["更新日時", "2026/12/12 09:19"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.36.0（ブラウザ版）"], ["更新日時", "2026/12/12 09:25"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -20596,8 +20727,8 @@ function addTitle(st, t, tid) {
 function addTrack(kind) {
   return addTrack$1(P, kind);
 }
-function freeTrack(base, ranges, skip2) {
-  return freeTrackAbove(P, base, ranges, skip2);
+function freeTrack(base2, ranges, skip2) {
+  return freeTrackAbove(P, base2, ranges, skip2);
 }
 function delTrack(id) {
   var t = T(id);
@@ -20953,13 +21084,13 @@ function frameSec() {
   return 1 / f;
 }
 function canvasAttrs() {
-  var wh = seqWH(), base = { high: 1920, std: 960, light: 480 }[ps().pq] || 960, w, hh;
+  var wh = seqWH(), base2 = { high: 1920, std: 960, light: 480 }[ps().pq] || 960, w, hh;
   if (wh[0] >= wh[1]) {
-    w = base;
-    hh = Math.round(base * wh[1] / wh[0]);
+    w = base2;
+    hh = Math.round(base2 * wh[1] / wh[0]);
   } else {
-    hh = base;
-    w = Math.round(base * wh[0] / wh[1]);
+    hh = base2;
+    w = Math.round(base2 * wh[0] / wh[1]);
   }
   return 'width="' + w + '" height="' + hh + '"';
 }
@@ -22025,12 +22156,12 @@ function pairAt(t, trid) {
 function srcClamp(m, lt) {
   return Math.max(0, Math.min((m.d || 1e9) - 0.04, lt));
 }
-function driftFix(e, lt, master, base) {
-  base = base || 1;
+function driftFix(e, lt, master, base2) {
+  base2 = base2 || 1;
   var now2 = performance.now();
-  if ((e._audio || e.seeking || e._grace && now2 < e._grace) && Math.abs(e.playbackRate - base) > 5e-3) {
+  if ((e._audio || e.seeking || e._grace && now2 < e._grace) && Math.abs(e.playbackRate - base2) > 5e-3) {
     try {
-      e.playbackRate = base;
+      e.playbackRate = base2;
     } catch (x) {
     }
   }
@@ -22066,10 +22197,10 @@ function driftFix(e, lt, master, base) {
   }
   if (ad > 0.5) {
     seek();
-    if (e.playbackRate !== base) e.playbackRate = base;
+    if (e.playbackRate !== base2) e.playbackRate = base2;
     return;
   }
-  var r = base * (ad < 0.04 ? 1 : e._ema > 0 ? 1.05 : 0.95);
+  var r = base2 * (ad < 0.04 ? 1 : e._ema > 0 ? 1.05 : 0.95);
   if (e.playbackRate !== r) {
     try {
       e.playbackRate = r;
@@ -23789,11 +23920,11 @@ function setPw(k, v) {
 function pvd(k) {
   return PW[k] || 0;
 }
-function pvh(k, base, fixed) {
-  return 'data-pvh="' + k + '" data-pvb="' + base + '"' + (fixed ? ' data-pvx="0"' : "") + ' style="height:' + pvCss(base, pvd(k), fixed);
+function pvh(k, base2, fixed) {
+  return 'data-pvh="' + k + '" data-pvb="' + base2 + '"' + (fixed ? ' data-pvx="0"' : "") + ' style="height:' + pvCss(base2, pvd(k), fixed);
 }
-function pvCss(base, d, fixed) {
-  return fixed ? Math.max(40, base + d) + "px" : "calc(" + base + "px + var(--xh,0px)*.5 + " + d + "px)";
+function pvCss(base2, d, fixed) {
+  return fixed ? Math.max(40, base2 + d) + "px" : "calc(" + base2 + "px + var(--xh,0px)*.5 + " + d + "px)";
 }
 function vsplitter(k) {
   return '<div class="split v" data-split="' + k + '" role="separator" aria-orientation="horizontal" aria-label="プレビューの高さ" title="ドラッグで高さを変える（ダブルクリックで元に戻す）"></div>';
@@ -23849,8 +23980,8 @@ function init$c() {
     LAST$1 = { k: h2.dataset.split, t: now2 };
     if (h2.classList.contains("v")) {
       var pc = h2.closest(".pc"), rest = pc ? (pc.getBoundingClientRect().bottom - h2.getBoundingClientRect().bottom) / SCALE : 300, d0 = pvd(h2.dataset.split);
-      var fx = h2.dataset.split === "fxS", base = fx ? +(h2.parentElement.dataset.pvb || 200) : 0;
-      DRAG$1 = { k: h2.dataset.split, v: true, y: e.clientY, d0, lo: fx ? 60 - base : -150, hi: d0 + Math.max(0, rest - (fx ? 60 : 200)), h: h2 };
+      var fx = h2.dataset.split === "fxS", base2 = fx ? +(h2.parentElement.dataset.pvb || 200) : 0;
+      DRAG$1 = { k: h2.dataset.split, v: true, y: e.clientY, d0, lo: fx ? 60 - base2 : -150, hi: d0 + Math.max(0, rest - (fx ? 60 : 200)), h: h2 };
     } else
       DRAG$1 = { k: h2.dataset.split, x: e.clientX, w: pn.getBoundingClientRect().width / SCALE, pn, h: h2, left: h2.classList.contains("l") };
     h2.classList.add("on");
@@ -23894,7 +24025,8 @@ function chipFor(l) {
 }
 function init$b() {
   R.script = function() {
-    if (!P.script) return '<div class="pc" style="align-items:center;justify-content:center;background:var(--bg1);text-align:center;gap:14px"><div style="font-size:16px;font-weight:500">台本がまだありません</div><div>' + btn("台本の連携ファイルを読み込む…", "scrPick", "", "pri") + "</div></div>";
+    if (!P.script) return '<div class="pc" style="align-items:center;justify-content:center;background:var(--bg1);text-align:center;gap:14px"><div style="font-size:16px;font-weight:500">台本がまだありません</div><div class="row" style="gap:8px;justify-content:center">' + btn("台本の連携ファイルを読み込む…", "scrPick", "", "pri") + (teamOk() ? btn("チームのプロジェクトから取り込む…", "teamPick", "", "sec") : "") + "</div></div>";
+    teamWatch();
     var s = P.script, nn = nums(), ct = counts(), f = S.scrFilter || "all", st = scriptSettings(), sel3 = S.sel.filter(function(id) {
       return C(id);
     });
@@ -23953,7 +24085,7 @@ function init$b() {
     }
     if (!any) body = '<div class="mu" style="padding:28px">該当する行はありません</div>';
     var seg2 = [["all", "すべて", ""], ["unplaced", "未配置の行", ct.unplaced], ["stale", "更新された行", ct.stale], ["orphan", "台本で削除された行", ct.orphan]];
-    return '<div class="pc" style="background:var(--bg1)"><div class="row" style="height:50px;flex:none;gap:10px;padding:0 16px;border-bottom:1px solid var(--dv)"><b style="font-size:14px">' + h(s.title || "台本") + '</b><span class="mu">書き出し #' + s.exportSeq + "　取り込み " + h(new Date(s.importedAt).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })) + "</span>" + (S.scrNotice ? '<span class="chip c-wn">台本が更新されました</span>' : "") + '<span class="grow"></span>' + (P.scriptBackup ? btn("取り込みを元に戻す", "scrUndo", "", "s") : "") + btn(HOST && st.path ? "取り込む" : "取り込む…", "scrImport", "", S.scrNotice ? "pri" : "") + '</div><div class="row" style="flex:none;gap:6px;padding:8px 16px;border-bottom:1px solid var(--dv)"><span class="seg">' + seg2.map(function(x) {
+    return '<div class="pc" style="background:var(--bg1)"><div class="row" style="height:50px;flex:none;gap:10px;padding:0 16px;border-bottom:1px solid var(--dv)"><b style="font-size:14px">' + h(s.title || "台本") + '</b><span class="mu">書き出し #' + s.exportSeq + "　取り込み " + h(new Date(s.importedAt).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })) + "</span>" + (S.scrNotice ? '<span class="chip c-wn">台本が更新されました</span>' : "") + teamBadge() + '<span class="grow"></span>' + (teamOk() && !st.team ? btn("チームのプロジェクトから…", "teamPick", "", "s") : "") + (P.scriptBackup ? btn("取り込みを元に戻す", "scrUndo", "", "s") : "") + btn(HOST && st.path || st.team ? "取り込む" : "取り込む…", "scrImport", "", S.scrNotice ? "pri" : "") + '</div><div class="row" style="flex:none;gap:6px;padding:8px 16px;border-bottom:1px solid var(--dv)"><span class="seg">' + seg2.map(function(x) {
       return btn(x[1] + (x[2] !== "" ? " " + x[2] : ""), "scrFilter", x[0], "s" + (f === x[0] ? " on" : ""));
     }).join("") + '</span></div><div class="srh"><div>番号</div><div>時間</div><div>図画・音楽</div><div>映像</div><div>内容</div><div>クリップ</div></div><div class="scroll">' + body + "</div></div>";
   };
@@ -26321,8 +26453,8 @@ function init$9() {
         skip2[c.id] = 1;
       });
       if (e.altKey) {
-        var moved = JSON.parse(JSON.stringify(L)), base = JSON.parse(d.base), re = {};
-        P.clips = base;
+        var moved = JSON.parse(JSON.stringify(L)), base2 = JSON.parse(d.base), re = {};
+        P.clips = base2;
         moved.forEach(function(o) {
           o.id = uid("c");
           if (o.link) {
@@ -26458,8 +26590,8 @@ function delEnv(c, i) {
   resync();
 }
 function group(c, alone) {
-  var base = S.sel.indexOf(c.id) >= 0 && S.sel.length > 1 ? S.sel.map(C).filter(Boolean) : [c], out = [];
-  base.forEach(function(x) {
+  var base2 = S.sel.indexOf(c.id) >= 0 && S.sel.length > 1 ? S.sel.map(C).filter(Boolean) : [c], out = [];
+  base2.forEach(function(x) {
     [x].concat(alone ? [] : linked(x)).forEach(function(y) {
       if (out.indexOf(y) < 0 && !locked(y)) out.push(y);
     });
@@ -30095,10 +30227,10 @@ init$q();
 init$9();
 init$6();
 init$s();
-init$E();
-init$w();
-init$C();
 init$D();
+init$w();
+init$E();
+init$C();
 init$k();
 init$A();
 init$B();

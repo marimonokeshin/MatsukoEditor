@@ -1,6 +1,7 @@
 // @ts-nocheck
 // 台本ページ（M4）：取り込んだ台本（控え）を、シーンごとに行で並べる。
 // 行ごとに紐づいたクリップを出し、「未配置の行」「更新された行」「台本で削除された行（孤立したクリップ）」で絞り込める。
+import { teamBadge, teamOk, teamWatch } from '../teamScript';
 import { C, M, P, T, cEnd } from '../project';
 import { S } from '../state';
 import { A, btn, h, tc } from '../util';
@@ -20,7 +21,8 @@ export function init() {
 R.script = function () {
   if (!P.script) return '<div class="pc" style="align-items:center;justify-content:center;background:var(--bg1);text-align:center;gap:14px">' +
     '<div style="font-size:16px;font-weight:500">台本がまだありません</div>' +
-    '<div>' + btn('台本の連携ファイルを読み込む…', 'scrPick', '', 'pri') + '</div></div>';
+    '<div class="row" style="gap:8px;justify-content:center">' + btn('台本の連携ファイルを読み込む…', 'scrPick', '', 'pri') + (teamOk() ? btn('チームのプロジェクトから取り込む…', 'teamPick', '', 'sec') : '') + '</div></div>';
+  teamWatch();
   var s = P.script, nn = nums(), ct = counts(), f = S.scrFilter || 'all', st = scriptSettings(), sel = S.sel.filter(function (id) { return C(id); });
   var scenes = s.scenes.slice().sort(function (a, b) { return a.order - b.order; });
   var rows = s.rows.slice().sort(function (a, b) { return a.order - b.order; });
@@ -67,7 +69,7 @@ R.script = function () {
     '<div class="row" style="height:50px;flex:none;gap:10px;padding:0 16px;border-bottom:1px solid var(--dv)">' +
       '<b style="font-size:14px">' + h(s.title || '台本') + '</b><span class="mu">書き出し #' + s.exportSeq + '　取り込み ' + h(new Date(s.importedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</span>' +
       (S.scrNotice ? '<span class="chip c-wn">台本が更新されました</span>' : '') +
-      '<span class="grow"></span>' + (P.scriptBackup ? btn('取り込みを元に戻す', 'scrUndo', '', 's') : '') + btn(HOST && st.path ? '取り込む' : '取り込む…', 'scrImport', '', S.scrNotice ? 'pri' : '') + '</div>' +
+      teamBadge() + '<span class="grow"></span>' + (teamOk() && !st.team ? btn('チームのプロジェクトから…', 'teamPick', '', 's') : '') + (P.scriptBackup ? btn('取り込みを元に戻す', 'scrUndo', '', 's') : '') + btn((HOST && st.path) || st.team ? '取り込む' : '取り込む…', 'scrImport', '', S.scrNotice ? 'pri' : '') + '</div>' +
     '<div class="row" style="flex:none;gap:6px;padding:8px 16px;border-bottom:1px solid var(--dv)"><span class="seg">' + seg.map(function (x) { return btn(x[1] + (x[2] !== '' ? ' ' + x[2] : ''), 'scrFilter', x[0], 's' + (f === x[0] ? ' on' : '')); }).join('') + '</span></div>' +
     '<div class="srh"><div>番号</div><div>時間</div><div>図画・音楽</div><div>映像</div><div>内容</div><div>クリップ</div></div>' +
     '<div class="scroll">' + body + '</div></div>';
