@@ -41,6 +41,37 @@ pub struct Rec {
     /// doing・done・fail
     pub state: String,
     pub size: u64,
+    /// ほかの保存先（クラウドの同期フォルダー・チームの共有フォルダー）への写し
+    pub copies: Vec<Copy>,
+}
+
+/// ほかの保存先への写し
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct Copy {
+    /// 保存先の ID
+    pub dest: String,
+    pub name: String,
+    pub path: String,
+    /// doing・done・fail
+    pub state: String,
+}
+
+/// ほかの保存先
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct Dest {
+    pub id: String,
+    /// 画面に出す名前（「OneDrive」「チーム：番組名」など）
+    pub name: String,
+    /// フォルダー（同期フォルダーなら、その中の「Yahibo Media」に置く）
+    pub path: String,
+    /// onedrive・gdrive・icloud・dropbox・team・folder
+    pub kind: String,
+    /// チームのプロジェクトの ID（kind が team のとき）
+    pub pid: String,
+    /// 写すかどうか
+    pub on: bool,
 }
 
 /// 設定（保存の場所）
@@ -48,6 +79,7 @@ pub struct Rec {
 #[serde(default)]
 struct Conf {
     dir: String,
+    dests: Vec<Dest>,
 }
 
 /// タブ → サイトの情報
@@ -266,6 +298,7 @@ pub(crate) fn on_download(app: &AppHandle, tab: &str, page: String, ev: Download
                 ctx,
                 state: "doing".into(),
                 size: 0,
+                copies: Vec::new(),
             };
             PENDING
                 .lock()
@@ -300,11 +333,131 @@ pub(crate) fn on_download(app: &AppHandle, tab: &str, page: String, ev: Download
             store_recs(app);
             if let Some(rec) = rec {
                 let _ = app.emit_to(WIN, "mb-dl", json!({ "rec": rec }));
+                if rec.state == "done" {
+                    start_copies(app, &rec);
+                }
             }
             true
         }
         _ => true,
     }
+}
+
+/// 同期フォルダーなら、その中の「Yahibo Media」に置く
+fn dest_root(d: &Dest) -> PathBuf {
+    let p = PathBuf::from(&d.path);
+    if matches!(
+        d.kind.as_str(),
+        "onedrive" | "gdrive" | "icloud" | "dropbox"
+    ) {
+        p.join("Yahibo Media")
+    } else {
+        p
+    }
+}
+
+/// 写す先のフォルダー：<保存先>/<サイトの名前>
+fn copy_dir(d: &Dest, ctx: &Value) -> PathBuf {
+    let site = ctx
+        .get("name")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .map(clean_name)
+        .unwrap_or_else(|| "その他".into());
+    dest_root(d).join(site)
+}
+
+/// 写しの横に置く、素材の元の記録（ほかの PC・Matsuko Editor が読む）
+pub fn meta_json(rec: &Rec) -> Value {
+    json!({
+        "v": 1,
+        "app": "Yahibo Media Browser",
+        "name": rec.name,
+        "url": rec.url,
+        "page": rec.page,
+        "at": rec.at,
+        "size": rec.size,
+        "site": rec.ctx,
+    })
+}
+
+/// 記録のファイルの名前：<ファイル>.ymeta.json
+pub fn meta_name(name: &str) -> String {
+    format!("{name}.ymeta.json")
+}
+
+/// 1 つの保存先へ写す（ファイルと記録）
+fn copy_one(src: &Path, d: &Dest, rec: &Rec) -> Result<PathBuf, String> {
+    let dir = copy_dir(d, &rec.ctx);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let to = unique(&dir, &rec.name);
+    let name = to
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    // 書きかけのファイルを同期させないよう、~$ の名前で写してから名前を変える
+    let tmp = dir.join(format!("~${name}.part"));
+    std::fs::copy(src, &tmp).map_err(|e| e.to_string())?;
+    if let Err(e) = std::fs::rename(&tmp, &to) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.to_string());
+    }
+    let mut m = meta_json(rec);
+    m["name"] = json!(name);
+    let _ = std::fs::write(
+        dir.join(meta_name(&name)),
+        serde_json::to_string_pretty(&m).unwrap_or_default(),
+    );
+    Ok(to)
+}
+
+fn set_copies(app: &AppHandle, id: &str, cps: Vec<Copy>) {
+    let r = with_recs(app, |v| {
+        let r = v.iter_mut().find(|r| r.id == id)?;
+        r.copies = cps;
+        Some(r.clone())
+    });
+    store_recs(app);
+    if let Some(r) = r {
+        let _ = app.emit_to(WIN, "mb-dl", json!({ "rec": r }));
+    }
+}
+
+/// ダウンロードが終わったら、選んである保存先へ写す（別のスレッドで）
+fn start_copies(app: &AppHandle, rec: &Rec) {
+    let dests: Vec<Dest> = read_conf(app)
+        .dests
+        .into_iter()
+        .filter(|d| d.on && Path::new(&d.path).is_absolute())
+        .collect();
+    if dests.is_empty() {
+        return;
+    }
+    let mut cps: Vec<Copy> = dests
+        .iter()
+        .map(|d| Copy {
+            dest: d.id.clone(),
+            name: d.name.clone(),
+            path: String::new(),
+            state: "doing".into(),
+        })
+        .collect();
+    set_copies(app, &rec.id, cps.clone());
+    let app = app.clone();
+    let rec = rec.clone();
+    std::thread::spawn(move || {
+        let src = PathBuf::from(&rec.path);
+        for (i, d) in dests.iter().enumerate() {
+            match copy_one(&src, d, &rec) {
+                Ok(p) => {
+                    cps[i].path = p.to_string_lossy().to_string();
+                    cps[i].state = "done".into();
+                }
+                Err(_) => cps[i].state = "fail".into(),
+            }
+            set_copies(&app, &rec.id, cps.clone());
+        }
+    });
 }
 
 /// 画面から：サイトのタブを開く（あれば、そのタブで開き直す）。x・y・w・h はページを出す場所（論理 px）
@@ -640,7 +793,60 @@ pub fn mb_conf(app: AppHandle) -> Value {
     json!({
         "dir": save_dir(&app).to_string_lossy(),
         "def": default_dir(&app).to_string_lossy(),
+        "dests": read_conf(&app).dests,
+        "found": crate::cloud::cloud_folders(),
     })
+}
+
+fn write_conf(app: &AppHandle, c: &Conf) -> Result<(), String> {
+    let p = conf_path(app)?;
+    std::fs::write(p, serde_json::to_string(c).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())
+}
+
+/// 保存先の一覧を確かめる（場所が正しいもの・ID が正しいものだけ、20 件まで）
+fn clean_dests(v: Vec<Dest>) -> Result<Vec<Dest>, String> {
+    let mut o: Vec<Dest> = Vec::new();
+    for d in v.into_iter().take(20) {
+        if !ok_id(&d.id) || o.iter().any(|x| x.id == d.id) {
+            return Err("保存先の ID が正しくありません".into());
+        }
+        if !Path::new(&d.path).is_absolute() {
+            return Err("フォルダーの場所が正しくありません".into());
+        }
+        let kind = match d.kind.as_str() {
+            "onedrive" | "gdrive" | "icloud" | "dropbox" | "team" | "folder" => d.kind.clone(),
+            _ => "folder".into(),
+        };
+        o.push(Dest {
+            name: d.name.chars().take(80).collect(),
+            pid: d.pid.chars().take(64).collect(),
+            kind,
+            ..d
+        });
+    }
+    Ok(o)
+}
+
+/// 画面から：ほかの保存先（クラウド・チームの共有フォルダー）を決める
+#[tauri::command]
+pub fn mb_set_dests(app: AppHandle, dests: Vec<Dest>) -> Result<Value, String> {
+    let mut c = read_conf(&app);
+    c.dests = clean_dests(dests)?;
+    write_conf(&app, &c)?;
+    Ok(mb_conf(app))
+}
+
+/// 画面から：写しに失敗した保存先へ、もう一度写す
+#[tauri::command]
+pub fn mb_copy_retry(app: AppHandle, id: String) -> Result<(), String> {
+    let rec =
+        with_recs(&app, |v| v.iter().find(|r| r.id == id).cloned()).ok_or("記録がありません")?;
+    if rec.state != "done" || !Path::new(&rec.path).exists() {
+        return Err("元のファイルがありません".into());
+    }
+    start_copies(&app, &rec);
+    Ok(())
 }
 
 /// 画面から：保存の場所を変える（空で初期の場所に戻す）
@@ -649,10 +855,9 @@ pub fn mb_set_dir(app: AppHandle, dir: String) -> Result<Value, String> {
     if !dir.is_empty() && !Path::new(&dir).is_absolute() {
         return Err("フォルダーの場所が正しくありません".into());
     }
-    let c = Conf { dir };
-    let p = conf_path(&app)?;
-    std::fs::write(p, serde_json::to_string(&c).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())?;
+    let mut c = read_conf(&app);
+    c.dir = dir;
+    write_conf(&app, &c)?;
     Ok(mb_conf(app))
 }
 
@@ -861,6 +1066,72 @@ mod tests {
         assert!(ok_id("t12ab"));
         assert!(!ok_id("a-b"));
         assert!(!ok_id(""));
+    }
+
+    #[test]
+    fn copies_and_dests() {
+        let d = std::env::temp_dir().join(format!("mb-copy-{}", now_ms()));
+        std::fs::create_dir_all(&d).unwrap();
+        let src = d.join("a.mp3");
+        std::fs::write(&src, b"abc").unwrap();
+        let rec = Rec {
+            id: "d1".into(),
+            name: "a.mp3".into(),
+            path: src.to_string_lossy().to_string(),
+            url: "https://x.example/a.mp3".into(),
+            ctx: json!({"name": "DOVA:SYNDROME", "site": "s1"}),
+            state: "done".into(),
+            size: 3,
+            ..Default::default()
+        };
+        let cloud = Dest {
+            id: "c1".into(),
+            path: d.join("OneDrive").to_string_lossy().to_string(),
+            kind: "onedrive".into(),
+            on: true,
+            ..Default::default()
+        };
+        let to = copy_one(&src, &cloud, &rec).unwrap();
+        assert_eq!(to, d.join("OneDrive/Yahibo Media/DOVA_SYNDROME/a.mp3"));
+        assert_eq!(std::fs::read(&to).unwrap(), b"abc");
+        let m: Value = serde_json::from_str(
+            &std::fs::read_to_string(to.with_file_name("a.mp3.ymeta.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(m["site"]["site"], "s1");
+        // 2 回目は「a (2).mp3」。書きかけのファイルは残らない
+        let to2 = copy_one(&src, &cloud, &rec).unwrap();
+        assert_eq!(to2.file_name().unwrap(), "a (2).mp3");
+        assert!(std::fs::read_dir(to.parent().unwrap()).unwrap().all(|e| !e
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with("~$")));
+        // チームのフォルダーには「Yahibo Media」を挟まない
+        let team = Dest {
+            kind: "team".into(),
+            path: d.join("Team").to_string_lossy().to_string(),
+            ..cloud.clone()
+        };
+        assert_eq!(copy_dir(&team, &json!({})), d.join("Team/その他"));
+        let _ = std::fs::remove_dir_all(&d);
+        // 保存先の確かめ
+        assert!(clean_dests(vec![Dest {
+            id: "a-b".into(),
+            ..cloud.clone()
+        }])
+        .is_err());
+        assert!(clean_dests(vec![Dest {
+            path: "rel/dir".into(),
+            ..cloud.clone()
+        }])
+        .is_err());
+        let ok = clean_dests(vec![Dest {
+            kind: "evil".into(),
+            ..cloud.clone()
+        }])
+        .unwrap();
+        assert_eq!(ok[0].kind, "folder");
     }
 
     #[test]

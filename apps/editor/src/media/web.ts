@@ -328,6 +328,9 @@ function dlg() {
     return sheet('サイトを削除', '<p>「' + h(s ? s.name : '') + '」を' + (st.view === 'mine' ? '自分の一覧' : 'プロジェクトの一覧') + 'から削除します。</p>' + (st.err ? '<p class="er">' + h(st.err) + '</p>' : ''),
       btn('close', null, 'キャンセル') + '<button class="btn dngp" data-a="delOk"' + (st.busy ? ' disabled' : '') + '>削除する</button>');
   }
+  if (st.dlg === 'destTeam') {
+    return sheet('チームの共有フォルダー', '<ul class="cps">' + st.projects.map((p) => '<li><span class="grow"><b>' + h(p.name) + '</b></span>' + btn('destTeamPick', p.id, 'フォルダーを選ぶ…', 'sm') + '</li>').join('') + '</ul>', btn('close', null, 'キャンセル'));
+  }
   if (st.dlg === 'menu') {
     const t = me(), a = st.acct || {};
     return '<div class="shade clear" data-a="shade"><div class="menu" role="menu"><div class="mh"><b>' + h(a.name || (t && t.name) || '') + '</b><span class="mu">' + h(a.email || (t && t.email) || '') + '</span></div>' +
@@ -415,12 +418,39 @@ function webView(t) {
     ib('pane', null, 'pane', st.pane ? 'パネルを閉じる' : 'パネルを開く', st.pane ? 'on' : '') + '</div>';
   return '<main class="web">' + bar + '<div class="wvw">' + (t.url ? '<div class="wv" id="wv"></div>' : startPage(t)) + (st.pane && t.url ? webPane(t, s) : '') + '</div></main>';
 }
+const CLOUD_NAMES = { onedrive: 'OneDrive', gdrive: 'Google ドライブ', icloud: 'iCloud Drive', dropbox: 'Dropbox' };
+/** ほかの保存先の一覧：見つけた同期フォルダー（選んでいなくても出す）＋選んだフォルダー */
+function destRows() {
+  const D = st.conf.dests || [], F = st.conf.found || [];
+  const rows = F.map((f) => { const d = D.find((x) => x.path === f.path); return { key: 'f:' + f.path, d, name: f.name || CLOUD_NAMES[f.service] || f.service, path: f.path, kind: f.service, found: true }; });
+  D.forEach((d) => { if (!F.some((f) => f.path === d.path)) rows.push({ key: 'd:' + d.id, d, name: d.name, path: d.path, kind: d.kind, found: false }); });
+  return rows;
+}
+function copyTags(r) {
+  return (r.copies || []).map((c) => {
+    const cls = c.state === 'fail' ? 'tag warn' : c.state === 'doing' ? 'tag' : 'tag ok';
+    return '<span class="' + cls + '" title="' + h(c.path || c.name) + '">' + h(c.name) + (c.state === 'doing' ? '：保存中' : c.state === 'fail' ? '：失敗' : '') + '</span>';
+  }).join('') + ((r.copies || []).some((c) => c.state === 'fail') ? ib('copyRetry', r.id, 'reload', 'もう一度保存') : '');
+}
+function destList(short) {
+  const R = destRows();
+  const li = R.map((x) => {
+    const on = !!(x.d && x.d.on);
+    return '<li><label class="dck"><input type="checkbox" data-in="dest" value="' + h(x.key) + '"' + (on ? ' checked' : '') + '><span class="dnm"><b>' + h(x.name) + '</b>' + (short ? '' : '<span class="mu">' + h(x.d && x.kind !== 'team' && x.kind !== 'folder' ? x.path + (x.path.includes('\\') ? '\\' : '/') + 'Yahibo Media' : x.path) + '</span>') + '</span></label>' +
+      (!x.found && x.d ? ib('destDel', x.d.id, 'x', '保存先を削除') : '') + '</li>';
+  }).join('');
+  return '<ul class="cps dests">' + (li || '<li class="mu">同期フォルダーは見つかりませんでした</li>') + '</ul>' +
+    (short ? '' : '<div class="row">' + btn('destAdd', null, 'フォルダーを追加…', 'sm') + (st.projects.length ? btn('destTeam', null, 'チームの共有フォルダー…', 'sm') : '') + '</div>');
+}
+async function saveDests(L) {
+  try { st.conf = await call('mb_set_dests', { dests: L }); } catch (e) { toast(String(e)); }
+  draw();
+}
 function dlRow(r, short) {
   const c = r.ctx || {}, stt = r.state === 'doing' ? '<span class="mu">ダウンロード中…</span>' : r.state === 'fail' ? '<span class="tag warn">失敗</span>' : '<span class="mu">' + fmtSize(r.size) + '</span>';
   const ops = (r.state === 'done' ? ib('dlOpen', r.id, 'play', '開く') : '') + ib('dlShow', r.id, 'folder', 'フォルダーで表示') + (short ? '' : ib('dlForget', r.id, 'x', '記録を削除'));
-  return short
-    ? '<li><span class="grow"><b>' + h(r.name) + '</b>' + stt + '</span>' + ops + '</li>'
-    : '<tr><td class="c-nm"><span class="nmw"><b>' + h(r.name) + '</b><span class="mu">' + h(hostOf(r.page || r.url)) + '</span></span></td><td class="c-by">' + h(c.name || '') + '</td><td class="c-by">' + fmtAt(r.at) + '</td><td class="c-t">' + stt + '</td><td class="c-op"><span class="ops">' + ops + '</span></td></tr>';
+  if (short) return '<li><span class="grow"><b>' + h(r.name) + '</b>' + stt + (r.copies && r.copies.length ? '<span class="cpt">' + copyTags(r) + '</span>' : '') + '</span>' + ops + '</li>';
+  return '<tr><td class="c-nm"><span class="nmw"><b>' + h(r.name) + '</b><span class="mu">' + h(hostOf(r.page || r.url)) + '</span></span></td><td class="c-by">' + h(c.name || '') + '</td><td class="c-by">' + fmtAt(r.at) + '</td><td class="c-t">' + stt + '</td><td class="c-cp"><span class="cpt">' + copyTags(r) + '</span></td><td class="c-op"><span class="ops">' + ops + '</span></td></tr>';
 }
 function webPane(t, s) {
   const L = st.dls.filter((r) => r.ctx && s ? r.ctx.site === s.id && r.ctx.scope === t.scope : false).slice(0, 12);
@@ -430,13 +460,15 @@ function webPane(t, s) {
       (s.terms ? '<div class="fld"><label>利用規約</label><div class="row">' + btn('webGo', s.terms, '規約のページ', 'sm') + '</div></div>' : '') : '<div class="mu">' + h(hostOf(t.url)) + '</div>') +
     '<div class="fld"><label>ダウンロード</label>' + (L.length ? '<ul class="cps dls">' + L.map((r) => dlRow(r, true)).join('') + '</ul>' : '<div class="mu">なし</div>') + '</div>' +
     '<div class="fld"><label>保存の場所</label><div class="val mu">' + h(st.conf.dir) + '</div></div>' +
+    '<div class="fld"><label>ほかの保存先にも保存</label>' + destList(true) + '</div>' +
     '</div></aside>';
 }
 function dlView() {
   const dir = '<div class="flt"><span class="mu">保存の場所：</span><span class="val">' + h(st.conf.dir) + '</span><span class="grow"></span>' + btn('dirOpen', null, 'フォルダーを開く', 'sm') + btn('dirPick', null, '変更…', 'sm') + (st.conf.dir && st.conf.def && st.conf.dir !== st.conf.def ? btn('dirReset', null, '初期に戻す', 'sm') : '') + '</div>';
-  const body = st.dls.length ? '<table class="tbl"><thead><tr><th class="c-nm">ファイル</th><th class="c-by">素材サイト</th><th class="c-by">日時</th><th class="c-t"></th><th class="c-op"></th></tr></thead><tbody>' + st.dls.map((r) => dlRow(r, false)).join('') + '</tbody></table>'
+  const body = st.dls.length ? '<table class="tbl"><thead><tr><th class="c-nm">ファイル</th><th class="c-by">素材サイト</th><th class="c-by">日時</th><th class="c-t"></th><th class="c-cp">ほかの保存先</th><th class="c-op"></th></tr></thead><tbody>' + st.dls.map((r) => dlRow(r, false)).join('') + '</tbody></table>'
     : '<div class="empty">ダウンロードはありません</div>';
-  return '<main class="main"><div class="hd"><h1>ダウンロード</h1></div>' + dir + body + '</main>';
+  const ds = '<div class="dsec"><h2>ほかの保存先にも保存</h2>' + destList(false) + '</div>';
+  return '<main class="main"><div class="hd"><h1>ダウンロード</h1></div>' + dir + ds + body + '</main>';
 }
 async function capture(t) {
   const s = siteIn(t.scope, t.site);
@@ -479,6 +511,21 @@ function DESK_ACT() {
     dirOpen: () => call('mb_open_path', { path: st.conf.dir, reveal: false }).catch((e) => toast(String(e))),
     dirPick: async () => { const p = await call('sys_pick_folder', { title: 'ダウンロードの保存の場所' }); if (!p) return; try { st.conf = await call('mb_set_dir', { dir: p }); toast('保存の場所を変えました'); } catch (e) { toast(String(e)); } draw(); },
     dirReset: async () => { st.conf = await call('mb_set_dir', { dir: '' }); draw(); },
+    destAdd: async () => {
+      const p = await call('sys_pick_folder', { title: 'ほかの保存先' }); if (!p) return;
+      const L = (st.conf.dests || []).slice(); if (L.some((d) => d.path === p)) return toast('もう追加してあります');
+      L.push({ id: 'f' + newId(), name: String(p).split(/[\\/]/).filter(Boolean).pop() || p, path: p, kind: 'folder', pid: '', on: true }); saveDests(L);
+    },
+    destTeam: () => { st.dlg = 'destTeam'; draw(); },
+    destTeamPick: async (v) => {
+      const pr = st.projects.find((x) => x.id === v); if (!pr) return;
+      st.dlg = ''; draw();
+      const p = await call('sys_pick_folder', { title: 'チームの共有フォルダー：' + pr.name }); if (!p) return;
+      const L = (st.conf.dests || []).slice(); if (L.some((d) => d.path === p)) return toast('もう追加してあります');
+      L.push({ id: 't' + newId(), name: 'チーム：' + pr.name, path: p, kind: 'team', pid: pr.id, on: true }); saveDests(L);
+    },
+    destDel: (v) => saveDests((st.conf.dests || []).filter((d) => d.id !== v)),
+    copyRetry: (v) => call('mb_copy_retry', { id: v }).catch((e) => toast(String(e))),
     tileGo: (v, e) => {
       const el = e && e.target.closest('[data-a]'), sc = (el && el.dataset.scope) || 'me', s = siteIn(sc, v), t = cur();
       if (!s || !t) return;
@@ -608,7 +655,19 @@ document.addEventListener('input', (e) => {
   else if (k === 'fk') { const L = st.form.kinds.filter((x) => x !== el.value); if (el.checked) L.push(el.value); st.form.kinds = L; }
   else if (k === 'rec') { st.rec[el.value] = el.checked; draw(); }
   else if (k === 'fold') { st.fold = el.checked; draw(); }
+  else if (k === 'dest') destToggle(el.value, el.checked);
 });
+/** 保存先のチェック：見つけた同期フォルダーは、はじめて選んだときに保存先に足す */
+function destToggle(key, on) {
+  const L = (st.conf.dests || []).map((d) => Object.assign({}, d));
+  if (key.startsWith('d:')) { const d = L.find((x) => x.id === key.slice(2)); if (d) d.on = on; }
+  else {
+    const path = key.slice(2), f = (st.conf.found || []).find((x) => x.path === path), d = L.find((x) => x.path === path);
+    if (d) d.on = on;
+    else if (f) L.push({ id: 'c' + newId(), name: f.name || CLOUD_NAMES[f.service] || f.service, path: f.path, kind: f.service, pid: '', on });
+  }
+  saveDests(L);
+}
 document.addEventListener('submit', (e) => {
   if (e.target.id === 'sf') { e.preventDefault(); submit(); return; }
   if (e.target.dataset.f === 'wq') {

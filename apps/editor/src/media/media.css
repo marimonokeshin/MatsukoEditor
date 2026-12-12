@@ -200,3 +200,14 @@ body.desk input,body.desk textarea,body.desk .val,body.desk .dif,body.desk .uni{
 .ib.hm{color:var(--mu);text-decoration:none}
 body.desk #toast{bottom:auto;top:44px;transform:translate(-50%,-8px)}
 body.desk #toast.on{transform:translate(-50%,0)}
+.dsec{margin:0 0 16px}
+.dsec h2{font-size:12px;font-weight:600;color:var(--mu);margin:0 0 6px}
+.dsec .row{margin-top:8px}
+.dests .dck{flex:1;display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0}
+.dests .dnm{display:flex;flex-direction:column;min-width:0}
+.dests b{font-weight:500}
+.dests .mu{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.cpt{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}
+.tag.ok{color:var(--ok,#2d8a4e);border-color:currentColor}
+.tbl .c-cp{width:200px}
+@media (max-width:760px){.tbl .c-cp{display:none}}
