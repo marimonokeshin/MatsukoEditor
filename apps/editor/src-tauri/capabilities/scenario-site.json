@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "scenario-site",
+  "description": "Scenario Writer の窓で開いたサイトの画面：タイトルバーの操作だけ（アプリの命令は呼べない）",
+  "windows": ["scenario"],
+  "remote": { "urls": ["https://yahibostudio.pages.dev/*"] },
+  "permissions": [
+    "core:window:allow-is-maximized",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-internal-toggle-maximize"
+  ]
+}

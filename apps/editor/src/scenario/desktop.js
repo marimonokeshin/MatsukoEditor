@@ -2,7 +2,8 @@
    claude.ai の window.claude（db・user・room・downloads）と同じ形を、この PC の中だけで作る。
    - db：WebView の localStorage（アプリのデータのフォルダーに残る）
    - downloads：保存先を選んでファイルに書く（Rust の save_pick・save_write）
-   チームの共有（Cloudflare）は段階 S6 で足す */
+   ネットにつながっているときは、サイトの Scenario Writer に移る（docs/cloud-sync-plan.md の段階 2）。
+   「この PC のプロジェクト」を選んだとき（?local=1）は、ysw.mode を local にして、ここで動く */
 (function () {
   if (window.claude) return;
   var T = window.__TAURI_INTERNALS__;
@@ -57,7 +58,32 @@
     room: function () { return room; },
     downloads: function () { return downloads; }
   };
-  window.claude = { use: function (n) { return Promise.resolve(C[n] ? C[n]() : null); } };
-  /* 上の帯をタイトルバーと一体にする（titlebar.js） */
-  document.addEventListener('DOMContentLoaded', function () { if (window.MTB) window.MTB.init(document.querySelector('header')); });
+  /* サイトに移るか、この PC の中で動くかを決める。決まるまで画面を起動しない */
+  var SITE = 'https://yahibostudio.pages.dev/';
+  function mode(v) { try { if (v) localStorage.setItem('ysw.mode', v); return localStorage.getItem('ysw.mode') || 'site'; } catch (e) { return 'local'; } }
+  try { if (localStorage.getItem('ysw.openLocal')) { localStorage.removeItem('ysw.openLocal'); mode('local'); } } catch (e) {}
+  if (/[?&]local=1/.test(location.search)) { mode('local'); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  function toSite() { location.replace(SITE + 'scenario/'); }
+  var ready = new Promise(function (res) {
+    if (!T || mode() !== 'site' || navigator.onLine === false) return res();
+    var done = false, t = setTimeout(function () { if (!done) { done = true; res(); } }, 4000);
+    fetch(SITE + 'api/ping', { cache: 'no-store' }).then(function (r) {
+      if (done) return; done = true; clearTimeout(t);
+      if (r.ok) toSite(); else res();
+    }, function () { if (!done) { done = true; clearTimeout(t); res(); } });
+  });
+  window.claude = { use: function (n) { return ready.then(function () { return C[n] ? C[n]() : null; }); } };
+  /* 上の帯をタイトルバーと一体にする（titlebar.js）。サイトのプロジェクトに移るボタンを置く */
+  document.addEventListener('DOMContentLoaded', function () {
+    var h = document.querySelector('header');
+    if (h && T) {
+      var b = document.createElement('button'); b.type = 'button'; b.id = 'ysw-site';
+      b.title = 'サイトのプロジェクト'; b.setAttribute('aria-label', 'サイトのプロジェクト');
+      b.style.cssText = 'background:none;border:0;color:inherit;cursor:pointer;padding:0 6px;display:flex;align-items:center;opacity:.8';
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.5 4.25 4.25 0 0 0 7 18z"/></svg>';
+      b.onclick = function () { mode('site'); toSite(); };
+      h.appendChild(b);
+    }
+    if (window.MTB) window.MTB.init(h);
+  });
 })();

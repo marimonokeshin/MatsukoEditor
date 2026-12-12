@@ -275,6 +275,9 @@ pub fn start(app: &AppHandle, kind: Kind) -> Result<(), String> {
     if let Some(d) = open_dir_arg(&args) {
         *PENDING_DIR.lock().unwrap() = Some(d);
     }
+    if let Some(u) = crate::swsite::url_arg(&args) {
+        crate::swsite::set_pending(u);
+    }
     open(app, kind)
 }
 
@@ -406,6 +409,12 @@ pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
         return open_media(app);
     }
     if let Some(w) = app.get_webview_window(kind.label()) {
+        if kind == Kind::Scenario {
+            if let Some(u) = crate::swsite::take_pending().and_then(|u| tauri::Url::parse(&u).ok())
+            {
+                let _ = w.navigate(u);
+            }
+        }
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
@@ -423,13 +432,7 @@ pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
                 .clone();
             WebviewWindowBuilder::from_config(app, &cfg).map_err(|e| e.to_string())?
         }
-        Kind::Scenario => {
-            WebviewWindowBuilder::new(app, "scenario", WebviewUrl::App("scenario.html".into()))
-                .title("Scenario Writer")
-                .inner_size(1400.0, 900.0)
-                .min_inner_size(900.0, 600.0)
-                .center()
-        }
+        Kind::Scenario => crate::swsite::builder(app, crate::swsite::take_pending())?,
         Kind::Portal => {
             WebviewWindowBuilder::new(app, "portal", WebviewUrl::App("portal.html".into()))
                 .title("Yahibo Studio Portal")
@@ -463,6 +466,9 @@ pub fn second_launch(app: &AppHandle, args: Vec<String>) {
     if let Some(d) = open_dir_arg(&args) {
         *PENDING_DIR.lock().unwrap() = Some(d);
         let _ = app.emit_to("main", "open-package", ());
+    }
+    if let Some(u) = crate::swsite::url_arg(&args) {
+        crate::swsite::set_pending(u);
     }
     if let Err(e) = open(app, kind) {
         log::error!("窓を開けませんでした：{e}");
@@ -531,14 +537,39 @@ pub fn app_open_web(url: String) -> Result<(), String> {
     if !web_ok(&url) {
         return Err("開けないアドレスです".into());
     }
+    open_in_browser(&url)
+}
+
+/// Portal から：サイトの Scenario Writer（チームのプロジェクトなど）を、Scenario Writer の窓で開く
+#[tauri::command]
+pub fn app_open_scenario(app: AppHandle, url: String) -> Result<(), String> {
+    // "local"：この PC のプロジェクト（scenario.html）
+    if url == "local" {
+        if let Some(w) = app.get_webview_window("scenario") {
+            let _ = w.navigate(crate::swsite::local_url());
+        }
+        return open(&app, Kind::Scenario);
+    }
+    if !crate::swsite::url_ok(&url) {
+        return Err("開けないアドレスです".into());
+    }
+    if separate() && ME.get().is_some_and(|m| *m != Kind::Scenario) {
+        return launch(Kind::Scenario, &["--sw-url".into(), url]);
+    }
+    crate::swsite::set_pending(url);
+    open(&app, Kind::Scenario)
+}
+
+/// いつものブラウザーで開く（呼ぶ前にアドレスを確かめること）
+pub fn open_in_browser(url: &str) -> Result<(), String> {
     let r = if cfg!(target_os = "windows") {
         std::process::Command::new("rundll32")
-            .args(["url.dll,FileProtocolHandler", &url])
+            .args(["url.dll,FileProtocolHandler", url])
             .spawn()
     } else if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg(&url).spawn()
+        std::process::Command::new("open").arg(url).spawn()
     } else {
-        std::process::Command::new("xdg-open").arg(&url).spawn()
+        std::process::Command::new("xdg-open").arg(url).spawn()
     };
     r.map(|_| ())
         .map_err(|e| format!("ブラウザーを開けませんでした：{e}"))

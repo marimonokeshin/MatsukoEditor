@@ -294,7 +294,7 @@ pub fn unique(dir: &Path, name: &str) -> PathBuf {
 }
 
 /// ダウンロードのファイルの名前（ブラウザーの部品が決めた名前。なければアドレスの最後）
-fn file_name(dest: &Path, url: &Url) -> String {
+pub(crate) fn file_name(dest: &Path, url: &Url) -> String {
     let n = dest
         .file_name()
         .map(|n| n.to_string_lossy().to_string())

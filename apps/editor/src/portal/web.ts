@@ -250,7 +250,7 @@ function dialog(): string {
     if (st.desk === 'done') return card('<h2 id="dlgT">ログインしました</h2><p class="lgn-sub">デスクトップ版の Yahibo Studio Portal</p>' +
       '<div class="lgn-who"><span class="lgn-av" aria-hidden="true">' + h(nm.slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(nm) + '</b><span>' + h(id.email || '') + '</span></div></div>' +
       '<button type="button" class="b pri lgn-go" data-a="cancel">閉じる</button>');
-    return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub">デスクトップ版の Yahibo Studio Portal</p>' +
+    return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub">デスクトップ版の Yahibo Studio</p>' +
       '<div class="lgn-who"><span class="lgn-av" aria-hidden="true">' + h(nm.slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(nm) + '</b><span>' + h(id.email || '') + '</span></div></div>' +
       '<div class="lgn-code"><span>確認コード</span><b>' + h(deskCode(deskGet())) + '</b></div>' +
       '<p class="er" role="alert">' + h(st.err) + '</p>' +

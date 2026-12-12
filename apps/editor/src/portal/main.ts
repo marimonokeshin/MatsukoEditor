@@ -54,7 +54,19 @@ const CLOUD_NAME: Record<string, string> = { onedrive: 'OneDrive', gdrive: 'Goog
 function me(): Id | null {
   try { const v = JSON.parse(localStorage.getItem(AKEY) || 'null') as Id | null; return v && v.pid && v.tok ? v : null; } catch { return null; }
 }
-function setMe(v: Id | null): void { try { if (v) localStorage.setItem(AKEY, JSON.stringify(v)); else localStorage.removeItem(AKEY); } catch { /* 保存できない */ } }
+function setMe(v: Id | null): void {
+  try { if (v) localStorage.setItem(AKEY, JSON.stringify(v)); else localStorage.removeItem(AKEY); } catch { /* 保存できない */ }
+  /* Scenario Writer の窓（サイトの画面）と共有する */
+  invoke('acct_set', { v: v ? JSON.stringify(v) : null }).catch(() => {});
+}
+/* Scenario Writer の窓でログインしたとき：共有のログインを受け取る */
+async function adopt(): Promise<boolean> {
+  if (me()) return false;
+  const s = await invoke<string | null>('acct_get').catch(() => null);
+  if (!s) return false;
+  try { localStorage.setItem(AKEY, s); } catch { return false; }
+  return !!me();
+}
 async function api<T>(path: string, body?: unknown): Promise<T> {
   const id = me();
   const hd: Record<string, string> = id ? { 'x-pid': id.pid, 'x-tok': id.tok } : {};
@@ -142,7 +154,7 @@ function team(max: number): string {
     '<button class="file" data-tp="' + h(p.id) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name, 'scenario'))) + '"><span class="lg sw">S</span>' +
     '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></button>').join('') + '</div>';
 }
-const openTeam = (id: string, extra = '') => openSite('scenario/?p=' + encodeURIComponent(id) + extra);
+const openTeam = (id: string, extra = '') => invoke('app_open_scenario', { url: SITE + 'scenario/?p=' + encodeURIComponent(id) + extra }).catch((x) => alert(String(x)));
 function projDlg(): string {
   if (!st.pdlg) return '';
   const id = me(), isNew = st.pdlg === 'new';
@@ -388,7 +400,7 @@ document.addEventListener('click', (e) => {
     const x = st.recent[+(r.dataset.r || 0)];
     if (!x) return;
     if (x.app === 'editor') invoke('app_open_project', { dir: x.dir }).catch((y) => alert(String(y)));
-    else invoke('app_open', { name: 'scenario' }).catch((y) => alert(String(y)));
+    else { try { localStorage.setItem('ysw.openLocal', '1'); } catch { /* 保存できない */ } invoke('app_open_scenario', { url: 'local' }).catch((y) => alert(String(y))); }
     return;
   }
   const ab = t.closest('[data-a]') as HTMLElement | null;
@@ -464,10 +476,10 @@ document.addEventListener('keydown', (e) => {
 listen<{ p: number; done?: boolean }>('update-progress', (e) => { if (st.upd.state === 'installing') { st.upd.p = e.payload.p; render(); } }).catch(() => {});
 /* ほかの窓（Scenario Writer）が保存したら、一覧を取り直す */
 addEventListener('storage', () => loadRecent());
-addEventListener('focus', () => { loadRecent(); loadCloud(); loadTeam(); });
+addEventListener('focus', () => { loadRecent(); loadCloud(); adopt().then((n) => { if (n) { render(); loadAcct(); } loadTeam(); }); });
 
 Promise.all([invoke<{ enabled: boolean; current: string }>('update_info').catch(() => null)]).then(([info]) => {
   if (info) { st.ver = info.current; st.upd.enabled = info.enabled; }
   render(); loadRecent(); loadCloud(); check();
-  fetch(API + 'ping', { cache: 'no-store' }).then((r) => r.json().then((j) => { st.cfg = j; st.srv = r.ok && j.ok ? 'ok' : 'none'; }), () => { st.srv = 'none'; }).then(() => { st.wl = wlStart(wlSaved(), ''); render(); loadAcct(); loadTeam(); });
+  fetch(API + 'ping', { cache: 'no-store' }).then((r) => r.json().then((j) => { st.cfg = j; st.srv = r.ok && j.ok ? 'ok' : 'none'; }), () => { st.srv = 'none'; }).then(() => adopt()).then(() => { st.wl = wlStart(wlSaved(), ''); render(); loadAcct(); loadTeam(); });
 });

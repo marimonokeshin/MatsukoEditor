@@ -32,3 +32,20 @@
   - Scenario Writer：自動保存でログインが切れたら、どのページでも画面の下に「再ログイン」を出す。
 - ログインの戻り先は、Microsoft・Google とも `/auth/`。
 - まだ：本物の Google アカウントでのログインと、1 時間たったあとの自動の更新。
+
+## 段階 2 の結果（済・本物の PC ではまだ試していない）
+
+- デスクトップ版の Scenario Writer（`src-tauri/src/swsite.rs`）
+  - scenario.html（`src/scenario/desktop.js`）は、起動のときにサイトの `/api/ping` を確かめ、つながればサイトの `/scenario/` に移る。決まるまで画面は起動しない。
+  - 「この PC のプロジェクト」：サイトの画面の上の帯のボタン → `__ysw/local` への移動を Rust が止め、`scenario.html?local=1` を開く。`ysw.mode` を `local` にして覚える。雲のボタンで `site` に戻す。
+  - Portal の「最近」から、この PC のプロジェクトを開くときは `ysw.openLocal` を付けて `app_open_scenario('local')`。
+  - サイトの画面からはアプリの命令を呼ばない（遠くのページに命令を許すと、すべての命令の許可の仕組みが変わるため）。タイトルバーの操作だけ `capabilities/scenario-site.json` で許す。
+  - サイトの `/app/` への移動は、デスクトップ版の Portal を開く。ほかのサイトは、いつものブラウザーで開く。クラウドのログインの小さな窓（Microsoft・Google）だけ、アプリの中で開く。
+  - ダウンロードは「ダウンロード」のフォルダーに保存し、画面に知らせる。
+- ログインの共有
+  - 共有のファイル：OS のデータの場所の `Yahibo Studio/account.json`（pid・tok・名前・メール・方法）。
+  - Portal：ログイン・ログアウトのたびに `acct_set`。起動のとき・窓が前に出たときに、ログインしていなければ `acct_get` で受け取る。
+  - サイトの画面：読み込みのたびに、まだログインしていなくて、前に入れたもの（`ysw.desklast`）と違えば、共有のログインにして読み込み直す（前の `ysw.team` は `ysw.team.prev` に残す）。
+  - Scenario Writer の窓でログインするとき（team.js の `deskLogin`）：Portal と同じく、いつものブラウザーで `/app/?desk=` を開き、確認コードを出して `/api/desk` を待つ。受け取ったら `__ysw/acct?d=` で Portal と共有する。
+- Portal のチームのプロジェクトは、ブラウザーではなく Scenario Writer の窓で開く（`app_open_scenario`。Windows で別のプログラムのときは `--sw-url`）。
+- 気をつけること：Google のクラウドのログインは、アプリの中の窓を断ることがある（とくに Mac）。そのときは段階 3 の受け渡しで直す。

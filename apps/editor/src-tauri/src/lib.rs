@@ -37,6 +37,7 @@ mod seg;
 mod server;
 mod settings;
 mod state;
+mod swsite;
 mod tools;
 mod track;
 mod update;
@@ -174,6 +175,9 @@ pub fn run() {
             mediabrowser::mb_take_sent,
             apps::app_open,
             apps::app_open_web,
+            apps::app_open_scenario,
+            swsite::acct_get,
+            swsite::acct_set,
             apps::app_version,
             apps::app_open_project,
             apps::app_take_project,
