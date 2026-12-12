@@ -182,8 +182,9 @@ export function openProjectFile() {
   i.click();
 }
 /** ファイル（File）から、このブラウザの新しいプロジェクトとして開く。after：開いたあと（onedrive.ts） */
-export function openProjectBlob(f, after) { loadFile(f, null, after); }
-function loadFile(f, handle, after) {
+/** quiet：確かめずに開く（チームで共有したプロジェクトを読み込み直すとき） */
+export function openProjectBlob(f, after, quiet) { loadFile(f, null, after, quiet); }
+function loadFile(f, handle, after, quiet) {
   progressShow('プロジェクトファイルを読んでいます', f.name); progressSet(null);
   unzip(f).then(function (z) {
     progressHide();
@@ -192,7 +193,8 @@ function loadFile(f, handle, after) {
       var o = JSON.parse(t); if (!o || !o.project || !o.meta || o.meta.app !== 'Matsuko Editor') throw new Error('Matsuko Editor のプロジェクトファイルではありません');
       /* このブラウザの新しいプロジェクトとして開く（今のプロジェクトは「プロジェクトを開く」の一覧に残る：webProjects.ts） */
       var nm = (o.project && o.project.name) || f.name.replace(/\.(matsuko|zip)$/i, '');
-      ask('プロジェクトを開く', '「' + f.name + '」を、このブラウザの新しいプロジェクトとして開きます。', '開く', function () { webFromFile(nm, function () { apply(o, z); if (after) after(); if (handle) { remember(handle); saveP(); } }); });
+      var go = function () { webFromFile(nm, function () { apply(o, z); if (after) after(); if (handle) { remember(handle); saveP(); } }); };
+      if (quiet) go(); else ask('プロジェクトを開く', '「' + f.name + '」を、このブラウザの新しいプロジェクトとして開きます。', '開く', go);
     });
   }).catch(function (e) { progressHide(); toast('開けませんでした：' + (e && e.message || e)); });
 }

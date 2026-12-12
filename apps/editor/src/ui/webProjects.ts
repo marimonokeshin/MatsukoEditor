@@ -107,6 +107,16 @@ export function webDelete(id) {
   });
 }
 
+/** 今のプロジェクトの ID（チームで共有したプロジェクトを読み込み直すときに、前の写しを片付けるため：onedrive.ts） */
+export function webCurId() { if (!LIB) readLib(); return LIB ? LIB.cur : ''; }
+/** 確かめずに一覧と素材を削除する（読み込み直した前の写し。今のプロジェクトは削除しない） */
+export function webDrop(id) {
+  if (!LIB) readLib();
+  var e = LIB.list.filter(function (x) { return x.id === id; })[0]; if (!e || id === LIB.cur) return;
+  LIB = removeEntry(LIB, id); writeLib();
+  try { indexedDB.deleteDatabase(e.db); } catch (x) {}
+}
+
 function when(t) {
   if (!t) return '—';
   var d = new Date(t), n = new Date(), p = function (x) { return ('0' + x).slice(-2); };
