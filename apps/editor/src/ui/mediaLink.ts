@@ -66,6 +66,8 @@ function loadGroups() {
   });
 }
 
+export function siteGroups() { return loadGroups(); }
+
 function dlg(title, body, btns, w) {
   var d = document.getElementById('dlg');
   d.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" style="width:' + (w || 520) + 'px;max-width:calc(100vw - 32px)"><h2 id="dlgT">' + h(title) + '</h2>' + body +

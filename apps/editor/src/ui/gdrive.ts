@@ -166,3 +166,36 @@ export var GD = {
   list: function () { return list(); }, readLock: readLock, putLock: putLock, delLock: delLock, delLockNow: delLockNow,
   upload: upload, download: download
 };
+
+/* ---------- 素材ブラウザ（library.ts）：Google Picker で素材を選ぶ ----------
+   drive.file の権限では、このアプリが作っていないファイル（デスクトップ版が同期フォルダーに写した素材など）は見えない。
+   Picker で選んだファイルだけが読めるようになるので、素材と、横の「名前.ymeta.json」（素材の元）を一緒に選んでもらう */
+var gapiP = null;
+function loadPicker() {
+  if (gapiP) return gapiP;
+  gapiP = new Promise(function (ok, ng) {
+    var sc = document.createElement('script'); sc.src = 'https://apis.google.com/js/api.js'; sc.async = true;
+    sc.onload = function () { window.gapi.load('picker', { callback: ok, onerror: function () { ng(new Error('Google Picker を読み込めませんでした')); } }); };
+    sc.onerror = function () { gapiP = null; ng(new Error('Google Picker を読み込めませんでした')); };
+    document.head.appendChild(sc);
+  });
+  return gapiP;
+}
+/** 選んだファイル：[{ id, name, size, mt }] */
+export function gdPick() {
+  var go = ready() ? Promise.resolve() : login();
+  return go.then(token).then(function (at) {
+    return loadPicker().then(function () {
+      var Pk = window.google.picker;
+      return new Promise(function (ok, ng) {
+        var v = new Pk.DocsView(Pk.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMode(Pk.DocsViewMode.LIST).setQuery('');
+        new Pk.PickerBuilder().setOAuthToken(at).setAppId(String(cfg.id).split('-')[0]).addView(v).enableFeature(Pk.Feature.MULTISELECT_ENABLED).setTitle('素材を選ぶ').setLocale('ja')
+          .setCallback(function (d) {
+            if (d[Pk.Response.ACTION] === Pk.Action.PICKED) ok((d[Pk.Response.DOCUMENTS] || []).map(function (x) { return { id: x[Pk.Document.ID], name: x[Pk.Document.NAME], size: +x.sizeBytes || 0, mt: +x[Pk.Document.LAST_EDITED_UTC] || 0 }; }));
+            else if (d[Pk.Response.ACTION] === Pk.Action.CANCEL) ng(new Error('cancel'));
+          }).build().setVisible(true);
+      });
+    });
+  });
+}
+export function gdText(id) { return download(id).then(function (b) { return b.text(); }); }

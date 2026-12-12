@@ -33,6 +33,7 @@ import { colorPreset } from './colorUI';
 import { RC } from './recorder';
 import { hostById } from './deco';
 import { atl, tAt, trackAtY, snapBy as atlSnap } from './audioTl';
+import { libImport, libItem } from './library';
 
 /* 画面の中のドラッグ（仮編集の並べ替え・素材をタイムラインへ）はマウス操作だけで行う。
    デスクトップ版（Windows）では OS からのファイルのドロップを受けると HTML のドラッグ＆ドロップが使えなくなるため。
@@ -42,6 +43,9 @@ export function dropInfo(e){var mid=S.dragMedia,m=mid&&M(mid);var p=bodyPos(e),r
 export function ghostAt(e){var g=document.querySelector('[data-ghost]'),i=dropInfo(e);if(!g)return;if(!i.row){g.hidden=true;S.dropT=null;return;}
   var m=i.m,len=m?(m.k==='画像'?5:(m.outP!=null?m.outP:m.d)-(m.inP||0)):4,t=i.t,sk={};
   var sb=snapBy([t,t+len],snapPts(sk));if(sb)t+=sb.d;S.dropT=t;g.hidden=false;g.style.cssText='left:'+(t*(S.pps||10))+'px;top:'+i.row.y+'px;width:'+Math.max(4,len*(S.pps||10))+'px;height:'+i.row.h+'px';}
+/* 素材ブラウザから：読み込んでから、落とした場所に置く */
+export function dropLib(e,key){var i=dropInfo(e),t=S.dropT!=null?S.dropT:i.t,row=i.row;if(!row)return;
+  libImport(key,function(m){if(!m)return;var go=function(){if(m.loading){setTimeout(go,300);return;}var a=m.k==='画像'?0:(m.inP||0),b=m.k==='画像'?5:(m.outP!=null?m.outP:m.d);if(!(b>a))return;mark();var made=placeMedia(m,row.id,t,a,b,false);if(!made.length){HIST.pop();return;}changed();};go();});}
 export function dropMedia(e){var m=M(S.dragMedia),i=dropInfo(e),g=document.querySelector('[data-ghost]');if(g)g.hidden=true;if(!m||!i.row)return;if(m.loading)return toast('読み込みが完了するまでお待ちください');
   var a=m.k==='画像'?0:(m.inP||0),b=m.k==='画像'?5:(m.outP!=null?m.outP:m.d);mark();var made=placeMedia(m,i.row.id,S.dropT!=null?S.dropT:i.t,a,b,e.ctrlKey||e.metaKey);if(!made.length){HIST.pop();return;}changed();}
 /* オーディオページ：素材を音声トラックのレーンに置く */
@@ -80,7 +84,7 @@ export function pdEnd(e,ok){var d=PD;PD=null;if(!d||!d.on)return;var f=document.
   if(ok&&d.kind==='tobin'){var bt=pdUnder(e,'[data-binid]');if(bt)moveToBin(d.id,bt.dataset.binid);}
   else if(ok&&d.kind==='cut'){var t=pdUnder(e,'[data-rc]');if(t&&t.dataset.rc!==d.id){var rc=t.getBoundingClientRect();reorderV1(d.id,t.dataset.rc,e.clientX>rc.left+rc.width/2);}}
   else if(ok&&d.kind==='media'&&pdUnder(e,'[data-atltrs]'))atlDrop(e);
-  else if(ok&&pdUnder(e,'[data-body]')){if(d.kind==='title')dropTitle(e,d.id);else if(d.kind==='mytpl')dropMyTpl(e,d.id);else if(d.kind==='shape')dropShape(e,d.id);else if(d.kind==='trans')dropTrans(e,d.id);else dropMedia(e);}
+  else if(ok&&pdUnder(e,'[data-body]')){if(d.kind==='title')dropTitle(e,d.id);else if(d.kind==='mytpl')dropMyTpl(e,d.id);else if(d.kind==='shape')dropShape(e,d.id);else if(d.kind==='trans')dropTrans(e,d.id);else if(d.kind==='lib')dropLib(e,d.id);else dropMedia(e);}
   var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;S.dropT=null;S.dropCut=null;S.dragMedia=null;atlGhostOff();}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
@@ -101,6 +105,8 @@ document.addEventListener('pointerdown',function(e){if(e.button!==0||!e.target.c
   var tl=e.target.closest('[data-a="tLook"]'),tn=!tl&&e.target.closest('[data-trn]');
   if(tl||tn){var pr=tl&&presetById(tl.dataset.v),df=tn&&transitionById(tn.dataset.trn);if(!pr&&!df)return;PD={kind:tl?'title':'trans',id:tl?pr.id:df.id,x:e.clientX,y:e.clientY,on:false,label:tl?pr.name:df.name};return;}
   /* メディアページ：素材をビンへドラッグして入れる */
+  /* 素材ブラウザ（library.ts）：読み込んでから置く */
+  var lb=!e.target.closest('button,a')&&e.target.closest('[data-lib]');if(lb){var li=libItem(lb.dataset.lib);if(li)PD={kind:'lib',id:li.key,x:e.clientX,y:e.clientY,on:false,label:li.name};return;}
   var mr=S.page==='media'&&e.target.closest('[data-a="mrow"]');if(mr){var mm0=M(mr.dataset.v);if(mm0)PD={kind:'tobin',id:mm0.id,x:e.clientX,y:e.clientY,on:false,label:mm0.n};return;}
   var r=e.target.closest('[data-rc]'),a=!r&&e.target.closest('[data-am]');if(!r&&!a)return;
   var id=r?r.dataset.rc:a.dataset.am,c=r&&C(id),mm=r?(c&&c.m&&M(c.m)):M(id);PD={kind:r?'cut':'media',id:id,x:e.clientX,y:e.clientY,on:false,label:mm?mm.n:''};});
@@ -151,7 +157,7 @@ document.addEventListener('contextmenu',function(e){
   var g=row&&gapAt(row.id,t);S.cxGap=g?{tr:row.id,a:g[0],b:g[1]}:null;S.cxAt=t;S.cxRow=row&&(row.kind==='v'||row.kind==='a')?row.id:null;
   openCx(e.clientX,e.clientY,[['すき間を詰める','gapClose','','',!g||locked({tr:row.id})],['ここに貼り付け','pasteHere','','',!S.clipboard],'-',['映像トラックを追加','addV'],['音声トラックを追加','addA']]);});
 document.addEventListener('input',function(e){var k=e.target.dataset&&e.target.dataset.in;if(!k)return;
-  if(k==='mq'){S.mq=e.target.value;draw();}else if(k==='eq'){S.eq=e.target.value;draw();}
+  if(k==='mq'){S.mq=e.target.value;draw();}else if(k==='eq'){S.eq=e.target.value;draw();}else if(k==='libq'){S.libq=e.target.value;draw();}
   else if(k==='memo'){var m=M(S.src);if(m){m.memo=e.target.value;saveP();}}else if(k==='xfile'){S.x.file=e.target.value;S.x.fileAuto=false;}
   else if(k==='zoom'){var v=+e.target.value;zoomTo(2*Math.pow(200,v/100));}
   else if(k==='cp'){setProp(e.target.dataset.cid,e.target.dataset.k,parseFloat(e.target.value));}

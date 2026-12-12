@@ -286,6 +286,8 @@ export interface Host {
   saveFile(name: string, ext: string, data: Blob): Promise<boolean>;
   /** Yahibo Media Browser のダウンロードの記録（同じ PC の、同じアプリのデータ） */
   mbDownloads(): Promise<MbRec[]>;
+  /** Media Browser のほかの保存先（クラウド・チーム）にある素材 */
+  mbLibrary(): Promise<{ dests: unknown[]; items: unknown[] }>;
   /** OS からのドラッグ：入った・動いた・離れた・落とした */
   onFileDrag(fn: (e: { type: 'over' | 'leave' | 'drop'; paths?: string[]; x?: number; y?: number }) => void): Promise<void>;
 }
@@ -449,6 +451,7 @@ const host: Host = {
     save: () => invoke('log_save'),
   },
   mbDownloads: () => invoke<MbRec[]>('mb_downloads'),
+  mbLibrary: () => invoke<{ dests: unknown[]; items: unknown[] }>('mb_library'),
   async saveFile(name, ext, data) {
     const path = await invoke<string | null>('save_pick', { name, ext });
     if (!path) return false;

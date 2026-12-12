@@ -17,12 +17,13 @@ import { decodeForImport } from './audioBuf';
 export var IMP;
 export function kindOf(f){var t=f.type||'',n=f.name.toLowerCase();if(/^video\//.test(t)||/\.(mp4|mov|m4v|webm|mkv|3gp)$/.test(n))return '映像';if(/^audio\//.test(t)||/\.(mp3|wav|m4a|m4b|aac|ogg|oga|opus|flac|aif|aiff|caf|weba)$/.test(n))return '音声';if(/^image\//.test(t)||/\.(png|jpe?g|gif|webp)$/.test(n))return '画像';return null;}
 export function nextCode(k){var pre={'映像':'V-','音声':'ア-','画像':'G-'}[k],n=P.media.filter(function(m){return m.k===k;}).length+1;return k==='音声'?['ア','イ','ウ','エ','オ'][(n-1)%5]+'-'+String.fromCharCode(66+Math.floor((n-1)/5)):pre+(n<10?'0':'')+n;}
-export function importFiles(list){var files=[].slice.call(list||[]),bad=0,added=[];
+export function importFiles(list,each,done){var files=[].slice.call(list||[]),bad=0,added=[];
   files.forEach(function(f){var k=kindOf(f);if(!k){bad++;return;}
     var m={id:uid('m'),n:f.name.replace(/\.[^.]+$/,''),k:k,d:k==='画像'?0:0,c:nextCode(k),r:'wn',sr:'—',f:f.name,size:f.size,res:'',px:-1,ho:'—',src:'読み込んだファイル',pm:'未入力',ex:'—',line:'—',rate:'未確認',file:1,url:URL.createObjectURL(f),col:['#3a4a5a','#2a3644'],loading:1,added:hm()};
-    P.media.push(m);added.push(m);IMP.total++;IDB.put('files',m.id,f);probe(m,f);});
+    if(each)each(m);P.media.push(m);added.push(m);IMP.total++;IDB.put('files',m.id,f);probe(m,f);});
   if(bad)toast(bad+'件は対応していない形式のため読み込みませんでした');
-  if(added.length){S.media=added[0].id;S.bin='all';toast(added.length+'件を読み込んでいます');saveP();draw();}}
+  if(added.length){S.media=added[0].id;S.bin='all';toast(added.length+'件を読み込んでいます');saveP();draw();}
+  if(done)done(added);}
 export function probeDone(m,ok){m.loading=0;delete m.viaEl;IMP.done++;if(IMP.done>=IMP.total){IMP.total=IMP.done=0;}if(!ok){P.media=P.media.filter(function(x){return x!==m;});IDB.del('files',m.id);toast('「'+m.f+'」はこのブラウザで再生できない形式のため、読み込めませんでした');}saveP();draw();}
 export function grabColor(src,w,hh){try{var c=document.createElement('canvas');c.width=8;c.height=8;var x=c.getContext('2d');x.drawImage(src,0,0,8,8);var d=x.getImageData(0,0,8,8).data,r=0,g=0,b=0;for(var i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];}r=Math.round(r/64);g=Math.round(g/64);b=Math.round(b/64);
   function hx(v){return ('0'+Math.max(0,Math.min(255,v)).toString(16)).slice(-2);}return ['#'+hx(r)+hx(g)+hx(b),'#'+hx(r*.72|0)+hx(g*.72|0)+hx(b*.72|0)];}catch(e){return null;}}

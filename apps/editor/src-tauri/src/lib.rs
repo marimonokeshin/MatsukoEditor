@@ -163,6 +163,7 @@ pub fn run() {
             mediabrowser::mb_set_dir,
             mediabrowser::mb_set_dests,
             mediabrowser::mb_copy_retry,
+            mediabrowser::mb_library,
             apps::app_open,
             apps::app_open_web,
             apps::app_version,

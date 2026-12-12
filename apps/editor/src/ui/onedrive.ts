@@ -18,7 +18,12 @@ import { toast } from './menus';
 import { btn, h } from './util';
 import { bytes, progressHide, progressSet, progressShow } from './progressDlg';
 import { buildProjectFile, openProjectBlob } from './projectFile';
-import { GD, gdInit } from './gdrive';
+import { GD, gdInit, gdPick, gdText } from './gdrive';
+import { LIB } from './library';
+import { importFiles } from './importWeb';
+import { draw } from './render';
+import { kindOfName } from '../core/library';
+import { credFromDownload } from '../core/credits';
 
 var AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
 var GRAPH = 'https://graph.microsoft.com/v1.0';
@@ -371,4 +376,60 @@ export function init(rerender) {
     odLogin: function (keep) { if (keep !== true) PV = 'od'; odLogin().then(function () { afterCfg(); }, function (e) { if (e && e.message !== 'cancel' && e.message !== 'popup') toast('ログインできませんでした：' + e.message); }); },
     odLogout: function () { PV = 'od'; odLogout().then(function () { afterCfg(); }); }
   });
+}
+
+/* ---------- 素材ブラウザ（library.ts）：クラウドの素材をブラウザ版に読み込む ----------
+   OneDrive：「Yahibo Media」フォルダー（デスクトップ版の Media Browser が写す場所）を 2 段まで見る。横の .ymeta.json が素材の元
+   Google ドライブ：Picker で選んだファイル（素材と .ymeta.json を一緒に選ぶ） */
+var MEDIA_DIR = 'Yahibo Media';
+function metaCred(m) { return m && typeof m === 'object' ? credFromDownload({ url: m.url, page: m.page, at: m.at, ctx: m.site }) : null; }
+function webItem(pv, x, meta, where) {
+  var c = metaCred(meta), dl = pv === 'gd' ? GD.download : odDownload;
+  return { key: pv + ':' + x.id, name: x.name, path: '', at: (meta && meta.at) || x.mt || 0, size: x.size || 0, src: c ? c.name : '', where: where, cred: c, kind: kindOfName(x.name),
+    web: function (each, done) {
+      toast('「' + x.name + '」を読み込んでいます');
+      dl(x.id).then(function (b) { importFiles([new File([b], x.name, { type: b.type || '' })], each, function (a) { if (done && a[0]) done(a[0]); }); }, function (e) { toast('読み込めませんでした：' + e.message); });
+    } };
+}
+function pair(files, readMeta, pv, where) {
+  var metas = {}, L = [];
+  files.forEach(function (x) { if (/\.ymeta\.json$/i.test(x.name)) metas[x.name.replace(/\.ymeta\.json$/i, '')] = x; else if (kindOfName(x.name) !== 'その他' && x.name.indexOf('~$') !== 0) L.push(x); });
+  return Promise.all(L.slice(0, 300).map(function (x) {
+    var mf = metas[x.name];
+    return (mf ? readMeta(mf.id).then(function (t) { try { return JSON.parse(t); } catch (e) { return null; } }, function () { return null; }) : Promise.resolve(null)).then(function (m) { return webItem(pv, x, m, where); });
+  }));
+}
+function odChildren(path) {
+  return g('/me/drive/root:/' + path.split('/').map(encodeURIComponent).join('/') + ':/children?$select=id,name,size,lastModifiedDateTime,file,folder&$top=500').then(function (r) { return r.status === 404 ? { value: [] } : jsonOrThrow(r); }).then(function (j) { return j.value || []; });
+}
+function odMedia() {
+  var all = [];
+  function walk(path, depth) {
+    return odChildren(path).then(function (v) {
+      var subs = [];
+      v.forEach(function (x) { if (x.folder) { if (depth < 2) subs.push(walk(path + '/' + x.name, depth + 1)); } else if (x.file) all.push({ id: x.id, name: x.name, size: x.size, mt: Date.parse(x.lastModifiedDateTime) || 0 }); });
+      return Promise.all(subs);
+    });
+  }
+  return walk(MEDIA_DIR, 0).then(function () { return pair(all, function (id) { return odDownload(id).then(function (b) { return b.text(); }); }, 'od', 'OneDrive'); });
+}
+/** 「OneDrive から選ぶ…」「Google ドライブから選ぶ…」 */
+export function libWeb(v) {
+  var p;
+  if (v === 'gd') {
+    if (!gdOn()) return toast('Google ドライブは、Yahibo Studio のサイトで使えます');
+    p = gdPick().then(function (files) { return pair(files, gdText, 'gd', 'Google ドライブ'); });
+  } else {
+    if (!odOn()) return toast('OneDrive は、Yahibo Studio のサイトで使えます');
+    p = (odUser() ? Promise.resolve() : odLoginRaw()).then(odMedia);
+  }
+  p.then(function (items) {
+    var pre = v === 'gd' ? 'gd:' : 'od:';
+    var keep = LIB.web.filter(function (x) { return x.key.indexOf(pre) !== 0 || v === 'gd'; });
+    var have = {}; keep.forEach(function (x) { have[x.key] = 1; });
+    LIB.web = keep.concat(items.filter(function (x) { return !have[x.key]; }));
+    S.libTab = 'cloud';
+    toast(items.length ? items.length + '件の素材があります' : '素材が見つかりませんでした');
+    draw();
+  }, function (e) { var m = String(e && e.message || e); if (m !== 'cancel' && m !== 'popup') toast(m === 'LOGIN' ? 'もう一度ログインしてください' : m); });
 }

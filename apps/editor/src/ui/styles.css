@@ -975,3 +975,20 @@ html.phone .phsh b{flex:1;font-size:16px;font-weight:700;color:var(--tx)}
 .odn b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .odn .mu{font-size:12px}
 a.b{text-decoration:none;display:inline-flex;align-items:center}
+
+/* 素材ブラウザ（library.ts） */
+.asw{flex:none;display:flex;margin:10px 12px 0}.asw .b{flex:1;min-width:0;padding:0 4px}
+.lbh{flex:none;display:flex;flex-direction:column;gap:8px;padding:8px 12px 8px;border-bottom:1px solid var(--dv)}
+.lbseg{display:flex}.lbseg .b{flex:1;padding:0 2px;min-width:0;font-size:10.5px;letter-spacing:-.03em}
+.lbd{padding:10px 14px 4px;font-size:11px;color:var(--tx3,var(--tx2));font-weight:600}
+.lbr{display:flex;align-items:center;gap:10px;padding:6px 12px;cursor:grab;border-radius:6px;margin:0 6px}
+.lbr:hover{background:var(--bg3,rgba(255,255,255,.06))}
+.lbi{flex:none;width:34px;height:34px;border-radius:6px;display:grid;place-items:center;background:#3a4a5a;color:#dfe8f2}
+.lbi.k-audioF{background:#2f6b45;color:#c8f0d4}.lbi.k-image{background:#6b5a2f;color:#f4e6c2}.lbi.k-film{background:#2f4a6b;color:#c8dcf4}
+.lbn{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.lbn b{font-weight:500;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbn .mu{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbt{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}.lbt:empty{display:none}
+.lbt .chip{font-size:10px;padding:0 6px;height:16px;line-height:16px}
+.lbe{padding:28px 16px;text-align:center}
+.lbf{flex:none;padding:8px 12px;gap:6px;border-top:1px solid var(--dv);flex-wrap:wrap}

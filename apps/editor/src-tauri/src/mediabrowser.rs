@@ -837,6 +837,91 @@ pub fn mb_set_dests(app: AppHandle, dests: Vec<Dest>) -> Result<Value, String> {
     Ok(mb_conf(app))
 }
 
+/// ライブラリの素材（ほかの保存先にある素材）
+#[derive(Clone, Debug, Default, Serialize, PartialEq)]
+pub struct LibItem {
+    pub dest: String,
+    pub kind: String,
+    pub name: String,
+    pub path: String,
+    pub size: u64,
+    /// 更新の時刻（ミリ秒）
+    pub mt: u64,
+    /// 素材の元の記録（.ymeta.json。なければ null）
+    pub meta: Value,
+}
+
+/// 素材として見るファイル（記録・書きかけ・隠しファイルは除く）
+fn lib_file(name: &str) -> bool {
+    !(name.starts_with('.')
+        || name.starts_with("~$")
+        || name.ends_with(".ymeta.json")
+        || name.ends_with(".part")
+        || name.ends_with(".tmp")
+        || name.eq_ignore_ascii_case("desktop.ini")
+        || name.eq_ignore_ascii_case("thumbs.db"))
+}
+
+/// 保存先のフォルダーの素材を集める（2 段の深さまで、1 つの保存先で 2000 件まで）
+pub fn scan_dest(d: &Dest) -> Vec<LibItem> {
+    let mut o = Vec::new();
+    let mut stack = vec![(dest_root(d), 0u8)];
+    while let Some((dir, depth)) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            if o.len() >= 2000 {
+                return o;
+            }
+            let name = e.file_name().to_string_lossy().to_string();
+            let Ok(md) = e.metadata() else { continue };
+            if md.is_dir() {
+                if depth < 2 && !name.starts_with('.') {
+                    stack.push((e.path(), depth + 1));
+                }
+                continue;
+            }
+            if !lib_file(&name) {
+                continue;
+            }
+            let meta = std::fs::read_to_string(dir.join(meta_name(&name)))
+                .ok()
+                .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                .unwrap_or(Value::Null);
+            let mt = md
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            o.push(LibItem {
+                dest: d.id.clone(),
+                kind: d.kind.clone(),
+                name,
+                path: e.path().to_string_lossy().to_string(),
+                size: md.len(),
+                mt,
+                meta,
+            });
+        }
+    }
+    o
+}
+
+/// 画面から（Matsuko Editor の素材ブラウザ）：ほかの保存先にある素材の一覧
+#[tauri::command]
+pub async fn mb_library(app: AppHandle) -> Value {
+    let dests = read_conf(&app).dests;
+    let items: Vec<LibItem> = tauri::async_runtime::spawn_blocking({
+        let dests = dests.clone();
+        move || dests.iter().flat_map(scan_dest).collect()
+    })
+    .await
+    .unwrap_or_default();
+    json!({ "dests": dests, "items": items })
+}
+
 /// 画面から：写しに失敗した保存先へ、もう一度写す
 #[tauri::command]
 pub fn mb_copy_retry(app: AppHandle, id: String) -> Result<(), String> {
@@ -1132,6 +1217,28 @@ mod tests {
         }])
         .unwrap();
         assert_eq!(ok[0].kind, "folder");
+    }
+
+    #[test]
+    fn library_scan() {
+        let d = std::env::temp_dir().join(format!("mb-lib-{}", now_ms()));
+        let site = d.join("Yahibo Media/DOVA");
+        std::fs::create_dir_all(&site).unwrap();
+        std::fs::write(site.join("a.mp3"), b"abc").unwrap();
+        std::fs::write(site.join("a.mp3.ymeta.json"), r#"{"site":{"name":"DOVA"}}"#).unwrap();
+        std::fs::write(site.join("~$b.mp3.part"), b"x").unwrap();
+        std::fs::write(site.join(".DS_Store"), b"x").unwrap();
+        let dest = Dest {
+            id: "c1".into(),
+            path: d.to_string_lossy().to_string(),
+            kind: "dropbox".into(),
+            ..Default::default()
+        };
+        let l = scan_dest(&dest);
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].name, "a.mp3");
+        assert_eq!(l[0].meta["site"]["name"], "DOVA");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
