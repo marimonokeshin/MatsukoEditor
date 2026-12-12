@@ -20,7 +20,7 @@ var DIR = 'Matsuko Editor';
 var FOLDER = 'application/vnd.google-apps.folder';
 var CHUNK = 256 * 1024 * 20; /* 5 MiB（256 KiB の倍数） */
 
-var cfg = { id: '', redir: function () { return location.origin + '/scenario/'; } };
+var cfg = { id: '', redir: function () { return location.origin + '/auth/'; } };
 var dirId = null, lockIds = {};
 
 function now() { return Math.floor(Date.now() / 1000); }
