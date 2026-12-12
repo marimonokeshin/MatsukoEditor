@@ -71,6 +71,13 @@
   - 「規約を保存」：規約のページを開いて、HTML をサーバーの `POST /api/media/terms/save` に送る（文の取り出しはサーバー）。画面の画像は「保存の場所/規約の画面/<サイト>/」に置き、写しの ID と結びつけてこの PC に覚える（localStorage の `ymb.shots`）。
   - インストーラー：Windows は「Yahibo Media Browser.exe」、Linux は `matsuko-media.desktop`。Portal のデスクトップ版のアプリの一覧に出す。
 
+#### 0.37.0 のあとの直し（MB3 の続き）
+- Windows で、サイトのタブを開くとアプリ全体が止まり、ボタンが押せなくなっていた。タブを作る命令が画面の処理（メインスレッド）を止めていたため。タブの命令を async にした。
+- 窓は、枠だけの窓（Window）に画面のウェブ（"media"）とサイトのタブを子として入れる形にした。Linux では、子のウェブを GtkFixed に入れ直して場所を決める（そうしないと縦に並んでしまう）。
+- Linux のダウンロード：WebKitGTK 2.52 では保存の場所を決める知らせ（decide-destination）が来ず、今のフォルダーに保存されていた。WebKit の download-started を直接受けて記録し、終わったあとに保存の場所へ移す。
+- 検索：新しいタブのはじめのページに検索の欄（Google・Bing・Yahoo! JAPAN・DuckDuckGo から選ぶ）と、登録した素材サイトの一覧を出す。アドレスの欄に言葉を入れても検索する。Web 版では、ホームの上に検索の欄を出し、新しいタブで開く。
+- 上の帯の右の端に、Yahibo Studio Portal へのホームのボタンを置いた。
+
 ### MB4：Matsuko Editor との連携
 - メディアのページに「素材サイト」ボタン：
   - デスクトップ版：Media Browser を開く。Media Browser でダウンロードした素材は、記録つきで、開いている Editor のメディアに入る。

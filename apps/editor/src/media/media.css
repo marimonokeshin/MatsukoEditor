@@ -180,3 +180,24 @@ body.desk input,body.desk textarea,body.desk .val,body.desk .dif,body.desk .uni{
 .dls b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dls .grow{min-width:0}
 .ops{display:inline-flex;gap:2px}
+
+/* 新しいタブのはじめのページ（検索）・Web 版の検索 */
+.start{flex:1;min-width:0;overflow:auto;display:flex;justify-content:center;background:var(--bg)}
+.stw{width:min(640px,100%);padding:12vh 16px 32px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.stlogo{width:56px;height:56px;border-radius:14px;background:var(--tx);color:var(--bg);display:grid;place-items:center;font-weight:700;font-size:26px;margin-bottom:6px}
+.sbox{width:100%;display:flex;align-items:center;gap:6px;height:44px;padding:0 6px 0 14px;border:1px solid var(--bd);border-radius:22px;background:var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.sbox:focus-within{border-color:var(--ac);box-shadow:0 0 0 3px var(--acs)}
+.sbox .sic{color:var(--mu);display:grid;place-items:center}
+.sbox input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--tx);font:inherit;font-size:15px}
+.sbox .btn{height:32px;border-radius:16px;padding:0 16px}
+.engs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.engs .fl.on{background:var(--bg2);color:var(--tx);border-color:var(--bd)}
+.tiles{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:18px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 10px;border:1px solid transparent;border-radius:10px;background:none;cursor:pointer;color:var(--tx);font:inherit;font-size:12px}
+.tile:hover{background:var(--bg1);border-color:var(--dv)}
+.tile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsrch{display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0 18px;border-bottom:1px solid var(--dv);margin-bottom:16px}
+.wsrch .sbox{max-width:640px}
+.ib.hm{color:var(--mu);text-decoration:none}
+body.desk #toast{bottom:auto;top:44px;transform:translate(-50%,-8px)}
+body.desk #toast.on{transform:translate(-50%,0)}

@@ -2578,6 +2578,7 @@ dependencies = [
  "cpal",
  "flate2",
  "fontdb",
+ "gtk",
  "hound",
  "log",
  "matsuko-audio",

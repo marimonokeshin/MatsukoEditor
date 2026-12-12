@@ -193,6 +193,27 @@ body.desk input,body.desk textarea,body.desk .val,body.desk .dif,body.desk .uni{
 .dls .grow{min-width:0}
 .ops{display:inline-flex;gap:2px}
 
+/* 新しいタブのはじめのページ（検索）・Web 版の検索 */
+.start{flex:1;min-width:0;overflow:auto;display:flex;justify-content:center;background:var(--bg)}
+.stw{width:min(640px,100%);padding:12vh 16px 32px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.stlogo{width:56px;height:56px;border-radius:14px;background:var(--tx);color:var(--bg);display:grid;place-items:center;font-weight:700;font-size:26px;margin-bottom:6px}
+.sbox{width:100%;display:flex;align-items:center;gap:6px;height:44px;padding:0 6px 0 14px;border:1px solid var(--bd);border-radius:22px;background:var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.sbox:focus-within{border-color:var(--ac);box-shadow:0 0 0 3px var(--acs)}
+.sbox .sic{color:var(--mu);display:grid;place-items:center}
+.sbox input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--tx);font:inherit;font-size:15px}
+.sbox .btn{height:32px;border-radius:16px;padding:0 16px}
+.engs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.engs .fl.on{background:var(--bg2);color:var(--tx);border-color:var(--bd)}
+.tiles{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:18px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 10px;border:1px solid transparent;border-radius:10px;background:none;cursor:pointer;color:var(--tx);font:inherit;font-size:12px}
+.tile:hover{background:var(--bg1);border-color:var(--dv)}
+.tile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsrch{display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0 18px;border-bottom:1px solid var(--dv);margin-bottom:16px}
+.wsrch .sbox{max-width:640px}
+.ib.hm{color:var(--mu);text-decoration:none}
+body.desk #toast{bottom:auto;top:44px;transform:translate(-50%,-8px)}
+body.desk #toast.on{transform:translate(-50%,0)}
+
 </style>
 </head>
 <body>
@@ -421,6 +442,12 @@ const API = DESK ? SITE + "api/" : new URL("../api/", location.href).href;
 const PORTAL = new URL("../app/", location.href).href;
 const LKEY = "ymb.sites";
 const call = (cmd, args) => T.invoke(cmd, args || {});
+const ENGINES = [
+  { id: "google", name: "Google", url: "https://www.google.com/search?q=" },
+  { id: "bing", name: "Bing", url: "https://www.bing.com/search?q=" },
+  { id: "yahoo", name: "Yahoo! JAPAN", url: "https://search.yahoo.co.jp/search?p=" },
+  { id: "duck", name: "DuckDuckGo", url: "https://duckduckgo.com/?q=" }
+];
 const EDIT_ROLES = ["管理者", "企画担当"];
 const st = {
   view: "mine",
@@ -671,7 +698,8 @@ const I = {
   reload: '<path d="M15.5 10a5.5 5.5 0 1 1-1.6-3.9M16 3.5v3.5h-3.5"/>',
   down: '<path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12"/>',
   folder: '<path d="M3 5.5h5l1.5 2H17v8H3z"/>',
-  play: '<path d="M7 5v10l8-5z"/>'
+  play: '<path d="M7 5v10l8-5z"/>',
+  house: '<path d="M3 9l7-6 7 6v8H12v-5H8v5H3z"/>'
 };
 const svg = (k) => '<svg viewBox="0 0 20 20" aria-hidden="true">' + I[k] + "</svg>";
 const ib = (a, v, k, name, cls) => '<button class="ib' + (cls ? " " + cls : "") + '" data-a="' + a + '"' + (v != null ? ' data-v="' + h(v) + '"' : "") + ' title="' + name + '" aria-label="' + name + '">' + svg(k) + "</button>";
@@ -688,7 +716,8 @@ function tabs() {
     const s = siteIn(t2.scope, t2.site);
     return tb(t2.id, (s ? s.name : "規約") + (t2.a ? "：規約の比較" : "：規約の写し"), true);
   }).join("");
-  return '<header class="tabs" id="bar"><span class="logo" aria-hidden="true"></span><div class="tbs">' + tb("home", "ホーム", false) + more + "</div>" + (DESK ? ib("newTab", null, "plus", "新しいタブ", "nt") : "") + '<span class="grow"></span>' + acct + "</header>";
+  const portal = DESK ? ib("portal", null, "house", "Yahibo Studio Portal", "hm") : '<a class="ib hm" href="' + PORTAL + '" title="Yahibo Studio Portal" aria-label="Yahibo Studio Portal">' + svg("house") + "</a>";
+  return '<header class="tabs" id="bar"><span class="logo" aria-hidden="true"></span><div class="tbs">' + tb("home", "ホーム", false) + more + "</div>" + (DESK ? ib("newTab", null, "plus", "新しいタブ", "nt") : "") + '<span class="grow"></span>' + acct + portal + "</header>";
 }
 function siteIn(sc, id) {
   return (sc === "me" ? st.mine : st.team[sc] || []).find((x) => x.id === id) || null;
@@ -718,7 +747,8 @@ function main() {
   const p = proj(), ed = canEdit();
   const title = st.view === "mine" ? "素材サイト" : p && p.name || "プロジェクト";
   const flt = '<div class="flt" role="group" aria-label="種類で絞り込む">' + [{ id: "all", label: "すべて" }].concat(KINDS).map((k) => '<button class="fl' + (st.kind === k.id ? " on" : "") + '" data-a="kind" data-v="' + k.id + '">' + k.label + "</button>").join("") + '<span class="grow"></span><label class="srch">' + svg("srch") + '<input data-in="q" type="search" placeholder="検索" aria-label="検索" value="' + h(st.q) + '"></label></div>';
-  return '<main class="main"><div class="hd"><h1>' + h(title) + "</h1>" + (st.view !== "mine" ? '<span class="mu">プロジェクトの素材サイト</span>' : "") + '<span class="grow"></span>' + (ed ? btn("rec", null, "おすすめから追加", "hide-s") + btn("add", null, svg("plus") + "<span>サイトを追加</span>", "pri") : "") + "</div>" + flt + (st.err ? '<p class="er">' + h(st.err) + "</p>" : "") + (st.loading ? '<div class="empty">読み込んでいます…</div>' : table()) + "</main>";
+  const web = DESK ? "" : '<div class="wsrch">' + searchBox("wq", "Web を検索、またはアドレスを入力") + "</div>";
+  return '<main class="main">' + web + '<div class="hd"><h1>' + h(title) + "</h1>" + (st.view !== "mine" ? '<span class="mu">プロジェクトの素材サイト</span>' : "") + '<span class="grow"></span>' + (ed ? btn("rec", null, "おすすめから追加", "hide-s") + btn("add", null, svg("plus") + "<span>サイトを追加</span>", "pri") : "") + "</div>" + flt + (st.err ? '<p class="er">' + h(st.err) + "</p>" : "") + (st.loading ? '<div class="empty">読み込んでいます…</div>' : table()) + "</main>";
 }
 function panel() {
   const s = list().find((x) => x.id === st.sel);
@@ -826,6 +856,25 @@ function draw() {
   const f = document.querySelector(".sheet input:not([type=checkbox]),.sheet button.pri:not([disabled])");
   if (f && st.dlg && st.dlg !== "menu" && !document.querySelector(".sheet :focus")) f.focus();
 }
+function engine() {
+  const id = ls("ymb.engine");
+  return ENGINES.find((e) => e.id === id) || ENGINES[0];
+}
+function toUrl(q, site) {
+  q = (q || "").trim();
+  if (!q) return "";
+  if (/^https?:\/\//i.test(q)) return q;
+  if (!/\s/.test(q) && /^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(q)) return "https://" + q;
+  return engine().url + encodeURIComponent(q);
+}
+function searchBox(id, ph, val) {
+  return '<form class="sbox" data-f="' + id + '"><span class="sic">' + svg("srch") + '</span><input data-in="' + id + '" value="' + h("") + '" placeholder="' + h(ph) + '" aria-label="' + h(ph) + '" spellcheck="false" autocomplete="off"><button class="btn pri" type="submit">検索</button></form><div class="engs" role="group" aria-label="検索エンジン">' + ENGINES.map((e) => '<button class="fl' + (engine().id === e.id ? " on" : "") + '" data-a="engine" data-v="' + e.id + '">' + h(e.name) + "</button>").join("") + "</div>";
+}
+function startPage(t) {
+  const L = st.mine.concat(st.projects.reduce((a, p) => a.concat((st.team[p.id] || []).map((x) => Object.assign({ scope: p.id }, x))), []));
+  const seen = {}, tiles = L.filter((s) => seen[s.url] ? false : seen[s.url] = 1).slice(0, 24);
+  return '<div class="start"><div class="stw"><div class="stlogo" aria-hidden="true">B</div>' + searchBox("ntq", "Web を検索、またはアドレスを入力") + (tiles.length ? '<div class="tiles">' + tiles.map((s) => '<button class="tile" data-a="tileGo" data-v="' + h(s.id) + '" data-scope="' + h(s.scope || "me") + '" title="' + h(s.name) + '">' + fv(s) + "<span>" + h(s.name) + "</span></button>").join("") + "</div>" : "") + "</div></div>";
+}
 let placed = null;
 let seq = 0;
 const newId = () => "w" + Date.now().toString(36) + (seq++).toString(36);
@@ -887,7 +936,7 @@ function redraw() {
   if (!typing()) draw();
 }
 function openWeb(url, sc, site, cap) {
-  const t = { id: newId(), web: true, url, title: "", loading: true, scope: sc || "me", site: site || "", made: false, cap: !!cap };
+  const t = { id: newId(), web: true, url, title: "", loading: !!url, scope: sc || "me", site: site || "", made: false, cap: !!cap };
   st.tabsList.push(t);
   st.tab = t.id;
   draw();
@@ -928,7 +977,7 @@ function webView(t) {
   const s = t.site ? siteIn(t.scope, t.site) : null;
   const canTerms = s && s.terms && logged() && canEditScope(t.scope);
   const bar = '<div class="wbar">' + ib("go", "back", "back", "戻る") + ib("go", "forward", "fwd", "進む") + (t.loading ? ib("go", "stop", "x", "止める") : ib("go", "reload", "reload", "再読み込み")) + '<form id="af" class="addr"><input data-in="addr" value="' + h(t.url) + '" placeholder="アドレス" aria-label="アドレス" spellcheck="false" autocomplete="off"></form>' + (canTerms ? btn("webTerms", t.id, st.saving === t.id ? "保存しています…" : "規約を保存", "sm") : "") + ib("pane", null, "pane", st.pane ? "パネルを閉じる" : "パネルを開く", st.pane ? "on" : "") + "</div>";
-  return '<main class="web">' + bar + '<div class="wvw"><div class="wv" id="wv">' + (t.url ? "" : '<div class="empty">' + svg("srch") + "</div>") + "</div>" + (st.pane ? webPane(t, s) : "") + "</div></main>";
+  return '<main class="web">' + bar + '<div class="wvw">' + (t.url ? '<div class="wv" id="wv"></div>' : startPage()) + (st.pane && t.url ? webPane(t, s) : "") + "</div></main>";
 }
 function dlRow(r, short) {
   const c = r.ctx || {}, stt = r.state === "doing" ? '<span class="mu">ダウンロード中…</span>' : r.state === "fail" ? '<span class="tag warn">失敗</span>' : '<span class="mu">' + fmtSize(r.size) + "</span>";
@@ -984,7 +1033,7 @@ function DESK_ACT() {
     },
     newTab: () => {
       openWeb("", "me", "");
-      const a = document.querySelector('[data-in="addr"]');
+      const a = document.querySelector('[data-in="ntq"]') || document.querySelector('[data-in="addr"]');
       if (a) a.focus();
     },
     go: (v) => {
@@ -1047,6 +1096,15 @@ function DESK_ACT() {
     dirReset: async () => {
       st.conf = await call("mb_set_dir", { dir: "" });
       draw();
+    },
+    tileGo: (v, e) => {
+      const el = e && e.target.closest("[data-a]"), sc = el && el.dataset.scope || "me", s = siteIn(sc, v), t = cur();
+      if (!s || !t) return;
+      t.scope = sc;
+      t.site = s.id;
+      t.url = s.url;
+      t.loading = true;
+      draw();
     }
   };
 }
@@ -1086,18 +1144,20 @@ function deskStart() {
     const i = st.dls.findIndex((x) => x.id === r.id);
     if (i >= 0) st.dls[i] = r;
     else st.dls.unshift(r);
+    st.tabsList.forEach((t) => {
+      if (t.web && t.loading && t.url && sameUrl(t.url, r.url)) t.loading = false;
+    });
     if (r.state === "done") toast("ダウンロードしました：" + r.name);
     else if (r.state === "fail") toast("ダウンロードできませんでした：" + r.name);
     redraw();
   });
   window.addEventListener("resize", place);
   document.addEventListener("submit", (e) => {
-    if (e.target.id !== "af") return;
+    if (e.target.id !== "af" && e.target.dataset.f !== "ntq") return;
     e.preventDefault();
     const t = st.tabsList.find((x) => x.id === st.tab), a = e.target.querySelector("input");
-    let u = (a.value || "").trim();
+    const u = toUrl(a.value);
     if (!t || !u) return;
-    if (!/^https?:\/\//i.test(u)) u = "https://" + u;
     a.blur();
     ACT.webGo(u);
   });
@@ -1144,6 +1204,12 @@ const ACT = {
   kind: (v) => {
     st.kind = v;
     draw();
+  },
+  engine: (v) => {
+    ls("ymb.engine", v);
+    draw();
+    const q = document.querySelector('[data-in="ntq"],[data-in="wq"]');
+    if (q) q.focus();
   },
   sel: (v) => {
     st.sel = v || "";
@@ -1303,6 +1369,12 @@ document.addEventListener("submit", (e) => {
   if (e.target.id === "sf") {
     e.preventDefault();
     submit();
+    return;
+  }
+  if (e.target.dataset.f === "wq") {
+    e.preventDefault();
+    const a = e.target.querySelector("input"), u = toUrl(a.value);
+    if (u) window.open(u, "_blank", "noopener");
   }
 });
 document.addEventListener("keydown", (e) => {

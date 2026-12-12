@@ -233,7 +233,7 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn on_download(app: &AppHandle, tab: &str, page: String, ev: DownloadEvent<'_>) -> bool {
+pub(crate) fn on_download(app: &AppHandle, tab: &str, page: String, ev: DownloadEvent<'_>) -> bool {
     match ev {
         DownloadEvent::Requested { url, destination } => {
             let dir = save_dir(app);
@@ -288,6 +288,9 @@ fn on_download(app: &AppHandle, tab: &str, page: String, ev: DownloadEvent<'_>) 
                 let r = v.iter_mut().find(|r| r.id == id)?;
                 if let Some(p) = path.filter(|p| !p.as_os_str().is_empty()) {
                     r.path = p.to_string_lossy().to_string();
+                    if let Some(n) = p.file_name() {
+                        r.name = n.to_string_lossy().to_string();
+                    }
                 }
                 let size = std::fs::metadata(&r.path).map(|m| m.len()).unwrap_or(0);
                 r.state = if success && size > 0 { "done" } else { "fail" }.into();
@@ -307,7 +310,7 @@ fn on_download(app: &AppHandle, tab: &str, page: String, ev: DownloadEvent<'_>) 
 /// 画面から：サイトのタブを開く（あれば、そのタブで開き直す）。x・y・w・h はページを出す場所（論理 px）
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub fn mb_tab_open(
+pub async fn mb_tab_open(
     app: AppHandle,
     id: String,
     url: String,
@@ -338,7 +341,8 @@ pub fn mb_tab_open(
         .ok_or("Media Browser の窓がありません")?;
     let (a1, a2, a3, a4) = (app.clone(), app.clone(), app.clone(), app.clone());
     let (i1, i2, i3, i4) = (id.clone(), id.clone(), id.clone(), id.clone());
-    let b = WebviewBuilder::new(&lb, WebviewUrl::External(u))
+    #[allow(unused_mut)]
+    let mut b = WebviewBuilder::new(&lb, WebviewUrl::External(u))
         .on_navigation(ok_url)
         .on_page_load(move |_v, p| {
             let _ = a1.emit_to(
@@ -350,28 +354,40 @@ pub fn mb_tab_open(
         .on_document_title_changed(move |_v, t| {
             let _ = a2.emit_to(WIN, "mb-title", json!({ "id": i2, "title": t }));
         })
-        .on_download(move |v, ev| {
-            let page = v.url().map(|u| u.to_string()).unwrap_or_default();
-            on_download(&a3, &i3, page, ev)
-        })
         .on_new_window(move |u, _f| {
             if ok_url(&u) {
                 let _ = a4.emit_to(WIN, "mb-newtab", json!({ "from": i4, "url": u.as_str() }));
             }
             NewWindowResponse::Deny
         });
-    win.add_child(
-        b,
-        LogicalPosition::new(x.max(0.0), y.max(0.0)),
-        LogicalSize::new(w.max(1.0), h.max(1.0)),
-    )
-    .map_err(|e| e.to_string())?;
+    // Linux では、ダウンロードを gtkhost が受ける（wry の受け方では、保存の場所を決める前の知らせが届かないため）
+    #[cfg(not(target_os = "linux"))]
+    {
+        b = b.on_download(move |v, ev| {
+            let page = v.url().map(|u| u.to_string()).unwrap_or_default();
+            on_download(&a3, &i3, page, ev)
+        });
+    }
+    #[cfg(target_os = "linux")]
+    let _ = (&a3, &i3);
+    let _v = win
+        .add_child(
+            b,
+            LogicalPosition::new(x.max(0.0), y.max(0.0)),
+            LogicalSize::new(w.max(1.0), h.max(1.0)),
+        )
+        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    {
+        gtkhost::place(&_v, x, y, w, h);
+        gtkhost::downloads(&_v, app.clone(), id);
+    }
     Ok(())
 }
 
 /// 画面から：タブのページを出す場所を変える（窓の大きさが変わったときなど）
 #[tauri::command]
-pub fn mb_tab_bounds(
+pub async fn mb_tab_bounds(
     app: AppHandle,
     id: String,
     x: f64,
@@ -380,15 +396,23 @@ pub fn mb_tab_bounds(
     h: f64,
 ) -> Result<(), String> {
     let v = app.get_webview(&label(&id)).ok_or("タブがありません")?;
-    v.set_position(LogicalPosition::new(x.max(0.0), y.max(0.0)))
-        .map_err(|e| e.to_string())?;
-    v.set_size(LogicalSize::new(w.max(1.0), h.max(1.0)))
-        .map_err(|e| e.to_string())
+    #[cfg(target_os = "linux")]
+    {
+        gtkhost::place(&v, x, y, w, h);
+        Ok(())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        v.set_position(LogicalPosition::new(x.max(0.0), y.max(0.0)))
+            .map_err(|e| e.to_string())?;
+        v.set_size(LogicalSize::new(w.max(1.0), h.max(1.0)))
+            .map_err(|e| e.to_string())
+    }
 }
 
 /// 画面から：そのタブだけを見せる（空なら、どのタブも隠す：ホーム・ダイアログを出すとき）
 #[tauri::command]
-pub fn mb_tab_show(app: AppHandle, id: String) {
+pub async fn mb_tab_show(app: AppHandle, id: String) {
     let want = label(&id);
     for (l, v) in app.webviews() {
         if l.starts_with("mbt-") {
@@ -399,7 +423,7 @@ pub fn mb_tab_show(app: AppHandle, id: String) {
 
 /// 画面から：タブを閉じる
 #[tauri::command]
-pub fn mb_tab_close(app: AppHandle, id: String) {
+pub async fn mb_tab_close(app: AppHandle, id: String) {
     if let Some(v) = app.get_webview(&label(&id)) {
         let _ = v.close();
     }
@@ -410,7 +434,7 @@ pub fn mb_tab_close(app: AppHandle, id: String) {
 
 /// 画面から：戻る・進む・再読み込み・止める
 #[tauri::command]
-pub fn mb_tab_go(app: AppHandle, id: String, act: String) -> Result<(), String> {
+pub async fn mb_tab_go(app: AppHandle, id: String, act: String) -> Result<(), String> {
     let v = app.get_webview(&label(&id)).ok_or("タブがありません")?;
     match act.as_str() {
         "back" => v.eval("history.back()"),
@@ -630,6 +654,172 @@ pub fn mb_set_dir(app: AppHandle, dir: String) -> Result<Value, String> {
     std::fs::write(p, serde_json::to_string(&c).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
     Ok(mb_conf(app))
+}
+
+/// Linux：Tauri は窓の中のウェブを、上から順に並べる箱（GtkBox）に入れるので、場所を決められない。
+/// 箱の中に好きな場所に置ける入れ物（GtkFixed）を 1 つ入れ、画面とサイトのページをそこへ移して置く
+#[cfg(target_os = "linux")]
+pub mod gtkhost {
+    use gtk::prelude::*;
+    use std::cell::RefCell;
+
+    thread_local! {
+        static HOST: RefCell<Option<gtk::Fixed>> = const { RefCell::new(None) };
+    }
+
+    /// 窓を作った直後に（メインスレッドで）呼ぶ
+    pub fn init(w: &tauri::Window) {
+        if let Ok(vbox) = w.default_vbox() {
+            let f = gtk::Fixed::new();
+            vbox.pack_start(&f, true, true, 0);
+            f.show();
+            HOST.with(|h| *h.borrow_mut() = Some(f));
+        }
+    }
+
+    thread_local! {
+        static TABS: RefCell<Vec<(webkit2gtk::WebView, String)>> = const { RefCell::new(Vec::new()) };
+        static HOOKED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// タブのウェブのダウンロードを受ける（ウェブの文脈ごとに 1 回だけつなぐ）
+    pub fn downloads(v: &tauri::Webview, app: tauri::AppHandle, tab: String) {
+        let _ = v.with_webview(move |pw| {
+            use webkit2gtk::{DownloadExt, URIRequestExt, WebContextExt, WebViewExt};
+            let wv = pw.inner();
+            TABS.with(|t| {
+                let mut t = t.borrow_mut();
+                t.retain(|(w, _)| w.parent().is_some());
+                t.push((wv.clone(), tab));
+            });
+            if HOOKED.with(|h| h.replace(true)) {
+                return;
+            }
+            let Some(ctx) = wv.context() else { return };
+            ctx.connect_download_started(move |_c, d| {
+                let tab = d.web_view().and_then(|w| {
+                    TABS.with(|t| {
+                        t.borrow()
+                            .iter()
+                            .find(|(x, _)| *x == w)
+                            .map(|(_, id)| id.clone())
+                    })
+                });
+                let Some(tab) = tab else { return };
+                let page = d
+                    .web_view()
+                    .and_then(|w| w.uri())
+                    .map(|u| u.to_string())
+                    .unwrap_or_default();
+                // 保存の場所は、ここで決める（WebKit の版によって decide-destination が来ず、
+                // 決めないと今のフォルダーに保存されるため）。名前は、応答を受けたあとに付け直す
+                let Some(url) = d.request().and_then(|r| r.uri()).map(|u| u.to_string()) else {
+                    return;
+                };
+                let Ok(u) = url.parse::<tauri::Url>() else {
+                    return;
+                };
+                let mut dest = std::path::PathBuf::new();
+                if !super::on_download(
+                    &app,
+                    &tab,
+                    page,
+                    tauri::webview::DownloadEvent::Requested {
+                        url: u.clone(),
+                        destination: &mut dest,
+                    },
+                ) {
+                    d.cancel();
+                    return;
+                }
+                d.set_destination(&dest.to_string_lossy());
+                d.connect_decide_destination(|_, _| true);
+                let failed = std::rc::Rc::new(std::cell::Cell::new(false));
+                let f1 = failed.clone();
+                d.connect_failed(move |_, _| f1.set(true));
+                let a2 = app.clone();
+                d.connect_finished(move |d| {
+                    use webkit2gtk::URIResponseExt;
+                    let mut path = d
+                        .destination()
+                        .map(|p| std::path::PathBuf::from(p.as_str()))
+                        .unwrap_or_else(|| dest.clone());
+                    let want = d
+                        .response()
+                        .and_then(|r| r.suggested_filename())
+                        .map(|n| super::clean_name(n.as_str()))
+                        .filter(|n| !n.is_empty());
+                    // 保存の場所の外（WebKit が決めた場所）にあれば移し、名前を応答のものにする
+                    if !failed.get() && path.is_file() {
+                        let dir = dest
+                            .parent()
+                            .map(|p| p.to_path_buf())
+                            .unwrap_or_else(|| super::save_dir(&a2));
+                        let name = want
+                            .or_else(|| path.file_name().map(|n| n.to_string_lossy().to_string()))
+                            .unwrap_or_else(|| "download".into());
+                        let here = path.parent() == Some(dir.as_path())
+                            && path
+                                .file_name()
+                                .map(|n| n.to_string_lossy() == name)
+                                .unwrap_or(false);
+                        if !here {
+                            let to = if path == dest
+                                && dest
+                                    .file_name()
+                                    .map(|n| n.to_string_lossy() == name)
+                                    .unwrap_or(false)
+                            {
+                                dest.clone()
+                            } else {
+                                super::unique(&dir, &name)
+                            };
+                            let moved = std::fs::rename(&path, &to).is_ok()
+                                || (std::fs::copy(&path, &to).is_ok()
+                                    && std::fs::remove_file(&path).is_ok());
+                            if moved {
+                                path = to;
+                            }
+                        }
+                    }
+                    super::on_download(
+                        &a2,
+                        "",
+                        String::new(),
+                        tauri::webview::DownloadEvent::Finished {
+                            url: u.clone(),
+                            path: Some(path),
+                            success: !failed.get(),
+                        },
+                    );
+                });
+            });
+        });
+    }
+
+    /// ウェブを入れ物へ移し、場所と大きさ（論理 px）を決める
+    pub fn place(v: &tauri::Webview, x: f64, y: f64, w: f64, h: f64) {
+        let (x, y) = (x.max(0.0).round() as i32, y.max(0.0).round() as i32);
+        let (w, h) = (w.max(1.0).round() as i32, h.max(1.0).round() as i32);
+        let _ = v.with_webview(move |pw| {
+            let widget: gtk::Widget = pw.inner().upcast();
+            HOST.with(|hc| {
+                let Some(f) = hc.borrow().clone() else { return };
+                let fw: gtk::Widget = f.clone().upcast();
+                match widget.parent() {
+                    Some(p) if p == fw => f.move_(&widget, x, y),
+                    Some(p) => {
+                        if let Ok(c) = p.downcast::<gtk::Container>() {
+                            c.remove(&widget);
+                        }
+                        f.put(&widget, x, y);
+                    }
+                    None => f.put(&widget, x, y),
+                }
+                widget.set_size_request(w, h);
+            });
+        });
+    }
 }
 
 #[cfg(test)]

@@ -338,10 +338,73 @@ fn frame<'a>(
     }
 }
 
+/// Yahibo Media Browser の窓。素材サイトのページ（子のウェブ。mediabrowser.rs）を同じ窓に重ねるので、
+/// 窓だけを作り、画面（media.html）も子のウェブ "media" として窓いっぱいに置く（窓の大きさに合わせて広がる）。
+/// WebviewWindow（窓と画面が 1 つ）に子のウェブを足すと、Linux では画面が縮んで、ページがその下に並んでしまう
+fn open_media(app: &AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_window("media") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    let b = tauri::window::WindowBuilder::new(app, "media")
+        .title("Yahibo Media Browser")
+        .inner_size(1280.0, 820.0)
+        .min_inner_size(820.0, 560.0)
+        .center();
+    #[cfg(target_os = "macos")]
+    let b = b
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(tauri::LogicalPosition::new(16.0, 15.0));
+    #[cfg(not(target_os = "macos"))]
+    let b = b.decorations(false);
+    let b = match icon(Kind::Media) {
+        Some(i) => b.icon(i).map_err(|e| e.to_string())?,
+        None => b,
+    };
+    let w = b.build().map_err(|e| e.to_string())?;
+    let scale = w.scale_factor().unwrap_or(1.0);
+    let size = w
+        .inner_size()
+        .map(|s| s.to_logical::<f64>(scale))
+        .unwrap_or(tauri::LogicalSize::new(1280.0, 820.0));
+    #[cfg(target_os = "linux")]
+    crate::mediabrowser::gtkhost::init(&w);
+    let _ui = w
+        .add_child(
+            tauri::webview::WebviewBuilder::new("media", WebviewUrl::App("media.html".into()))
+                .auto_resize(),
+            tauri::LogicalPosition::new(0.0, 0.0),
+            size,
+        )
+        .map_err(|e| e.to_string())?;
+    // Linux：画面を入れ物いっぱいに置き、窓の大きさが変わったら合わせる
+    #[cfg(target_os = "linux")]
+    {
+        crate::mediabrowser::gtkhost::place(&_ui, 0.0, 0.0, size.width, size.height);
+        let ui = _ui.clone();
+        let w2 = w.clone();
+        w.on_window_event(move |e| {
+            if let tauri::WindowEvent::Resized(s) = e {
+                let sc = w2.scale_factor().unwrap_or(1.0);
+                let l = s.to_logical::<f64>(sc);
+                crate::mediabrowser::gtkhost::place(&ui, 0.0, 0.0, l.width, l.height);
+            }
+        });
+    }
+    log::info!("media を開きました");
+    Ok(())
+}
+
 /// そのアプリの窓を開く。開いていれば前に出す。別々のアプリなら、そのプログラムを起動する
 pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
     if separate() && ME.get().is_some_and(|m| *m != kind) {
         return launch(kind, &[]);
+    }
+    if kind == Kind::Media {
+        return open_media(app);
     }
     if let Some(w) = app.get_webview_window(kind.label()) {
         let _ = w.unminimize();
@@ -375,13 +438,7 @@ pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
                 .min_inner_size(800.0, 560.0)
                 .center()
         }
-        Kind::Media => {
-            WebviewWindowBuilder::new(app, "media", WebviewUrl::App("media.html".into()))
-                .title("Yahibo Media Browser")
-                .inner_size(1280.0, 820.0)
-                .min_inner_size(820.0, 560.0)
-                .center()
-        }
+        Kind::Media => unreachable!(),
     };
     let b = frame(b);
     let b = match icon(kind) {
