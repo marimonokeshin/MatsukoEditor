@@ -64,7 +64,7 @@ function check() {
   OD.cfg = null;
   if (!/^https:$/.test(location.protocol) || window.self !== window.top) return;
   fetch(location.origin + '/api/ping', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    if (j && (j.clientId || j.googleId)) { OD.cfg = { clientId: j.clientId || '', googleId: j.googleId || '' }; gdInit(OD.cfg.googleId, redir); afterCfg(); linked(); }
+    if (j && (j.clientId || j.googleId)) { OD.cfg = { clientId: j.clientId || '', googleId: j.googleId || '' }; gdInit(OD.cfg.googleId, !!j.gcode, redir); afterCfg(); linked(); }
   }).catch(function () { });
 }
 var afterCfg = function () { };
@@ -269,6 +269,14 @@ function dlg(title, body, btns, w) {
   d.hidden = false; var b = d.querySelector('.pri'); if (b) b.focus();
 }
 function close() { document.getElementById('dlg').hidden = true; }
+/* ログインが切れたとき：その場で「再ログイン」を出し、ログインしたら続きをやり直す */
+var again = null;
+function relogin(pv, retry) {
+  PV = pv; again = retry || null;
+  var u = B().user() || {};
+  dlg(J(NM()) + 'のログインが切れました', u.email ? '<p class="mu">' + h(u.name ? u.name + '（' + u.email + '）' : u.email) + '</p>' : '', btn('キャンセル', 'dlgNo', '', 'sec') + btn('再ログイン', 'odRelogin', pv, 'pri'), 420);
+}
+export function isLoginErr(e) { return String(e && e.message || e) === 'LOGIN'; }
 function who(o) { return (o.user || '') + (o.host ? '（' + o.host + '）' : ''); }
 
 /** OneDrive に保存（asNew：別の名前で保存） */
@@ -291,7 +299,7 @@ export function odSave(asNew, force, nameIn) {
       progressHide(); var m = String(e && e.message || e);
       if (m === 'CHANGED') changedDlg();
       else if (m === 'EXISTS') existsDlg(name);
-      else if (m === 'LOGIN') toast('もう一度 ' + J(b.name) + 'にログインしてください');
+      else if (m === 'LOGIN') relogin(b.id, function () { odSave(asNew, force, nameIn); });
       else toast('保存できませんでした：' + m);
     });
   });
@@ -312,7 +320,7 @@ export function odOpen() {
   return needLogin(function () {
     dlg(J(NM()) + 'から開く', '<p class="mu">読み込み中…</p>', btn('閉じる', 'dlgNo', '', 'sec'), 560);
     var b = B();
-    b.list().then(function (L) { L.forEach(function (x) { if (x.lockedBy === undefined) x.lockedBy = other(x.lock, b); }); L.sort(function (x, y) { return y.mt - x.mt; }); OD.files = L; listDlg(); }).catch(function (e) { OD.files = []; listDlg(String(e && e.message || e)); });
+    b.list().then(function (L) { L.forEach(function (x) { if (x.lockedBy === undefined) x.lockedBy = other(x.lock, b); }); L.sort(function (x, y) { return y.mt - x.mt; }); OD.files = L; listDlg(); }).catch(function (e) { if (isLoginErr(e)) { relogin(b.id, odOpen); return; } OD.files = []; listDlg(String(e && e.message || e)); });
   });
 }
 function listDlg(err) {
@@ -337,14 +345,14 @@ function openItem(i) {
       if (x.lockedBy) toast(who(x.lockedBy) + ' が編集中のため、読み取り専用で開きました');
       else take(x.name);
     });
-  }).catch(function (e) { progressHide(); toast('開けませんでした：' + (e && e.message || e)); });
+  }).catch(function (e) { progressHide(); if (isLoginErr(e)) relogin(b.id, function () { openItem(i); }); else toast('開けませんでした：' + (e && e.message || e)); });
 }
 
 /** 環境設定の「クラウド」（ブラウザ版） */
 export function odPrefs(prefRow) {
   function row(b, pre) {
     var u = b.user();
-    return prefRow(b.name, '<span class="row" style="gap:10px;flex-wrap:wrap;justify-content:flex-end">' + (u ? '<span class="t2">' + h(u.name || u.email) + '</span>' + btn('ログインの解除', pre + 'Logout', '', 's') : '<span class="mu">ログインしていません</span>' + btn('ログイン', pre + 'Login', '', 's')) + '</span>');
+    return prefRow(b.name, '<span class="row" style="gap:10px;flex-wrap:wrap;justify-content:flex-end">' + (u ? '<span class="t2">' + h(u.name || u.email) + '</span>' + (b.ready() ? '' : '<span class="t-wn">切れています</span>' + btn('再ログイン', pre + 'Login', '', 's')) + btn('ログインの解除', pre + 'Logout', '', 's') : '<span class="mu">ログインしていません</span>' + btn('ログイン', pre + 'Login', '', 's')) + '</span>');
   }
   var ln = [OD.link ? 'OneDrive：' + OD.link : '', OD.glink ? 'Google ドライブ：' + OD.glink : ''].filter(Boolean).join('、');
   return '<h3>クラウド</h3>' +
@@ -375,7 +383,8 @@ export function init(rerender) {
     gdLogin: function () { PV = 'gd'; ACT.odLogin(true); },
     gdLogout: function () { PV = 'gd'; odLogout().then(function () { afterCfg(); }); },
     odLogin: function (keep) { if (keep !== true) PV = 'od'; odLogin().then(function () { afterCfg(); }, function (e) { if (e && e.message !== 'cancel' && e.message !== 'popup') toast('ログインできませんでした：' + e.message); }); },
-    odLogout: function () { PV = 'od'; odLogout().then(function () { afterCfg(); }); }
+    odLogout: function () { PV = 'od'; odLogout().then(function () { afterCfg(); }); },
+    odRelogin: function (pv) { PV = pv === 'gd' ? 'gd' : 'od'; var f = again; again = null; close(); odLogin().then(function () { afterCfg(); if (f) f(); }, function (e) { if (e && e.message !== 'cancel' && e.message !== 'popup') toast('ログインできませんでした：' + e.message); }); }
   });
 }
 
@@ -389,7 +398,7 @@ function webItem(pv, x, meta, where) {
   return { key: pv + ':' + x.id, name: x.name, path: '', at: (meta && meta.at) || x.mt || 0, size: x.size || 0, src: c ? c.name : '', where: where, cred: c, kind: kindOfName(x.name),
     web: function (each, done) {
       toast('「' + x.name + '」を読み込んでいます');
-      dl(x.id).then(function (b) { importFiles([new File([b], x.name, { type: b.type || '' })], each, function (a) { if (done && a[0]) done(a[0]); }); }, function (e) { toast('読み込めませんでした：' + e.message); });
+      dl(x.id).then(function (b) { importFiles([new File([b], x.name, { type: b.type || '' })], each, function (a) { if (done && a[0]) done(a[0]); }); }, function (e) { if (isLoginErr(e)) relogin(pv); else toast('読み込めませんでした：' + e.message); });
     } };
 }
 function pair(files, readMeta, pv, where) {
@@ -432,5 +441,5 @@ export function libWeb(v) {
     S.libTab = 'cloud';
     toast(items.length ? items.length + '件の素材があります' : '素材が見つかりませんでした');
     draw();
-  }, function (e) { var m = String(e && e.message || e); if (m !== 'cancel' && m !== 'popup') toast(m === 'LOGIN' ? 'もう一度ログインしてください' : m); });
+  }, function (e) { var m = String(e && e.message || e); if (m === 'LOGIN') relogin(v === 'gd' ? 'gd' : 'od', function () { libWeb(v); }); else if (m !== 'cancel' && m !== 'popup') toast(m); });
 }

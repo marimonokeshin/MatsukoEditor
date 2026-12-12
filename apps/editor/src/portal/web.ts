@@ -8,6 +8,7 @@ import './web.css';
 import { h, when, thumb, ICON, logo, deskCode } from './view';
 import { sortProjects, filterProjects, thumbBg, folderLink, folderService, type WebProject } from './webdata';
 import { parseLib, sorted as sortedLib } from '../core/webLib';
+import { cloudCfg, cloudExpired, cloudLogin, cloudLogout, cloudOn, cloudUser } from '../media/cloud';
 import { welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, provBtns, provName, type WStep, type Prov } from './welcome';
 
 type Page = 'home' | 'apps' | 'projects' | 'account';
@@ -183,8 +184,39 @@ function accountPage(): string {
     '<div class="sec"><h2>Yahibo アカウント</h2></div><form class="acard" data-f="name"><label class="fl">表示名<input id="an" required maxlength="80" value="' + h(a.name || id.name || '') + '"></label>' +
     '<div class="arow"><span class="grow mu">' + h(a.email) + '</span><button class="b pri"' + (st.busy ? ' disabled' : '') + '>保存</button></div></form>' +
     '<div class="sec"><h2>ログインの方法</h2></div><div class="acard">' + ids + (add.length ? '<div class="aadd">' + provBtns(add, 'link', ' を追加') + '</div>' : '') + '</div>' +
-    '<div class="sec"><h2>クラウド</h2></div><div class="acard">' + (cl.length ? cl.map((k) => '<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + h(a.cloud[k].email || '') + '</span><button class="b" data-a="uncloud" data-v="' + k + '">解除</button></div>').join('') : '<div class="mu">まだありません</div>') + '</div>' +
+    '<div class="sec"><h2>クラウド</h2></div><div class="acard">' + cloudRows(a, cl) + '</div>' +
     '<div class="sec"><span class="acts"><button class="b" data-a="logout">ログアウト</button></span></div>';
+}
+/* クラウドの行：このブラウザのログイン（ログイン・再ログイン・ログインの解除）と、アカウントへの紐づけ（解除） */
+const PV_KEY: Record<string, string> = { od: 'onedrive', gd: 'gdrive' };
+function cloudRows(a: Account, cl: string[]): string {
+  const pvs = (['od', 'gd'] as const).filter((pv) => cloudOn(pv));
+  const rows = pvs.map((pv) => {
+    const k = PV_KEY[pv], u = cloudUser(pv) as { name: string; email: string } | null, ex = !!u && cloudExpired(pv), ln = a.cloud && a.cloud[k];
+    const state = u ? h(u.email || u.name) + (ex ? '・<span class="awn">切れています</span>' : '') : ln ? h(ln.email || '') + '・ログインしていません' : 'ログインしていません';
+    const bs = (!u || ex ? '<button class="b' + (ex ? ' pri' : '') + '" data-a="cin" data-v="' + pv + '">' + (ex ? '再ログイン' : 'ログイン') + '</button>' : '') +
+      (u ? '<button class="b" data-a="cout" data-v="' + pv + '">ログインの解除</button>' : '') +
+      (ln ? '<button class="b" data-a="uncloud" data-v="' + k + '" title="Yahibo アカウントとの紐づけを解除" aria-label="Yahibo アカウントとの紐づけを解除">紐づけを解除</button>' : '');
+    return '<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + state + '</span>' + bs + '</div>';
+  });
+  // このサイトでは使えないクラウド（Dropbox など）で、紐づけだけあるもの
+  cl.filter((k) => !pvs.some((pv) => PV_KEY[pv] === k)).forEach((k) => rows.push('<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + h(a.cloud[k].email || '') + '</span><button class="b" data-a="uncloud" data-v="' + k + '">解除</button></div>'));
+  return rows.length ? rows.join('') : '<div class="mu">まだありません</div>';
+}
+function cloudIn(pv: 'od' | 'gd'): void {
+  st.msg = '';
+  cloudLogin(pv).then((u: { email?: string } | null) => {
+    const k = PV_KEY[pv];
+    st.msg = CLOUD_NAME[k] + 'にログインしました';
+    render();
+    if (u && u.email && st.acct && !(st.acct.cloud && st.acct.cloud[k] && st.acct.cloud[k].email === u.email)) {
+      api<{ account: Account }>('account', { cloud: { [k]: { email: u.email } } }).then((j) => { setAcct(j.account); render(); }, () => null);
+    }
+  }, (x: Error) => {
+    const m = String(x && x.message || x);
+    if (m === 'cancel') return;
+    st.msg = m === 'popup' ? 'ポップアップを許可してください' : 'ログインできませんでした：' + m; render();
+  });
 }
 async function loadAcct(): Promise<void> {
   if (!me().ms || st.srv !== 'ok') return;
@@ -336,7 +368,7 @@ async function start(): Promise<void> {
     st.srv = r.ok && st.cfg.ok ? 'ok' : 'none';
   } catch { st.srv = 'none'; }
   render();
-  if (st.srv === 'ok') { load(); loadAcct(); deskStart(); }
+  if (st.srv === 'ok') { load(); loadAcct(); deskStart(); cloudCfg(API).then(() => render()); }
 }
 
 function openDlg(k: 'new' | 'join' | 'folder'): void {
@@ -373,6 +405,8 @@ document.addEventListener('click', (e) => {
   else if (a === 'login') { st.dlg = 'login'; st.err = ''; st.ret = ''; render(); }
   else if (a === 'auth') goAuth(v, st.ret || location.pathname);
   else if (a === 'link') goAuth(v, location.pathname + '?acct=1', true);
+  else if (a === 'cin' && (v === 'od' || v === 'gd')) cloudIn(v);
+  else if (a === 'cout' && (v === 'od' || v === 'gd')) { cloudLogout(v); st.msg = CLOUD_NAME[PV_KEY[v]] + 'のログインを解除しました'; render(); }
   else if (a === 'unlink' || a === 'uncloud') {
     st.msg = '';
     const p = a === 'unlink' ? api<{ account: Account }>('account/unlink', { prov: v }) : api<{ account: Account }>('account', { cloud: { [v]: null } });

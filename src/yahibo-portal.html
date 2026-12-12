@@ -214,7 +214,7 @@ a.b.pri{color:#fff}
 .wl-g{flex:none}
 .aprov{margin:4px 0 0}
 .acard{background:var(--bg1);border:1px solid var(--dv);border-radius:8px;padding:12px 14px;margin-bottom:6px;display:flex;flex-direction:column;gap:8px;max-width:640px}
-.arow{display:flex;align-items:center;gap:12px;min-height:32px}.arow b{min-width:112px;font-size:13px}
+.arow{display:flex;align-items:center;gap:12px;min-height:32px;flex-wrap:wrap}.awn{color:var(--wn)}.arow b{min-width:112px;font-size:13px}
 .arow .mu,.acard .mu{color:var(--tx2);font-size:12.5px;overflow-wrap:anywhere}
 .aadd{display:flex;flex-wrap:wrap;gap:8px}.aadd .wl-ms{width:auto;padding:0 16px;margin:2px 0}
 .amsg{padding:8px 12px;border-radius:8px;background:var(--okb);font-size:12.5px;max-width:640px}
@@ -268,9 +268,9 @@ function logo(cls = "", style = "") {
 function h(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 }
-function when(ms, now = Date.now()) {
+function when(ms, now2 = Date.now()) {
   if (!ms) return "—";
-  const d = new Date(ms), n = new Date(now);
+  const d = new Date(ms), n = new Date(now2);
   const hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
   const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(n) - day(d)) / 864e5);
@@ -349,6 +349,260 @@ function parseLib(s) {
 }
 function sorted(L) {
   return L.list.slice().sort((a, b) => b.at - a.at);
+}
+const KEY = "matsuko.gd";
+const AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
+const GSCOPE = "openid email profile https://www.googleapis.com/auth/drive.file";
+const GA = { id: "", code: false, api: "/api/", redir: () => location.origin + "/auth/" };
+const now$1 = () => Math.floor(Date.now() / 1e3);
+function gaLoad() {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+function save(v) {
+  try {
+    if (v) localStorage.setItem(KEY, JSON.stringify(v));
+    else localStorage.removeItem(KEY);
+  } catch {
+  }
+}
+function rnd$2(n) {
+  const c = "abcdefghijkmnpqrstuvwxyz23456789", a = new Uint8Array(n);
+  crypto.getRandomValues(a);
+  let s = "";
+  for (let i = 0; i < n; i++) s += c[a[i] % c.length];
+  return s;
+}
+function b64u$1(buf) {
+  let s = "";
+  const b = new Uint8Array(buf);
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function gaInit(id, code, api2) {
+  GA.id = id || "";
+  GA.code = !!code;
+  if (api2) GA.api = api2;
+}
+function gaUser() {
+  const t = gaLoad();
+  return t && t.email ? { name: t.name || "", email: t.email } : null;
+}
+function gaReady() {
+  const t = gaLoad();
+  return !!(t && (t.at && t.exp - 60 > now$1() || t.rt && GA.code));
+}
+function gaState() {
+  return !gaUser() ? "none" : gaReady() ? "ok" : "expired";
+}
+function gaClear() {
+  save(null);
+}
+function popupResult(href, origin, st2) {
+  if (!href || href.indexOf(origin) !== 0) return null;
+  let u;
+  try {
+    u = new URL(href);
+  } catch {
+    return null;
+  }
+  for (const s of [u.search.replace(/^\?/, ""), u.hash.replace(/^#/, "")]) {
+    const p = new URLSearchParams(s);
+    if (p.get("state") === st2) return p;
+  }
+  return null;
+}
+function gaLogin(hint) {
+  if (!GA.id) return Promise.reject(new Error("使えません"));
+  const w = window.open("", "matsuko-gd", "width=520,height=680");
+  if (!w) return Promise.reject(new Error("popup"));
+  const st2 = "gd" + rnd$2(20), ver = rnd$2(64), code = GA.code;
+  const old = gaLoad();
+  const mail = hint || old && old.email || "";
+  const go = code ? crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver)).then((d) => b64u$1(d)) : Promise.resolve("");
+  return go.then((ch) => {
+    const p = new URLSearchParams({ client_id: GA.id, redirect_uri: GA.redir(), scope: GSCOPE, state: st2, include_granted_scopes: "true" });
+    if (code) {
+      p.set("response_type", "code");
+      p.set("access_type", "offline");
+      p.set("code_challenge", ch);
+      p.set("code_challenge_method", "S256");
+      if (!(old && old.rt)) p.set("prompt", "consent" + (mail ? "" : " select_account"));
+    } else p.set("response_type", "token");
+    if (mail) p.set("login_hint", mail);
+    else if (!p.get("prompt")) p.set("prompt", "select_account");
+    w.location.href = AUTH + "?" + p.toString();
+    return new Promise((ok, ng) => {
+      const t = setInterval(() => {
+        if (w.closed) {
+          clearInterval(t);
+          ng(new Error("cancel"));
+          return;
+        }
+        let href = "";
+        try {
+          href = w.location.href;
+        } catch {
+          return;
+        }
+        const hs = popupResult(href, location.origin, st2);
+        if (!hs) return;
+        clearInterval(t);
+        try {
+          w.close();
+        } catch {
+        }
+        if (hs.get("error")) ng(new Error(hs.get("error_description") || hs.get("error") || "error"));
+        else ok(hs);
+      }, 100);
+    });
+  }).then(async (hs) => {
+    let at = "", exp = 0, rt = "", scope = "";
+    if (code) {
+      const r = await fetch(GA.api + "gtoken", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: hs.get("code"), verifier: ver }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.access_token) throw new Error(j.desc || j.error || "ログインできませんでした");
+      at = j.access_token;
+      exp = now$1() + (+j.expires_in || 3600);
+      rt = j.refresh_token || "";
+      scope = j.scope || "";
+    } else {
+      at = hs.get("access_token") || "";
+      exp = now$1() + (+(hs.get("expires_in") || 0) || 3600);
+      scope = hs.get("scope") || "";
+    }
+    if (!/drive\.file/.test(scope)) throw new Error("Google ドライブへのアクセスが許可されていません");
+    const u = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + at } }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
+    const o = gaLoad();
+    const same = !o || !u.email || o.email === u.email;
+    save({ at, exp, rt: rt || same && o && o.rt || void 0, name: u.name || same && o && o.name || "", email: u.email || same && o && o.email || "" });
+    return gaUser();
+  });
+}
+const OD_AUTH = "https://login.microsoftonline.com/common/oauth2/v2.0/";
+const OD_SCOPE = "openid profile offline_access User.Read Files.ReadWrite";
+const KEYS = { od: "matsuko.od", gd: "matsuko.gd" };
+const CL = { cfg: null };
+const now = () => Math.floor(Date.now() / 1e3);
+function load$1(pv) {
+  try {
+    return JSON.parse(localStorage.getItem(KEYS[pv]) || "null");
+  } catch (e) {
+    return null;
+  }
+}
+function store(pv, v) {
+  try {
+    if (v) localStorage.setItem(KEYS[pv], JSON.stringify(v));
+    else localStorage.removeItem(KEYS[pv]);
+  } catch (e) {
+  }
+}
+function rnd$1(n) {
+  const c = "abcdefghijkmnpqrstuvwxyz23456789", a = new Uint8Array(n);
+  crypto.getRandomValues(a);
+  let s = "";
+  for (let i = 0; i < n; i++) s += c[a[i] % c.length];
+  return s;
+}
+function b64u(buf) {
+  let s = "";
+  const b = new Uint8Array(buf);
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+const redir = () => location.origin + "/auth/";
+async function cloudCfg(api2) {
+  if (CL.cfg !== null) return CL.cfg;
+  CL.cfg = {};
+  if (!/^https:$/.test(location.protocol) && !/^localhost$|^127\./.test(location.hostname)) return CL.cfg;
+  try {
+    const r = await fetch(api2 + "ping", { cache: "no-store" });
+    const j = r.ok ? await r.json() : {};
+    CL.cfg = { od: j.clientId || "", gd: j.googleId || "" };
+    gaInit(j.googleId || "", !!j.gcode, api2);
+    GA.redir = redir;
+  } catch (e) {
+  }
+  return CL.cfg;
+}
+const cloudOn = (pv) => !!(CL.cfg && CL.cfg[pv]);
+function cloudUser(pv) {
+  const t = load$1(pv);
+  if (pv === "od") return t && t.rt ? { name: t.name || "", email: t.email || "" } : null;
+  return gaUser();
+}
+function cloudExpired(pv) {
+  return pv === "gd" ? gaState() === "expired" : false;
+}
+function cloudLogout(pv) {
+  if (pv === "gd") {
+    gaClear();
+  } else store(pv, null);
+}
+function popup(name) {
+  const w = window.open("", name, "width=520,height=680");
+  if (!w) throw new Error("ポップアップを許可してください");
+  return w;
+}
+function wait(w, st2) {
+  return new Promise((ok, ng) => {
+    const t = setInterval(() => {
+      if (w.closed) {
+        clearInterval(t);
+        ng(new Error("cancel"));
+        return;
+      }
+      let href = "";
+      try {
+        href = w.location.href;
+      } catch (e) {
+        return;
+      }
+      if (!href || href.indexOf(location.origin) !== 0) return;
+      const hs = new URLSearchParams((w.location.hash || "").replace(/^#/, ""));
+      if (hs.get("state") !== st2) return;
+      clearInterval(t);
+      try {
+        w.close();
+      } catch (e) {
+      }
+      if (hs.get("error")) ng(new Error(hs.get("error_description") || hs.get("error")));
+      else ok(hs);
+    }, 100);
+  });
+}
+async function cloudLogin(pv) {
+  if (!cloudOn(pv)) throw new Error("使えません");
+  if (pv === "od") {
+    const w = popup("ymb-od"), ver = rnd$1(64), st2 = "od" + rnd$1(20);
+    const dg = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver));
+    const p = new URLSearchParams({ client_id: CL.cfg.od, response_type: "code", redirect_uri: redir(), response_mode: "fragment", scope: OD_SCOPE, state: st2, code_challenge: b64u(dg), code_challenge_method: "S256", prompt: "select_account" });
+    w.location.href = OD_AUTH + "authorize?" + p.toString();
+    const hs = await wait(w, st2);
+    await odToken({ grant_type: "authorization_code", code: hs.get("code"), redirect_uri: redir(), code_verifier: ver });
+    return cloudUser("od");
+  }
+  const before = (gaUser() || {}).email || "";
+  const u = await gaLogin(before);
+  if (before && u && u.email !== before) ;
+  return u;
+}
+async function odToken(p) {
+  const body = new URLSearchParams(Object.assign({ client_id: CL.cfg.od, scope: OD_SCOPE }, p));
+  const j = await fetch(OD_AUTH + "token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body }).then((r) => r.json());
+  if (!j.access_token) throw new Error(j.error_description || j.error || "token");
+  const old = load$1("od") || {};
+  let id = {};
+  try {
+    if (j.id_token) id = JSON.parse(decodeURIComponent(escape(atob(j.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))));
+  } catch (e) {
+  }
+  store("od", { at: j.access_token, rt: j.refresh_token || old.rt, exp: now() + (j.expires_in || 3600), name: id.name || old.name || "", email: id.preferred_username || old.email || "" });
+  return j.access_token;
 }
 const WKEY = "ysp.welcome";
 function wlSteps(login2, desk = false) {
@@ -551,7 +805,38 @@ function accountPage() {
   const ids = a.idents.map((i) => '<div class="arow"><b>' + h(provName(i.prov)) + '</b><span class="grow mu">' + h(i.email) + "</span>" + (a.idents.some((x) => x.prov !== i.prov) ? '<button class="b" data-a="unlink" data-v="' + h(i.prov) + '">解除</button>' : "") + "</div>").join("");
   const add = provs().filter((p) => !has(p));
   const cl = Object.keys(a.cloud || {}).filter((k) => CLOUD_NAME[k]);
-  return "<h1>アカウント</h1>" + (st.msg ? '<p class="amsg" role="status">' + h(st.msg) + "</p>" : "") + '<div class="sec"><h2>Yahibo アカウント</h2></div><form class="acard" data-f="name"><label class="fl">表示名<input id="an" required maxlength="80" value="' + h(a.name || id.name || "") + '"></label><div class="arow"><span class="grow mu">' + h(a.email) + '</span><button class="b pri"' + (st.busy ? " disabled" : "") + '>保存</button></div></form><div class="sec"><h2>ログインの方法</h2></div><div class="acard">' + ids + (add.length ? '<div class="aadd">' + provBtns(add, "link", " を追加") + "</div>" : "") + '</div><div class="sec"><h2>クラウド</h2></div><div class="acard">' + (cl.length ? cl.map((k) => '<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + h(a.cloud[k].email || "") + '</span><button class="b" data-a="uncloud" data-v="' + k + '">解除</button></div>').join("") : '<div class="mu">まだありません</div>') + '</div><div class="sec"><span class="acts"><button class="b" data-a="logout">ログアウト</button></span></div>';
+  return "<h1>アカウント</h1>" + (st.msg ? '<p class="amsg" role="status">' + h(st.msg) + "</p>" : "") + '<div class="sec"><h2>Yahibo アカウント</h2></div><form class="acard" data-f="name"><label class="fl">表示名<input id="an" required maxlength="80" value="' + h(a.name || id.name || "") + '"></label><div class="arow"><span class="grow mu">' + h(a.email) + '</span><button class="b pri"' + (st.busy ? " disabled" : "") + '>保存</button></div></form><div class="sec"><h2>ログインの方法</h2></div><div class="acard">' + ids + (add.length ? '<div class="aadd">' + provBtns(add, "link", " を追加") + "</div>" : "") + '</div><div class="sec"><h2>クラウド</h2></div><div class="acard">' + cloudRows(a, cl) + '</div><div class="sec"><span class="acts"><button class="b" data-a="logout">ログアウト</button></span></div>';
+}
+const PV_KEY = { od: "onedrive", gd: "gdrive" };
+function cloudRows(a, cl) {
+  const pvs = ["od", "gd"].filter((pv) => cloudOn(pv));
+  const rows = pvs.map((pv) => {
+    const k = PV_KEY[pv], u = cloudUser(pv), ex = !!u && cloudExpired(pv), ln = a.cloud && a.cloud[k];
+    const state = u ? h(u.email || u.name) + (ex ? '・<span class="awn">切れています</span>' : "") : ln ? h(ln.email || "") + "・ログインしていません" : "ログインしていません";
+    const bs = (!u || ex ? '<button class="b' + (ex ? " pri" : "") + '" data-a="cin" data-v="' + pv + '">' + (ex ? "再ログイン" : "ログイン") + "</button>" : "") + (u ? '<button class="b" data-a="cout" data-v="' + pv + '">ログインの解除</button>' : "") + (ln ? '<button class="b" data-a="uncloud" data-v="' + k + '" title="Yahibo アカウントとの紐づけを解除" aria-label="Yahibo アカウントとの紐づけを解除">紐づけを解除</button>' : "");
+    return '<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + state + "</span>" + bs + "</div>";
+  });
+  cl.filter((k) => !pvs.some((pv) => PV_KEY[pv] === k)).forEach((k) => rows.push('<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + h(a.cloud[k].email || "") + '</span><button class="b" data-a="uncloud" data-v="' + k + '">解除</button></div>'));
+  return rows.length ? rows.join("") : '<div class="mu">まだありません</div>';
+}
+function cloudIn(pv) {
+  st.msg = "";
+  cloudLogin(pv).then((u) => {
+    const k = PV_KEY[pv];
+    st.msg = CLOUD_NAME[k] + "にログインしました";
+    render();
+    if (u && u.email && st.acct && !(st.acct.cloud && st.acct.cloud[k] && st.acct.cloud[k].email === u.email)) {
+      api("account", { cloud: { [k]: { email: u.email } } }).then((j) => {
+        setAcct(j.account);
+        render();
+      }, () => null);
+    }
+  }, (x) => {
+    const m = String(x && x.message || x);
+    if (m === "cancel") return;
+    st.msg = m === "popup" ? "ポップアップを許可してください" : "ログインできませんでした：" + m;
+    render();
+  });
 }
 async function loadAcct() {
   if (!me().ms || st.srv !== "ok") return;
@@ -759,6 +1044,7 @@ async function start() {
     load();
     loadAcct();
     deskStart();
+    cloudCfg(API).then(() => render());
   }
 }
 function openDlg(k) {
@@ -851,7 +1137,12 @@ document.addEventListener("click", (e) => {
     render();
   } else if (a === "auth") goAuth(v, st.ret || location.pathname);
   else if (a === "link") goAuth(v, location.pathname + "?acct=1", true);
-  else if (a === "unlink" || a === "uncloud") {
+  else if (a === "cin" && (v === "od" || v === "gd")) cloudIn(v);
+  else if (a === "cout" && (v === "od" || v === "gd")) {
+    cloudLogout(v);
+    st.msg = CLOUD_NAME[PV_KEY[v]] + "のログインを解除しました";
+    render();
+  } else if (a === "unlink" || a === "uncloud") {
     st.msg = "";
     const p = a === "unlink" ? api("account/unlink", { prov: v }) : api("account", { cloud: { [v]: null } });
     p.then((j) => {

@@ -3,67 +3,38 @@
    ブラウザ版：Google ドライブの読み書き（docs/account-plan.md の段階 5-1）
    - 画面・ロック・保存の確認は onedrive.ts と同じものを使う。ここは Google ドライブとのやりとりだけ
    - ログインは、サイトの Google ログインと同じアプリ（/api/ping の googleId）。戻る場所も同じ /scenario/
-     ポップアップで開き、戻ってきたアドレスの # からアクセストークンを受け取る（約 1 時間。切れたら、もう一度ログインの窓を出す）
+     ログインの鍵は core/gauth.ts（サイトの中のアプリで共通。サーバーにシークレットがあれば自動で更新する）
    - 権限は drive.file だけ（このアプリが作ったファイルだけを読み書きできる。ほかのファイルは見えない）
    - 保存先はマイドライブの「Matsuko Editor」フォルダー。中身はプロジェクトファイル（.matsuko）、ロックは「名前.matsuko-lock」
    - 版の確認は、ファイルの version（保存のたびに増える）で行う
    - 鍵はこのブラウザ（localStorage の matsuko.gd）にだけ置く。サーバー（D1）には何も置かない
    ================================================================ */
 import { toast } from './menus';
+import { GA, gaClear, gaExpire, gaInit, gaLoad, gaLogin, gaReady, gaToken, gaUser } from '../core/gauth';
 
-var AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
 var API = 'https://www.googleapis.com/drive/v3';
 var UP = 'https://www.googleapis.com/upload/drive/v3';
-var SCOPE = 'openid email profile https://www.googleapis.com/auth/drive.file';
-var KEY = 'matsuko.gd';
 var DIR = 'Matsuko Editor';
 var FOLDER = 'application/vnd.google-apps.folder';
 var CHUNK = 256 * 1024 * 20; /* 5 MiB（256 KiB の倍数） */
 
-var cfg = { id: '', redir: function () { return location.origin + '/auth/'; } };
 var dirId = null, lockIds = {};
 
 function now() { return Math.floor(Date.now() / 1000); }
-function rnd(n) { var c = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(n), s = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) s += c[a[i] % c.length]; return s; }
-function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
-function store(v) { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) { } }
 function q(v) { return "'" + String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; }
 
-/** onedrive.ts の check() が呼ぶ */
-export function gdInit(id, redir) { cfg.id = id || ''; if (redir) cfg.redir = redir; }
+/** onedrive.ts の check() が呼ぶ。code：サーバーでログインを長く保てるか */
+export function gdInit(id, code, redir) { gaInit(id, code); if (redir) GA.redir = redir; }
 
-function user() { var t = load(); return t && t.email ? { name: t.name || '', email: t.email } : null; }
-function ready() { var t = load(); return !!(t && t.at && t.exp - 60 > now()); }
-function token() { var t = load(); return t && t.at && t.exp - 60 > now() ? Promise.resolve(t.at) : Promise.reject(new Error('LOGIN')); }
-
+function user() { return gaUser(); }
+function ready() { return gaReady(); }
+function token() { return gaToken(); }
+/** ログインの窓を開く（押した操作の中で呼ぶ）。ほかのアカウントになったら、覚えているフォルダーを忘れる */
 function login() {
-  if (!cfg.id) return Promise.reject(new Error('使えません'));
-  var st = 'gd' + rnd(20);
-  var w = window.open('', 'matsuko-gd', 'width=520,height=680');
-  if (!w) { toast('ポップアップを許可してください'); return Promise.reject(new Error('popup')); }
-  var p = new URLSearchParams({ client_id: cfg.id, response_type: 'token', redirect_uri: cfg.redir(), scope: SCOPE, state: st, include_granted_scopes: 'true' });
-  var hint = (user() || {}).email || GD.hint;
-  if (hint) p.set('login_hint', hint); else p.set('prompt', 'select_account');
-  w.location.href = AUTH + '?' + p.toString();
-  return new Promise(function (ok, ng) {
-    var t = setInterval(function () {
-      if (w.closed) { clearInterval(t); ng(new Error('cancel')); return; }
-      var href = ''; try { href = w.location.href; } catch (e) { return; }
-      if (!href || href.indexOf(location.origin) !== 0) return;
-      var hs = new URLSearchParams((w.location.hash || '').replace(/^#/, ''));
-      if (hs.get('state') !== st) return;
-      clearInterval(t); try { w.close(); } catch (e) { }
-      if (hs.get('error')) ng(new Error(hs.get('error_description') || hs.get('error')));
-      else if (!/drive\.file/.test(hs.get('scope') || '')) ng(new Error('Google ドライブへのアクセスが許可されていません'));
-      else ok({ at: hs.get('access_token'), exp: now() + (+hs.get('expires_in') || 3600) });
-    }, 100);
-  }).then(function (t) {
-    return fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + t.at } }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (u) {
-      var old = load() || {};
-      if (old.email && u.email && old.email !== u.email) { dirId = null; lockIds = {}; }
-      store({ at: t.at, exp: t.exp, name: u.name || old.name || '', email: u.email || old.email || '' });
-      return user();
-    });
+  var before = (gaUser() || {}).email || '';
+  return gaLogin((gaUser() || {}).email || GD.hint || '').then(function (u) {
+    if (before && u && u.email !== before) { dirId = null; lockIds = {}; }
+    return u;
   });
 }
 
@@ -72,7 +43,7 @@ function g(url, o) {
   o = o || {};
   return token().then(function (at) {
     return fetch(/^https:/.test(url) ? url : API + url, Object.assign({}, o, { headers: Object.assign({ Authorization: 'Bearer ' + at }, o.headers || {}) }));
-  }).then(function (r) { if (r.status === 401) { var t = load(); if (t) { t.exp = 0; store(t); } throw new Error('LOGIN'); } return r; });
+  }).then(function (r) { if (r.status === 401) { gaExpire(); throw new Error('LOGIN'); } return r; });
 }
 function jsonOrThrow(r) { if (r.ok) return r.status === 204 ? null : r.json(); return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }); }
 function find(qs, fields) { return g('/files?q=' + encodeURIComponent(qs + ' and trashed=false') + '&fields=' + encodeURIComponent('files(' + (fields || 'id,name') + ')') + '&pageSize=1000&spaces=drive').then(jsonOrThrow).then(function (j) { return j.files || []; }); }
@@ -118,7 +89,7 @@ function putLock(name, o) {
 }
 function delLock(name) { return byName(name + '-lock').then(function (f) { delete lockIds[name]; if (f) return g('/files/' + f.id, { method: 'DELETE' }); }); }
 function delLockNow(name) {
-  var t = load(), id = lockIds[name]; if (!id || !t || !t.at || t.exp <= now()) return;
+  var t = gaLoad(), id = lockIds[name]; if (!id || !t || !t.at || t.exp <= now()) return;
   try { fetch(API + '/files/' + id, { method: 'DELETE', keepalive: true, headers: { Authorization: 'Bearer ' + t.at } }); } catch (e) { }
 }
 
@@ -162,7 +133,7 @@ function download(id, onp) {
 /** Google ドライブ（onedrive.ts の ODB と同じ形）。hint：Yahibo アカウントに紐づけた Google アカウント */
 export var GD = {
   id: 'gd', name: 'Google ドライブ', hint: null,
-  user: user, ready: ready, login: login, clear: function () { store(null); dirId = null; lockIds = {}; },
+  user: user, ready: ready, login: login, clear: function () { gaClear(); dirId = null; lockIds = {}; },
   list: function () { return list(); }, readLock: readLock, putLock: putLock, delLock: delLock, delLockNow: delLockNow,
   upload: upload, download: download
 };
@@ -189,7 +160,7 @@ export function gdPick() {
       var Pk = window.google.picker;
       return new Promise(function (ok, ng) {
         var v = new Pk.DocsView(Pk.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMode(Pk.DocsViewMode.LIST).setQuery('');
-        new Pk.PickerBuilder().setOAuthToken(at).setAppId(String(cfg.id).split('-')[0]).addView(v).enableFeature(Pk.Feature.MULTISELECT_ENABLED).setTitle('素材を選ぶ').setLocale('ja')
+        new Pk.PickerBuilder().setOAuthToken(at).setAppId(String(GA.id).split('-')[0]).addView(v).enableFeature(Pk.Feature.MULTISELECT_ENABLED).setTitle('素材を選ぶ').setLocale('ja')
           .setCallback(function (d) {
             if (d[Pk.Response.ACTION] === Pk.Action.PICKED) ok((d[Pk.Response.DOCUMENTS] || []).map(function (x) { return { id: x[Pk.Document.ID], name: x[Pk.Document.NAME], size: +x.sizeBytes || 0, mt: +x[Pk.Document.LAST_EDITED_UTC] || 0 }; }));
             else if (d[Pk.Response.ACTION] === Pk.Action.CANCEL) ng(new Error('cancel'));

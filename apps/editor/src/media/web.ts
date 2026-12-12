@@ -13,7 +13,7 @@ import { KINDS, RECOMMENDED, cleanSite, filterSites, hasSite, hostOf, kindLabel,
 import { diffCount, diffLines, foldSame, sideBySide, splitLines } from '../core/mediaTerms';
 import { kindOfName, dayLabel, dupKey, findDups, sameAs, expState, termsOld, parseTags } from '../core/library';
 import { parseLib, mergeLib, setLibMeta, hasMeta, relOf, folderName } from '../core/cloudLib';
-import { CL, NAMES, cloudCfg, cloudOn, cloudUser, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot } from './cloud';
+import { CL, NAMES, cloudCfg, cloudOn, cloudUser, cloudExpired, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot } from './cloud';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
@@ -284,7 +284,7 @@ async function saveLib(key) {
       await call('mb_cloud_lib_set', { root: key, text: JSON.stringify(m) });
       CLIB[key] = m;
     } else CLIB[key] = await cloudLibSave(key, CLIB[key]);
-  } catch (e) { toast('整理の記録を保存できませんでした：' + (e.message || e)); }
+  } catch (e) { const m = DESK ? String(e.message || e) : cloudErr(e, key); if (m !== 'cancel') toast('整理の記録を保存できませんでした：' + m); }
 }
 async function loadLibs() {
   if (!DESK) return;
@@ -393,6 +393,7 @@ function cloudView(pv) {
   if (!cloudUser(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1></div><div class="empty"><b>' + h(nm) + 'の「Yahibo Media」</b><div class="row">' + btn('cLogin', pv, h(nm) + 'にログイン', 'pri') + '</div></div></main>';
   const L = matQ(mats().filter((x) => x.cloud && x.cloud.pv === pv)), u = cloudUser(pv);
   const tools = (pv === 'gd' ? btn('cPick', null, svg('folder') + '<span class="hide-s">Google ドライブから選ぶ…</span>') : '') + btn('cUp', pv, svg('up') + '<span>アップロード</span>', 'pri') + ib('cLoad', pv, 'reload', '読み込み直す') + ib('cOut', pv, 'out', 'ログインを解除');
+  if (cloudExpired(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1><span class="mu hide-s">' + h(u.email || u.name) + '</span></div><div class="empty"><b>ログインが切れました</b><div class="row">' + btn('cLogin', pv, '再ログイン', 'pri') + btn('cOut', pv, 'ログインを解除') + '</div></div></main>';
   const body = st.cbusy[pv] && !st.cloud[pv] ? '<div class="empty">読み込んでいます…</div>' : matTable(L);
   return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1><span class="mu hide-s">' + h(u.email || u.name) + '・' + L.length + ' 件</span><span class="grow"></span>' + tools + '</div>' + body + '</main>';
 }
@@ -460,15 +461,22 @@ function cloudPrev(x) {
 async function cloudPreview(x) {
   if (!x || !x.cloud || st.cprev[x.key] != null || (x.size || 0) > 60 * 1048576 || !/^(画像|映像|音声)$/.test(x.kind)) return;
   st.cprev[x.key] = '';
-  try { const b = await cloudBlob(x.cloud.pv, x.cloud.id); st.cprev[x.key] = URL.createObjectURL(b); } catch (e) { delete st.cprev[x.key]; toast(cloudErr(e)); }
+  try { const b = await cloudBlob(x.cloud.pv, x.cloud.id); st.cprev[x.key] = URL.createObjectURL(b); } catch (e) { delete st.cprev[x.key]; const m = cloudErr(e, x.cloud.pv); if (m !== 'cancel') toast(m); }
   draw();
 }
-function cloudErr(e) { const m = String(e && e.message || e); return m === 'LOGIN' ? 'もう一度ログインしてください' : m; }
+/* ログインが切れたら、その場で「再ログイン」の窓を出す（押すとログインして、読み込み直す） */
+function cloudErr(e, pv) {
+  const m = String(e && e.message || e);
+  if (m === 'popup') return 'ポップアップを許可してください';
+  if (m !== 'LOGIN') return m;
+  if (pv && !st.dlg) { st.relog = pv; st.dlg = 'relog'; draw(); }
+  return 'cancel';
+}
 async function loadCloud(pv) {
   if (!cloudUser(pv)) return;
   st.cbusy[pv] = true; draw();
   try { const j = await cloudList(pv); st.cloud[pv] = j.items; CLIB[pv] = CLIB[pv] ? mergeLib(j.lib, CLIB[pv]) : j.lib; }
-  catch (e) { const m = cloudErr(e); if (m !== 'cancel') toast(NAMES[pv] + '：' + m); }
+  catch (e) { const m = cloudErr(e, pv); if (m !== 'cancel') toast(NAMES[pv] + '：' + m); }
   st.cbusy[pv] = false; draw();
 }
 function table() {
@@ -598,6 +606,10 @@ function dlg() {
       '<label class="fld"><span>素材サイト</span><select class="isel" data-ch="upSite">' + sites + '</select></label>' +
       '<input type="file" id="upf" data-ch="upf" multiple hidden></div>',
       btn('close', null, 'キャンセル') + btn('upGo', null, 'ファイルを選ぶ…', 'pri'));
+  }
+  if (st.dlg === 'relog') {
+    const pv = st.relog, u = cloudUser(pv) || {};
+    return sheet(NAMES[pv] + 'のログインが切れました', u.email ? '<p class="mu">' + h(u.name ? u.name + '（' + u.email + '）' : u.email) + '</p>' : '', btn('close', null, 'キャンセル') + btn('cRelog', pv, '再ログイン', 'pri'));
   }
   if (st.dlg === 'cdel') {
     const x = mats().find((m) => m.key === st.cdel);
@@ -891,6 +903,7 @@ const ACT = {
   matStar: (v) => { const x = mats().find((m) => m.key === v); if (!x) return; setMetaX(x, { star: !x.meta.star }); draw(); },
   /* ---------- クラウド（Web 版） ---------- */
   cLogin: async (v) => { try { await cloudLogin(v); toast(NAMES[v] + 'にログインしました'); await loadCloud(v); } catch (e) { const m = cloudErr(e); if (m !== 'cancel') toast('ログインできませんでした：' + m); } },
+  cRelog: (v) => { st.dlg = ''; ACT.cLogin(v); },
   cLoad: (v) => loadCloud(v),
   cOut: (v) => { cloudLogout(v); st.cloud[v] = null; delete CLIB[v]; st.msel = ''; toast(NAMES[v] + 'のログインを解除しました'); draw(); },
   cPick: async () => {
@@ -901,7 +914,7 @@ const ACT = {
       const ids = L.filter((x) => x !== root).map((x) => x.id);
       if (ids.length) { const lib = CLIB.gd || parseLib(''); CLIB.gd = Object.assign({}, lib, { gd: Array.from(new Set(lib.gd.concat(ids))) }); CLIB.gd = await cloudLibSave('gd', CLIB.gd); }
       await loadCloud('gd');
-    } catch (e) { const m = cloudErr(e); if (m !== 'cancel') toast(m); }
+    } catch (e) { const m = cloudErr(e, 'gd'); if (m !== 'cancel') toast(m); }
   },
   cUp: (v) => { st.up = { pv: v || st.up.pv, site: st.up.site }; st.dlg = 'up'; draw(); },
   upGo: () => { const f = document.getElementById('upf'); if (f) f.click(); },
@@ -911,7 +924,7 @@ const ACT = {
       toast('「' + x.name + '」を読み込んでいます');
       const u = st.cprev[x.key] || URL.createObjectURL(await cloudBlob(x.cloud.pv, x.cloud.id));
       const a = document.createElement('a'); a.href = u; a.download = x.name; document.body.appendChild(a); a.click(); a.remove();
-    } catch (e) { toast(cloudErr(e)); }
+    } catch (e) { const m = cloudErr(e, x.cloud.pv); if (m !== 'cancel') toast(m); }
   },
   cDel: (v) => { st.cdel = v; st.err = ''; st.dlg = 'cdel'; draw(); },
   cDelOk: () => run(async () => {
@@ -1038,7 +1051,7 @@ async function upload(files) {
     toast(files.length + ' 件をアップロードしました');
     st.view = 'cloud:' + pv;
     await loadCloud(pv);
-  } catch (e) { const m = cloudErr(e); if (m !== 'cancel') toast('アップロードできませんでした：' + m); }
+  } catch (e) { const m = cloudErr(e, pv); if (m !== 'cancel') toast('アップロードできませんでした：' + m); }
 }
 /** チームの「使ってよい素材」に入れる・解除する（プロジェクトの media/allow/<名前と大きさから作った ID>） */
 async function allowSet(pid, x, on) {

@@ -613,13 +613,177 @@ function folderName(s) {
   const n = (s || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/^[.\s]+|[.\s]+$/g, "").slice(0, 60);
   return n || "アップロード";
 }
+const KEY = "matsuko.gd";
+const AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
+const GSCOPE = "openid email profile https://www.googleapis.com/auth/drive.file";
+const GA = { id: "", code: false, api: "/api/", redir: () => location.origin + "/auth/" };
+const now$1 = () => Math.floor(Date.now() / 1e3);
+function gaLoad() {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+function save(v) {
+  try {
+    if (v) localStorage.setItem(KEY, JSON.stringify(v));
+    else localStorage.removeItem(KEY);
+  } catch {
+  }
+}
+function rnd$1(n) {
+  const c = "abcdefghijkmnpqrstuvwxyz23456789", a = new Uint8Array(n);
+  crypto.getRandomValues(a);
+  let s = "";
+  for (let i = 0; i < n; i++) s += c[a[i] % c.length];
+  return s;
+}
+function b64u$1(buf) {
+  let s = "";
+  const b = new Uint8Array(buf);
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function gaInit(id, code, api2) {
+  GA.id = id || "";
+  GA.code = !!code;
+  if (api2) GA.api = api2;
+}
+function gaUser() {
+  const t = gaLoad();
+  return t && t.email ? { name: t.name || "", email: t.email } : null;
+}
+function gaReady() {
+  const t = gaLoad();
+  return !!(t && (t.at && t.exp - 60 > now$1() || t.rt && GA.code));
+}
+function gaState() {
+  return !gaUser() ? "none" : gaReady() ? "ok" : "expired";
+}
+function gaClear() {
+  save(null);
+}
+function gaExpire() {
+  const t = gaLoad();
+  if (t) {
+    t.exp = 0;
+    save(t);
+  }
+}
+let refreshing = null;
+async function refresh(rt) {
+  const r = await fetch(GA.api + "gtoken", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refresh_token: rt }) });
+  const j = await r.json().catch(() => ({}));
+  const t = gaLoad();
+  if (!r.ok || !j.access_token) {
+    if (r.status === 400 && t) {
+      delete t.rt;
+      t.exp = 0;
+      save(t);
+    }
+    throw new Error("LOGIN");
+  }
+  save({ at: j.access_token, exp: now$1() + (+j.expires_in || 3600), rt: j.refresh_token || t && t.rt || rt, name: t && t.name || "", email: t && t.email || "" });
+  return j.access_token;
+}
+async function gaToken() {
+  const t = gaLoad();
+  if (t && t.at && t.exp - 60 > now$1()) return t.at;
+  if (t && t.rt && GA.code) {
+    if (!refreshing) refreshing = refresh(t.rt).finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  }
+  throw new Error("LOGIN");
+}
+function popupResult(href, origin, st2) {
+  if (!href || href.indexOf(origin) !== 0) return null;
+  let u;
+  try {
+    u = new URL(href);
+  } catch {
+    return null;
+  }
+  for (const s of [u.search.replace(/^\?/, ""), u.hash.replace(/^#/, "")]) {
+    const p = new URLSearchParams(s);
+    if (p.get("state") === st2) return p;
+  }
+  return null;
+}
+function gaLogin(hint) {
+  if (!GA.id) return Promise.reject(new Error("使えません"));
+  const w = window.open("", "matsuko-gd", "width=520,height=680");
+  if (!w) return Promise.reject(new Error("popup"));
+  const st2 = "gd" + rnd$1(20), ver = rnd$1(64), code = GA.code;
+  const old = gaLoad();
+  const mail = hint || old && old.email || "";
+  const go = code ? crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver)).then((d) => b64u$1(d)) : Promise.resolve("");
+  return go.then((ch) => {
+    const p = new URLSearchParams({ client_id: GA.id, redirect_uri: GA.redir(), scope: GSCOPE, state: st2, include_granted_scopes: "true" });
+    if (code) {
+      p.set("response_type", "code");
+      p.set("access_type", "offline");
+      p.set("code_challenge", ch);
+      p.set("code_challenge_method", "S256");
+      if (!(old && old.rt)) p.set("prompt", "consent" + (mail ? "" : " select_account"));
+    } else p.set("response_type", "token");
+    if (mail) p.set("login_hint", mail);
+    else if (!p.get("prompt")) p.set("prompt", "select_account");
+    w.location.href = AUTH + "?" + p.toString();
+    return new Promise((ok, ng) => {
+      const t = setInterval(() => {
+        if (w.closed) {
+          clearInterval(t);
+          ng(new Error("cancel"));
+          return;
+        }
+        let href = "";
+        try {
+          href = w.location.href;
+        } catch {
+          return;
+        }
+        const hs = popupResult(href, location.origin, st2);
+        if (!hs) return;
+        clearInterval(t);
+        try {
+          w.close();
+        } catch {
+        }
+        if (hs.get("error")) ng(new Error(hs.get("error_description") || hs.get("error") || "error"));
+        else ok(hs);
+      }, 100);
+    });
+  }).then(async (hs) => {
+    let at = "", exp = 0, rt = "", scope = "";
+    if (code) {
+      const r = await fetch(GA.api + "gtoken", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: hs.get("code"), verifier: ver }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.access_token) throw new Error(j.desc || j.error || "ログインできませんでした");
+      at = j.access_token;
+      exp = now$1() + (+j.expires_in || 3600);
+      rt = j.refresh_token || "";
+      scope = j.scope || "";
+    } else {
+      at = hs.get("access_token") || "";
+      exp = now$1() + (+(hs.get("expires_in") || 0) || 3600);
+      scope = hs.get("scope") || "";
+    }
+    if (!/drive\.file/.test(scope)) throw new Error("Google ドライブへのアクセスが許可されていません");
+    const u = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + at } }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
+    const o = gaLoad();
+    const same = !o || !u.email || o.email === u.email;
+    save({ at, exp, rt: rt || same && o && o.rt || void 0, name: u.name || same && o && o.name || "", email: u.email || same && o && o.email || "" });
+    return gaUser();
+  });
+}
 const OD_AUTH = "https://login.microsoftonline.com/common/oauth2/v2.0/";
 const GRAPH = "https://graph.microsoft.com/v1.0";
 const OD_SCOPE = "openid profile offline_access User.Read Files.ReadWrite";
-const GD_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GAPI = "https://www.googleapis.com/drive/v3";
 const GUP = "https://www.googleapis.com/upload/drive/v3";
-const GD_SCOPE = "openid email profile https://www.googleapis.com/auth/drive.file";
 const FOLDER = "application/vnd.google-apps.folder";
 const KEYS = { od: "matsuko.od", gd: "matsuko.gd" };
 const NAMES = { od: "OneDrive", gd: "Google ドライブ" };
@@ -653,7 +817,6 @@ function b64u(buf) {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 const redir = () => location.origin + "/auth/";
-const gredir = redir;
 function q(v) {
   return "'" + String(v).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
 }
@@ -672,6 +835,8 @@ async function cloudCfg(api2) {
     const r = await fetch(api2 + "ping", { cache: "no-store" });
     const j = r.ok ? await r.json() : {};
     CL.cfg = { od: j.clientId || "", gd: j.googleId || "" };
+    gaInit(j.googleId || "", !!j.gcode, api2);
+    GA.redir = redir;
   } catch (e) {
   }
   return CL.cfg;
@@ -680,11 +845,16 @@ const cloudOn = (pv) => !!(CL.cfg && CL.cfg[pv]);
 function cloudUser(pv) {
   const t = load(pv);
   if (pv === "od") return t && t.rt ? { name: t.name || "", email: t.email || "" } : null;
-  return t && t.email ? { name: t.name || "", email: t.email } : null;
+  return gaUser();
+}
+function cloudExpired(pv) {
+  return pv === "gd" ? gaState() === "expired" : false;
 }
 function cloudLogout(pv) {
-  store(pv, null);
-  if (pv === "gd") G.root = null;
+  if (pv === "gd") {
+    gaClear();
+    G.root = null;
+  } else store(pv, null);
 }
 function popup(name) {
   const w = window.open("", name, "width=520,height=680");
@@ -721,28 +891,18 @@ function wait(w, st2) {
 async function cloudLogin(pv) {
   if (!cloudOn(pv)) throw new Error("使えません");
   if (pv === "od") {
-    const w2 = popup("ymb-od"), ver = rnd(64), st22 = "od" + rnd(20);
+    const w = popup("ymb-od"), ver = rnd(64), st2 = "od" + rnd(20);
     const dg = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver));
-    const p2 = new URLSearchParams({ client_id: CL.cfg.od, response_type: "code", redirect_uri: redir(), response_mode: "fragment", scope: OD_SCOPE, state: st22, code_challenge: b64u(dg), code_challenge_method: "S256", prompt: "select_account" });
-    w2.location.href = OD_AUTH + "authorize?" + p2.toString();
-    const hs2 = await wait(w2, st22);
-    await odToken({ grant_type: "authorization_code", code: hs2.get("code"), redirect_uri: redir(), code_verifier: ver });
+    const p = new URLSearchParams({ client_id: CL.cfg.od, response_type: "code", redirect_uri: redir(), response_mode: "fragment", scope: OD_SCOPE, state: st2, code_challenge: b64u(dg), code_challenge_method: "S256", prompt: "select_account" });
+    w.location.href = OD_AUTH + "authorize?" + p.toString();
+    const hs = await wait(w, st2);
+    await odToken({ grant_type: "authorization_code", code: hs.get("code"), redirect_uri: redir(), code_verifier: ver });
     return cloudUser("od");
   }
-  const w = popup("ymb-gd"), st2 = "gd" + rnd(20);
-  const p = new URLSearchParams({ client_id: CL.cfg.gd, response_type: "token", redirect_uri: gredir(), scope: GD_SCOPE, state: st2, include_granted_scopes: "true" });
-  const hint = (cloudUser("gd") || {}).email;
-  if (hint) p.set("login_hint", hint);
-  else p.set("prompt", "select_account");
-  w.location.href = GD_AUTH + "?" + p.toString();
-  const hs = await wait(w, st2);
-  if (!/drive\.file/.test(hs.get("scope") || "")) throw new Error("Google ドライブへのアクセスが許可されていません");
-  const at = hs.get("access_token"), exp = now() + (+hs.get("expires_in") || 3600);
-  const u = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + at } }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
-  const old = load("gd") || {};
-  if (old.email && u.email && old.email !== u.email) G.root = null;
-  store("gd", { at, exp, name: u.name || old.name || "", email: u.email || old.email || "" });
-  return cloudUser("gd");
+  const before = (gaUser() || {}).email || "";
+  const u = await gaLogin(before);
+  if (before && u && u.email !== before) G.root = null;
+  return u;
 }
 async function odToken(p) {
   const body = new URLSearchParams(Object.assign({ client_id: CL.cfg.od, scope: OD_SCOPE }, p));
@@ -758,7 +918,7 @@ async function odToken(p) {
   return j.access_token;
 }
 async function token(pv) {
-  const t = load(pv);
+  const t = pv === "gd" ? gaLoad() : load(pv);
   if (t && t.at && t.exp - 60 > now()) return t.at;
   if (pv === "od" && t && t.rt) {
     try {
@@ -767,6 +927,7 @@ async function token(pv) {
       store("od", null);
     }
   }
+  if (pv === "gd") return gaToken();
   throw new Error("LOGIN");
 }
 async function req(pv, url, o) {
@@ -774,10 +935,13 @@ async function req(pv, url, o) {
   const at = await token(pv);
   const r = await fetch(url, Object.assign({}, o, { headers: Object.assign({ Authorization: "Bearer " + at }, o.headers || {}) }));
   if (r.status === 401) {
-    const t = load(pv);
-    if (t) {
-      t.exp = 0;
-      store(pv, t);
+    if (pv === "gd") gaExpire();
+    else {
+      const t = load(pv);
+      if (t) {
+        t.exp = 0;
+        store(pv, t);
+      }
     }
     throw new Error("LOGIN");
   }
@@ -968,8 +1132,13 @@ function loadPicker() {
   return gapiP;
 }
 async function gdPick() {
-  if (!cloudUser("gd") || !(load("gd") || {}).at || load("gd").exp - 60 <= now()) await cloudLogin("gd");
-  const at = await token("gd");
+  let at = "";
+  try {
+    at = await token("gd");
+  } catch (e) {
+    await cloudLogin("gd");
+    at = await token("gd");
+  }
   await loadPicker();
   const Pk = window.google.picker;
   return new Promise((ok, ng) => {
@@ -1470,7 +1639,8 @@ async function saveLib(key) {
       CLIB[key] = m;
     } else CLIB[key] = await cloudLibSave(key, CLIB[key]);
   } catch (e) {
-    toast("整理の記録を保存できませんでした：" + (e.message || e));
+    const m = DESK ? String(e.message || e) : cloudErr(e, key);
+    if (m !== "cancel") toast("整理の記録を保存できませんでした：" + m);
   }
 }
 async function loadLibs() {
@@ -1643,6 +1813,7 @@ function cloudView(pv) {
   if (!cloudUser(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1></div><div class="empty"><b>' + h(nm) + 'の「Yahibo Media」</b><div class="row">' + btn("cLogin", pv, h(nm) + "にログイン", "pri") + "</div></div></main>";
   const L = matQ(mats().filter((x) => x.cloud && x.cloud.pv === pv)), u = cloudUser(pv);
   const tools = (pv === "gd" ? btn("cPick", null, svg("folder") + '<span class="hide-s">Google ドライブから選ぶ…</span>') : "") + btn("cUp", pv, svg("up") + "<span>アップロード</span>", "pri") + ib("cLoad", pv, "reload", "読み込み直す") + ib("cOut", pv, "out", "ログインを解除");
+  if (cloudExpired(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1><span class="mu hide-s">' + h(u.email || u.name) + '</span></div><div class="empty"><b>ログインが切れました</b><div class="row">' + btn("cLogin", pv, "再ログイン", "pri") + btn("cOut", pv, "ログインを解除") + "</div></div></main>";
   const body = st.cbusy[pv] && !st.cloud[pv] ? '<div class="empty">読み込んでいます…</div>' : matTable(L);
   return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1><span class="mu hide-s">' + h(u.email || u.name) + "・" + L.length + ' 件</span><span class="grow"></span>' + tools + "</div>" + body + "</main>";
 }
@@ -1696,13 +1867,21 @@ async function cloudPreview(x) {
     st.cprev[x.key] = URL.createObjectURL(b);
   } catch (e) {
     delete st.cprev[x.key];
-    toast(cloudErr(e));
+    const m = cloudErr(e, x.cloud.pv);
+    if (m !== "cancel") toast(m);
   }
   draw();
 }
-function cloudErr(e) {
+function cloudErr(e, pv) {
   const m = String(e && e.message || e);
-  return m === "LOGIN" ? "もう一度ログインしてください" : m;
+  if (m === "popup") return "ポップアップを許可してください";
+  if (m !== "LOGIN") return m;
+  if (pv && !st.dlg) {
+    st.relog = pv;
+    st.dlg = "relog";
+    draw();
+  }
+  return "cancel";
 }
 async function loadCloud(pv) {
   if (!cloudUser(pv)) return;
@@ -1713,7 +1892,7 @@ async function loadCloud(pv) {
     st.cloud[pv] = j.items;
     CLIB[pv] = CLIB[pv] ? mergeLib(j.lib, CLIB[pv]) : j.lib;
   } catch (e) {
-    const m = cloudErr(e);
+    const m = cloudErr(e, pv);
     if (m !== "cancel") toast(NAMES[pv] + "：" + m);
   }
   st.cbusy[pv] = false;
@@ -1827,6 +2006,10 @@ function dlg() {
       '<div class="form"><div class="fld"><span>保存先</span><div class="cks">' + pvs.map((pv) => '<label class="ck"><input type="radio" name="upPv" data-ch="upPv" value="' + pv + '"' + (st.up.pv === pv ? " checked" : "") + ">" + h(NAMES[pv]) + "</label>").join("") + '</div></div><label class="fld"><span>素材サイト</span><select class="isel" data-ch="upSite">' + sites + '</select></label><input type="file" id="upf" data-ch="upf" multiple hidden></div>',
       btn("close", null, "キャンセル") + btn("upGo", null, "ファイルを選ぶ…", "pri")
     );
+  }
+  if (st.dlg === "relog") {
+    const pv = st.relog, u = cloudUser(pv) || {};
+    return sheet(NAMES[pv] + "のログインが切れました", u.email ? '<p class="mu">' + h(u.name ? u.name + "（" + u.email + "）" : u.email) + "</p>" : "", btn("close", null, "キャンセル") + btn("cRelog", pv, "再ログイン", "pri"));
   }
   if (st.dlg === "cdel") {
     const x = mats().find((m) => m.key === st.cdel);
@@ -2360,6 +2543,10 @@ const ACT = {
       if (m !== "cancel") toast("ログインできませんでした：" + m);
     }
   },
+  cRelog: (v) => {
+    st.dlg = "";
+    ACT.cLogin(v);
+  },
   cLoad: (v) => loadCloud(v),
   cOut: (v) => {
     cloudLogout(v);
@@ -2382,7 +2569,7 @@ const ACT = {
       }
       await loadCloud("gd");
     } catch (e) {
-      const m = cloudErr(e);
+      const m = cloudErr(e, "gd");
       if (m !== "cancel") toast(m);
     }
   },
@@ -2408,7 +2595,8 @@ const ACT = {
       a.click();
       a.remove();
     } catch (e) {
-      toast(cloudErr(e));
+      const m = cloudErr(e, x.cloud.pv);
+      if (m !== "cancel") toast(m);
     }
   },
   cDel: (v) => {
@@ -2672,7 +2860,7 @@ async function upload(files) {
     st.view = "cloud:" + pv;
     await loadCloud(pv);
   } catch (e) {
-    const m = cloudErr(e);
+    const m = cloudErr(e, pv);
     if (m !== "cancel") toast("アップロードできませんでした：" + m);
   }
 }
