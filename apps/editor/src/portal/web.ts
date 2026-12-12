@@ -8,7 +8,8 @@ import './web.css';
 import { h, when, thumb, ICON, logo, deskCode } from './view';
 import { sortProjects, filterProjects, thumbBg, folderLink, folderService, type WebProject } from './webdata';
 import { parseLib, sorted as sortedLib } from '../core/webLib';
-import { cloudCfg, cloudExpired, cloudLogin, cloudLogout, cloudOn, cloudUser } from '../media/cloud';
+import { cloudCfg, cloudExpired, cloudLogin, cloudLogout, cloudOn, cloudUser, cloudProjects } from '../media/cloud';
+import { gaLoad, seal } from '../core/gauth';
 import { welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, provBtns, provName, type WStep, type Prov } from './welcome';
 
 type Page = 'home' | 'apps' | 'projects' | 'account';
@@ -35,8 +36,12 @@ const st = {
   cfg: {} as Cfg,
   list: [] as WebProject[],
   loading: false,
-  dlg: '' as '' | 'new' | 'join' | 'folder' | 'login' | 'signup' | 'desk',
+  dlg: '' as '' | 'new' | 'join' | 'folder' | 'login' | 'signup' | 'desk' | 'gdesk',
   desk: '' as '' | 'ask' | 'done',
+  /* デスクトップ版の Matsuko Editor に Google ドライブのログインを渡す（?gdesk=コード#k=鍵） */
+  gdesk: null as null | { c: string; k: string; done?: boolean },
+  /* クラウド（OneDrive・Google ドライブ）の Matsuko Editor のプロジェクト */
+  cprj: [] as { pv: string; id: string; name: string; size: number; mt: number }[],
   ret: '',
   su: null as Signup | null,
   acct: null as Account | null,
@@ -141,9 +146,29 @@ function edFiles(max: number): string {
   }).join('') + '</div>';
 }
 
+/* クラウドの Matsuko Editor のプロジェクト：押すと Web 版の Matsuko Editor で開く */
+function cloudFiles(max: number): string {
+  const xs = st.cprj;
+  if (!xs.length) return '';
+  const NM: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ' };
+  return '<div class="sec"><span class="cat">Matsuko Editor（クラウド）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
+    const nm = e.name.replace(/\.matsuko$/i, '') || '無題のプロジェクト';
+    return '<a class="file" href="' + h(EDITOR + '?cloud=' + e.pv + '&id=' + encodeURIComponent(e.id)) + '" title="' + h(nm + '（' + NM[e.pv] + '）') + '"><div class="th" style="background:' + h(thumb(nm, 'editor')) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(NM[e.pv]) + '・' + when(e.mt) + '</div></a>';
+  }).join('') + '</div>';
+}
+async function loadCloudProjects(): Promise<void> {
+  const out: typeof st.cprj = [];
+  for (const pv of ['od', 'gd']) {
+    if (!cloudOn(pv) || !cloudUser(pv) || cloudExpired(pv)) continue;
+    try { out.push(...(await cloudProjects(pv))); } catch { /* ログインが切れた・読めない：出さない */ }
+  }
+  out.sort((a, b) => b.mt - a.mt);
+  st.cprj = out; render();
+}
+
 function home(): string {
   return '<h1>ホーム</h1>' + appSection('アプリ', 'Web 版', WEB) +
-    '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : '') + '</div>' + files(8) + edFiles(8) +
+    '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : '') + '</div>' + files(8) + edFiles(8) + cloudFiles(8) +
     appSection('デスクトップ版', 'ダウンロード', DESK);
 }
 
@@ -152,7 +177,7 @@ function apps(): string {
 }
 
 function projects(): string {
-  return '<h1>プロジェクト</h1><div class="sec"><span class="cat">Scenario Writer</span>' + projActs() + '</div>' + files(500) + edFiles(500);
+  return '<h1>プロジェクト</h1><div class="sec"><span class="cat">Scenario Writer</span>' + projActs() + '</div>' + files(500) + edFiles(500) + cloudFiles(500);
 }
 
 function account(): string {
@@ -208,7 +233,7 @@ function cloudIn(pv: 'od' | 'gd'): void {
   cloudLogin(pv).then((u: { email?: string } | null) => {
     const k = PV_KEY[pv];
     st.msg = CLOUD_NAME[k] + 'にログインしました';
-    render();
+    render(); loadCloudProjects();
     if (u && u.email && st.acct && !(st.acct.cloud && st.acct.cloud[k] && st.acct.cloud[k].email === u.email)) {
       api<{ account: Account }>('account', { cloud: { [k]: { email: u.email } } }).then((j) => { setAcct(j.account); render(); }, () => null);
     }
@@ -243,6 +268,18 @@ function dialog(): string {
       '<p class="er" role="alert">' + h(st.err) + '</p>' +
       '<div class="lgn-ft"><a href="' + h(GUIDE + 'portal/#login') + '" target="_blank" rel="noopener">ログインのヘルプ</a></div>' +
       '<div class="lgn-lg2"><a href="' + h(PRIVACY) + '" target="_blank" rel="noopener">プライバシーポリシー</a><a href="' + h(TERMS) + '" target="_blank" rel="noopener">利用規約</a></div>');
+  }
+  /* デスクトップ版の Matsuko Editor に Google ドライブのログインを渡す */
+  if (st.dlg === 'gdesk' && st.gdesk) {
+    const g = st.gdesk, u = cloudUser('gd'), nm = (u && (u.name || u.email)) || '';
+    if (g.done) return card('<h2 id="dlgT">ログインしました</h2><p class="lgn-sub">Google ドライブ・デスクトップ版の Matsuko Editor</p>' +
+      (nm ? '<div class="lgn-who"><span class="lgn-av" aria-hidden="true">' + h(nm.slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(nm) + '</b><span>' + h((u && u.email) || '') + '</span></div></div>' : '') +
+      '<button type="button" class="b pri lgn-go" data-a="cancel">閉じる</button>');
+    return card('<h2 id="dlgT">Google ドライブ</h2><p class="lgn-sub">デスクトップ版の Matsuko Editor</p>' +
+      '<div class="lgn-code"><span>確認コード</span><b>' + h(deskCode(g.c)) + '</b></div>' +
+      '<p class="er" role="alert">' + h(st.err) + '</p>' +
+      '<button type="button" class="b pri lgn-go" data-a="gdesk-go"' + (st.busy || !cloudOn('gd') ? ' disabled' : '') + '>Google でログイン</button>' +
+      '<div class="lgn-ft"><button type="button" class="lk" data-a="cancel">キャンセル</button></div>');
   }
   /* デスクトップ版の Portal にログインを渡す（?desk=コード。main.ts の desktopLogin） */
   if (st.dlg === 'desk') {
@@ -343,7 +380,9 @@ function fromQuery(): void {
   if (err) { if (st.page === 'account') st.msg = err; else { st.dlg = st.dlg || 'login'; st.err = err; } }
   const dk = q.get('desk') || '';
   if (DESK_RE.test(dk)) { deskSet(dk); st.wl = ''; const p = q.get('prov'); if (p === 'ms' || p === 'google') st.ret = p; }
-  if (q.get('login') || q.get('signup') || q.get('acct') || q.get('desk')) history.replaceState(null, '', location.pathname);
+  const gk = q.get('gdesk') || '', hk = new URLSearchParams(location.hash.replace(/^#/, '')).get('k') || '';
+  if (DESK_RE.test(gk) && /^[A-Za-z0-9_-]{43}$/.test(hk)) { st.gdesk = { c: gk, k: hk }; st.dlg = 'gdesk'; st.wl = ''; }
+  if (q.get('login') || q.get('signup') || q.get('acct') || q.get('desk') || gk) history.replaceState(null, '', location.pathname);
 }
 /* デスクトップ版から開かれたとき：ログインしていれば確かめる画面、まだならログイン（選ばれた方法があれば、そのまま進む） */
 function deskStart(): void {
@@ -368,7 +407,7 @@ async function start(): Promise<void> {
     st.srv = r.ok && st.cfg.ok ? 'ok' : 'none';
   } catch { st.srv = 'none'; }
   render();
-  if (st.srv === 'ok') { load(); loadAcct(); deskStart(); cloudCfg(API).then(() => render()); }
+  if (st.srv === 'ok') { load(); loadAcct(); deskStart(); cloudCfg(API).then(() => { render(); loadCloudProjects(); }); }
 }
 
 function openDlg(k: 'new' | 'join' | 'folder'): void {
@@ -388,7 +427,20 @@ document.addEventListener('click', (e) => {
   const a = ab?.dataset.a, v = ab?.dataset.v || '';
   if (a === 'umenu') { st.um = !st.um; render(); return; }
   if (a === 'new' || a === 'join') openDlg(a);
-  else if (a === 'cancel') { if (st.dlg === 'desk' || (st.dlg === 'login' && deskGet())) { deskSet(''); st.desk = ''; } st.dlg = ''; render(); }
+  else if (a === 'gdesk-go' && st.gdesk) {
+    const g = st.gdesk;
+    st.busy = true; st.err = ''; render();
+    cloudLogin('gd').then(() => {
+      const t = gaLoad();
+      if (!t || !t.at) throw new Error('ログインできませんでした');
+      return seal(g.k, { at: t.at, exp: t.exp, rt: t.rt || '', name: t.name, email: t.email });
+    }).then((d) => api('handoff', { c: g.c, d })).then(() => { st.busy = false; g.done = true; render(); }, (x: Error) => {
+      st.busy = false; const m = String(x && x.message || x);
+      if (m !== 'cancel') st.err = m === 'popup' ? 'ポップアップを許可してください' : m;
+      render();
+    });
+  }
+  else if (a === 'cancel') { if (st.dlg === 'gdesk') st.gdesk = null; if (st.dlg === 'desk' || (st.dlg === 'login' && deskGet())) { deskSet(''); st.desk = ''; } st.dlg = ''; render(); }
   else if (a === 'desk-ok') {
     const c = deskGet();
     if (!c) { st.dlg = ''; render(); return; }
@@ -470,6 +522,6 @@ document.addEventListener('keydown', (e) => {
   if (st.um) { st.um = false; render(); return; }
   if (st.dlg) { st.dlg = ''; render(); } else if (st.wl) wlClose();
 });
-addEventListener('focus', () => { if (st.srv === 'ok') load(); });
+addEventListener('focus', () => { if (st.srv === 'ok') { load(); loadCloudProjects(); } });
 
 start();

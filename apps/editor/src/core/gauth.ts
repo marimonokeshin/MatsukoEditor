@@ -119,3 +119,32 @@ export function gaLogin(hint?: string): Promise<GUser | null> {
     return gaUser();
   });
 }
+
+/* ---------- デスクトップ版への受け渡し（docs/cloud-sync-plan.md の段階 3） ----------
+   デスクトップ版は Google のログインをアプリの中でできないため、いつものブラウザーでログインして、鍵を渡す。
+   鍵（AES-GCM の 32 バイト）はアドレスの # にだけ置くので、サーバー（/api/handoff）には暗号にしたものしか届かない */
+function ub64(s: string): Uint8Array { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+/** 受け渡しの鍵を作る（base64url） */
+export function handKey(): string { const a = new Uint8Array(32); crypto.getRandomValues(a); return b64u(a.buffer); }
+/** 受け渡しのコード（40 文字） */
+export function handCode(): string { return rnd(40); }
+function aes(k: string, use: KeyUsage): Promise<CryptoKey> { return crypto.subtle.importKey('raw', ub64(k) as BufferSource, 'AES-GCM', false, [use]); }
+/** 暗号にする（base64url の iv + 本体） */
+export async function seal(k: string, v: unknown): Promise<string> {
+  const iv = new Uint8Array(12); crypto.getRandomValues(iv);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(k, 'encrypt'), new TextEncoder().encode(JSON.stringify(v))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+  return b64u(out.buffer);
+}
+/** 暗号を戻す（鍵が違う・壊れていれば例外） */
+export async function unseal<T>(k: string, d: string): Promise<T> {
+  const a = ub64(d);
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.slice(0, 12) }, await aes(k, 'decrypt'), a.slice(12));
+  return JSON.parse(new TextDecoder().decode(pt)) as T;
+}
+/** 受け取ったログインを入れる（形を確かめる） */
+export function gaSet(v: Partial<GTok> | null): boolean {
+  if (!v || typeof v.at !== 'string' || !v.at || typeof v.email !== 'string') return false;
+  save({ at: v.at, exp: +(v.exp || 0), rt: typeof v.rt === 'string' && v.rt ? v.rt : undefined, name: String(v.name || ''), email: v.email });
+  return true;
+}

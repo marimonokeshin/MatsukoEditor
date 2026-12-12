@@ -981,6 +981,7 @@ html.phone .phsh b{flex:1;font-size:16px;font-weight:700;color:var(--tx)}
 .pkgcf{display:flex;flex-direction:column;gap:6px;margin:4px 0 14px;max-height:220px;overflow:auto}
 /* OneDrive から開く（onedrive.ts） */
 .odl{display:flex;flex-direction:column;gap:2px;max-height:360px;overflow:auto;margin:0 0 14px;border:1px solid var(--bd);border-radius:4px}
+.odcode{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;margin:8px 0 4px;background:var(--bg2,rgba(128,128,128,.12));border-radius:6px}.odcode b{font-size:24px;letter-spacing:.12em}
 .odr{display:flex;align-items:center;gap:10px;padding:8px 10px}
 .odr+.odr{border-top:1px solid var(--bd)}
 .odn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -7464,6 +7465,242 @@ function libReset() {
   LIB$1.at = 0;
   libLoad(true);
 }
+const KEY$2 = "matsuko.gd";
+const AUTH$1 = "https://accounts.google.com/o/oauth2/v2/auth";
+const GSCOPE = "openid email profile https://www.googleapis.com/auth/drive.file";
+const GA = { id: "", code: false, api: "/api/", redir: () => location.origin + "/auth/" };
+const now$2 = () => Math.floor(Date.now() / 1e3);
+function gaLoad() {
+  try {
+    return JSON.parse(localStorage.getItem(KEY$2) || "null");
+  } catch {
+    return null;
+  }
+}
+function save$1(v) {
+  try {
+    if (v) localStorage.setItem(KEY$2, JSON.stringify(v));
+    else localStorage.removeItem(KEY$2);
+  } catch {
+  }
+}
+function rnd$1(n) {
+  const c = "abcdefghijkmnpqrstuvwxyz23456789", a = new Uint8Array(n);
+  crypto.getRandomValues(a);
+  let s = "";
+  for (let i = 0; i < n; i++) s += c[a[i] % c.length];
+  return s;
+}
+function b64u$1(buf) {
+  let s = "";
+  const b = new Uint8Array(buf);
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function gaInit(id, code, api2) {
+  GA.id = id || "";
+  GA.code = !!code;
+}
+function gaUser() {
+  const t = gaLoad();
+  return t && t.email ? { name: t.name || "", email: t.email } : null;
+}
+function gaReady() {
+  const t = gaLoad();
+  return !!(t && (t.at && t.exp - 60 > now$2() || t.rt && GA.code));
+}
+function gaClear() {
+  save$1(null);
+}
+function gaExpire() {
+  const t = gaLoad();
+  if (t) {
+    t.exp = 0;
+    save$1(t);
+  }
+}
+let refreshing = null;
+async function refresh(rt) {
+  const r = await fetch(GA.api + "gtoken", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refresh_token: rt }) });
+  const j = await r.json().catch(() => ({}));
+  const t = gaLoad();
+  if (!r.ok || !j.access_token) {
+    if (r.status === 400 && t) {
+      delete t.rt;
+      t.exp = 0;
+      save$1(t);
+    }
+    throw new Error("LOGIN");
+  }
+  save$1({ at: j.access_token, exp: now$2() + (+j.expires_in || 3600), rt: j.refresh_token || t && t.rt || rt, name: t && t.name || "", email: t && t.email || "" });
+  return j.access_token;
+}
+async function gaToken() {
+  const t = gaLoad();
+  if (t && t.at && t.exp - 60 > now$2()) return t.at;
+  if (t && t.rt && GA.code) {
+    if (!refreshing) refreshing = refresh(t.rt).finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  }
+  throw new Error("LOGIN");
+}
+function popupResult(href, origin, st) {
+  if (!href || href.indexOf(origin) !== 0) return null;
+  let u;
+  try {
+    u = new URL(href);
+  } catch {
+    return null;
+  }
+  for (const s of [u.search.replace(/^\?/, ""), u.hash.replace(/^#/, "")]) {
+    const p = new URLSearchParams(s);
+    if (p.get("state") === st) return p;
+  }
+  return null;
+}
+function gaLogin(hint) {
+  if (!GA.id) return Promise.reject(new Error("使えません"));
+  const w = window.open("", "matsuko-gd", "width=520,height=680");
+  if (!w) return Promise.reject(new Error("popup"));
+  const st = "gd" + rnd$1(20), ver = rnd$1(64), code = GA.code;
+  const old = gaLoad();
+  const mail = hint || old && old.email || "";
+  const go2 = code ? crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver)).then((d) => b64u$1(d)) : Promise.resolve("");
+  return go2.then((ch) => {
+    const p = new URLSearchParams({ client_id: GA.id, redirect_uri: GA.redir(), scope: GSCOPE, state: st, include_granted_scopes: "true" });
+    if (code) {
+      p.set("response_type", "code");
+      p.set("access_type", "offline");
+      p.set("code_challenge", ch);
+      p.set("code_challenge_method", "S256");
+      if (!(old && old.rt)) p.set("prompt", "consent" + (mail ? "" : " select_account"));
+    } else p.set("response_type", "token");
+    if (mail) p.set("login_hint", mail);
+    else if (!p.get("prompt")) p.set("prompt", "select_account");
+    w.location.href = AUTH$1 + "?" + p.toString();
+    return new Promise((ok2, ng) => {
+      const t = setInterval(() => {
+        if (w.closed) {
+          clearInterval(t);
+          ng(new Error("cancel"));
+          return;
+        }
+        let href = "";
+        try {
+          href = w.location.href;
+        } catch {
+          return;
+        }
+        const hs = popupResult(href, location.origin, st);
+        if (!hs) return;
+        clearInterval(t);
+        try {
+          w.close();
+        } catch {
+        }
+        if (hs.get("error")) ng(new Error(hs.get("error_description") || hs.get("error") || "error"));
+        else ok2(hs);
+      }, 100);
+    });
+  }).then(async (hs) => {
+    let at = "", exp = 0, rt = "", scope = "";
+    if (code) {
+      const r = await fetch(GA.api + "gtoken", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: hs.get("code"), verifier: ver }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.access_token) throw new Error(j.desc || j.error || "ログインできませんでした");
+      at = j.access_token;
+      exp = now$2() + (+j.expires_in || 3600);
+      rt = j.refresh_token || "";
+      scope = j.scope || "";
+    } else {
+      at = hs.get("access_token") || "";
+      exp = now$2() + (+(hs.get("expires_in") || 0) || 3600);
+      scope = hs.get("scope") || "";
+    }
+    if (!/drive\.file/.test(scope)) throw new Error("Google ドライブへのアクセスが許可されていません");
+    const u = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + at } }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
+    const o = gaLoad();
+    const same = !o || !u.email || o.email === u.email;
+    save$1({ at, exp, rt: rt || same && o && o.rt || void 0, name: u.name || same && o && o.name || "", email: u.email || same && o && o.email || "" });
+    return gaUser();
+  });
+}
+function ub64(s) {
+  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+  const a = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+  return a;
+}
+function handKey() {
+  const a = new Uint8Array(32);
+  crypto.getRandomValues(a);
+  return b64u$1(a.buffer);
+}
+function handCode() {
+  return rnd$1(40);
+}
+function aes(k, use) {
+  return crypto.subtle.importKey("raw", ub64(k), "AES-GCM", false, [use]);
+}
+async function unseal(k, d) {
+  const a = ub64(d);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: a.slice(0, 12) }, await aes(k, "decrypt"), a.slice(12));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function gaSet(v) {
+  if (!v || typeof v.at !== "string" || !v.at || typeof v.email !== "string") return false;
+  save$1({ at: v.at, exp: +(v.exp || 0), rt: typeof v.rt === "string" && v.rt ? v.rt : void 0, name: String(v.name || ""), email: v.email });
+  return true;
+}
+typeof SuppressedError === "function" ? SuppressedError : function(error, suppressed, message) {
+  var e = new Error(message);
+  return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
+};
+function transformCallback(callback, once = false) {
+  return window.__TAURI_INTERNALS__.transformCallback(callback, once);
+}
+async function invoke(cmd, args = {}, options) {
+  return window.__TAURI_INTERNALS__.invoke(cmd, args, options);
+}
+var TauriEvent;
+(function(TauriEvent2) {
+  TauriEvent2["WINDOW_RESIZED"] = "tauri://resize";
+  TauriEvent2["WINDOW_MOVED"] = "tauri://move";
+  TauriEvent2["WINDOW_CLOSE_REQUESTED"] = "tauri://close-requested";
+  TauriEvent2["WINDOW_DESTROYED"] = "tauri://destroyed";
+  TauriEvent2["WINDOW_FOCUS"] = "tauri://focus";
+  TauriEvent2["WINDOW_BLUR"] = "tauri://blur";
+  TauriEvent2["WINDOW_SCALE_FACTOR_CHANGED"] = "tauri://scale-change";
+  TauriEvent2["WINDOW_THEME_CHANGED"] = "tauri://theme-changed";
+  TauriEvent2["WINDOW_CREATED"] = "tauri://window-created";
+  TauriEvent2["WINDOW_SUSPENDED"] = "tauri://suspended";
+  TauriEvent2["WINDOW_RESUMED"] = "tauri://resumed";
+  TauriEvent2["WEBVIEW_CREATED"] = "tauri://webview-created";
+  TauriEvent2["DRAG_ENTER"] = "tauri://drag-enter";
+  TauriEvent2["DRAG_OVER"] = "tauri://drag-over";
+  TauriEvent2["DRAG_DROP"] = "tauri://drag-drop";
+  TauriEvent2["DRAG_LEAVE"] = "tauri://drag-leave";
+})(TauriEvent || (TauriEvent = {}));
+async function _unlisten(event, eventId) {
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__.unregisterListener(event, eventId);
+  await invoke("plugin:event|unlisten", {
+    event,
+    eventId
+  });
+}
+async function listen(event, handler, options) {
+  var _a;
+  const target2 = (_a = void 0) !== null && _a !== void 0 ? _a : { kind: "Any" };
+  return invoke("plugin:event|listen", {
+    event,
+    target: target2,
+    handler: transformCallback(handler)
+  }).then((eventId) => {
+    return async () => _unlisten(event, eventId);
+  });
+}
 var ON = false, LAST$3 = -1;
 function progressShow(title, text) {
   var d = document.getElementById("dlg");
@@ -7536,11 +7773,11 @@ function touch(L, name, now2, thumb2) {
 function sorted(L) {
   return L.list.slice().sort((a, b) => b.at - a.at);
 }
-var KEY$2 = "matsuko.myTemplates";
+var KEY$1 = "matsuko.myTemplates";
 var STRUCT = { id: 1, tr: 1, start: 1, in: 1, out: 1, link: 1, type: 1, m: 1 };
 function myTemplates() {
   try {
-    var L = JSON.parse(localStorage.getItem(KEY$2) || "[]");
+    var L = JSON.parse(localStorage.getItem(KEY$1) || "[]");
     return Array.isArray(L) ? L : [];
   } catch (e) {
     return [];
@@ -7548,7 +7785,7 @@ function myTemplates() {
 }
 function store$1(L) {
   try {
-    localStorage.setItem(KEY$2, JSON.stringify(L));
+    localStorage.setItem(KEY$1, JSON.stringify(L));
     return true;
   } catch (e) {
     toast("テンプレートを保存できませんでした（保存できる量を超えた可能性があります）");
@@ -8225,7 +8462,7 @@ function maskCanvas(c, u, w, h2, k, gray2) {
     sm.height = mh;
     var sx = sm.getContext("2d"), im = sx.createImageData(mw, mh), d = im.data;
     var shape = u === "stMask" ? dv(c, "mkS") : "", cx = (0.5 + dv(c, "mkX") / 100) * w, cy = (0.5 + dv(c, "mkY") / 100) * h2, rx = Math.max(1, dv(c, "mkW") / 200 * w), ry = Math.max(1, dv(c, "mkH") / 200 * h2);
-    var f = Math.max(0.5, dv(c, "mkF") * k), inv = !!+dv(c, "mkInv");
+    var f = Math.max(0.5, dv(c, "mkF") * k), inv2 = !!+dv(c, "mkInv");
     var cp = u === "stCrop", l = cp ? dv(c, "cpL") / 100 * w : 0, r = cp ? w - dv(c, "cpR") / 100 * w : w, t = cp ? dv(c, "cpT") / 100 * h2 : 0, b = cp ? h2 - dv(c, "cpB") / 100 * h2 : h2;
     var sstep = function(e) {
       return e <= 0 ? 0 : e >= 1 ? 1 : e * e * (3 - 2 * e);
@@ -8242,7 +8479,7 @@ function maskCanvas(c, u, w, h2, k, gray2) {
           dist = qx > 0 || qy > 0 ? Math.sqrt(Math.max(qx, 0) * Math.max(qx, 0) + Math.max(qy, 0) * Math.max(qy, 0)) : Math.max(qx, qy);
         }
         var a = sstep(0.5 - dist / f);
-        v *= inv ? 1 - a : a;
+        v *= inv2 ? 1 - a : a;
       }
       var o = (j * mw + i) * 4, g2 = Math.round(v * 255);
       if (gray2) {
@@ -8706,10 +8943,10 @@ function maskPreload(from, to) {
 function maskUnpin() {
   PIN.clear();
 }
-function segMask(sg, lt, inv) {
+function segMask(sg, lt, inv2) {
   if (!sg || !sg.f || !sg.n || !sg.w) return null;
   var i = Math.max(0, Math.min(sg.n - 1, Math.round((lt - (+sg.t0 || 0)) * (+sg.fps || 30)))), k = Math.floor(i / CH);
-  var ck = sg.f + "|" + i + "|" + (inv ? 1 : 0), cv = CVS.get(ck);
+  var ck = sg.f + "|" + i + "|" + (inv2 ? 1 : 0), cv = CVS.get(ck);
   if (cv) return cv;
   var u = chunk(sg, k);
   if (E.playing && i % CH > CH / 2) chunk(sg, k + 1);
@@ -8722,7 +8959,7 @@ function segMask(sg, lt, inv) {
   for (var p = 0; p < fs; p++) {
     var v = u[off + p];
     d[p * 4] = d[p * 4 + 1] = d[p * 4 + 2] = 255;
-    d[p * 4 + 3] = inv ? 255 - v : v;
+    d[p * 4 + 3] = inv2 ? 255 - v : v;
   }
   x.putImageData(im, 0, 0);
   CVS.set(ck, cv);
@@ -12139,168 +12376,6 @@ function apply(o, z) {
     toast("素材をこのブラウザに保存できませんでした：" + (e && e.message || e));
   });
 }
-const KEY$1 = "matsuko.gd";
-const AUTH$1 = "https://accounts.google.com/o/oauth2/v2/auth";
-const GSCOPE = "openid email profile https://www.googleapis.com/auth/drive.file";
-const GA = { id: "", code: false, api: "/api/", redir: () => location.origin + "/auth/" };
-const now$2 = () => Math.floor(Date.now() / 1e3);
-function gaLoad() {
-  try {
-    return JSON.parse(localStorage.getItem(KEY$1) || "null");
-  } catch {
-    return null;
-  }
-}
-function save$1(v) {
-  try {
-    if (v) localStorage.setItem(KEY$1, JSON.stringify(v));
-    else localStorage.removeItem(KEY$1);
-  } catch {
-  }
-}
-function rnd$1(n) {
-  const c = "abcdefghijkmnpqrstuvwxyz23456789", a = new Uint8Array(n);
-  crypto.getRandomValues(a);
-  let s = "";
-  for (let i = 0; i < n; i++) s += c[a[i] % c.length];
-  return s;
-}
-function b64u$1(buf) {
-  let s = "";
-  const b = new Uint8Array(buf);
-  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-function gaInit(id, code, api2) {
-  GA.id = id || "";
-  GA.code = !!code;
-}
-function gaUser() {
-  const t = gaLoad();
-  return t && t.email ? { name: t.name || "", email: t.email } : null;
-}
-function gaReady() {
-  const t = gaLoad();
-  return !!(t && (t.at && t.exp - 60 > now$2() || t.rt && GA.code));
-}
-function gaClear() {
-  save$1(null);
-}
-function gaExpire() {
-  const t = gaLoad();
-  if (t) {
-    t.exp = 0;
-    save$1(t);
-  }
-}
-let refreshing = null;
-async function refresh(rt) {
-  const r = await fetch(GA.api + "gtoken", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refresh_token: rt }) });
-  const j = await r.json().catch(() => ({}));
-  const t = gaLoad();
-  if (!r.ok || !j.access_token) {
-    if (r.status === 400 && t) {
-      delete t.rt;
-      t.exp = 0;
-      save$1(t);
-    }
-    throw new Error("LOGIN");
-  }
-  save$1({ at: j.access_token, exp: now$2() + (+j.expires_in || 3600), rt: j.refresh_token || t && t.rt || rt, name: t && t.name || "", email: t && t.email || "" });
-  return j.access_token;
-}
-async function gaToken() {
-  const t = gaLoad();
-  if (t && t.at && t.exp - 60 > now$2()) return t.at;
-  if (t && t.rt && GA.code) {
-    if (!refreshing) refreshing = refresh(t.rt).finally(() => {
-      refreshing = null;
-    });
-    return refreshing;
-  }
-  throw new Error("LOGIN");
-}
-function popupResult(href, origin, st) {
-  if (!href || href.indexOf(origin) !== 0) return null;
-  let u;
-  try {
-    u = new URL(href);
-  } catch {
-    return null;
-  }
-  for (const s of [u.search.replace(/^\?/, ""), u.hash.replace(/^#/, "")]) {
-    const p = new URLSearchParams(s);
-    if (p.get("state") === st) return p;
-  }
-  return null;
-}
-function gaLogin(hint) {
-  if (!GA.id) return Promise.reject(new Error("使えません"));
-  const w = window.open("", "matsuko-gd", "width=520,height=680");
-  if (!w) return Promise.reject(new Error("popup"));
-  const st = "gd" + rnd$1(20), ver = rnd$1(64), code = GA.code;
-  const old = gaLoad();
-  const mail = hint || old && old.email || "";
-  const go2 = code ? crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver)).then((d) => b64u$1(d)) : Promise.resolve("");
-  return go2.then((ch) => {
-    const p = new URLSearchParams({ client_id: GA.id, redirect_uri: GA.redir(), scope: GSCOPE, state: st, include_granted_scopes: "true" });
-    if (code) {
-      p.set("response_type", "code");
-      p.set("access_type", "offline");
-      p.set("code_challenge", ch);
-      p.set("code_challenge_method", "S256");
-      if (!(old && old.rt)) p.set("prompt", "consent" + (mail ? "" : " select_account"));
-    } else p.set("response_type", "token");
-    if (mail) p.set("login_hint", mail);
-    else if (!p.get("prompt")) p.set("prompt", "select_account");
-    w.location.href = AUTH$1 + "?" + p.toString();
-    return new Promise((ok2, ng) => {
-      const t = setInterval(() => {
-        if (w.closed) {
-          clearInterval(t);
-          ng(new Error("cancel"));
-          return;
-        }
-        let href = "";
-        try {
-          href = w.location.href;
-        } catch {
-          return;
-        }
-        const hs = popupResult(href, location.origin, st);
-        if (!hs) return;
-        clearInterval(t);
-        try {
-          w.close();
-        } catch {
-        }
-        if (hs.get("error")) ng(new Error(hs.get("error_description") || hs.get("error") || "error"));
-        else ok2(hs);
-      }, 100);
-    });
-  }).then(async (hs) => {
-    let at = "", exp = 0, rt = "", scope = "";
-    if (code) {
-      const r = await fetch(GA.api + "gtoken", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: hs.get("code"), verifier: ver }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.access_token) throw new Error(j.desc || j.error || "ログインできませんでした");
-      at = j.access_token;
-      exp = now$2() + (+j.expires_in || 3600);
-      rt = j.refresh_token || "";
-      scope = j.scope || "";
-    } else {
-      at = hs.get("access_token") || "";
-      exp = now$2() + (+(hs.get("expires_in") || 0) || 3600);
-      scope = hs.get("scope") || "";
-    }
-    if (!/drive\.file/.test(scope)) throw new Error("Google ドライブへのアクセスが許可されていません");
-    const u = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + at } }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
-    const o = gaLoad();
-    const same = !o || !u.email || o.email === u.email;
-    save$1({ at, exp, rt: rt || same && o && o.rt || void 0, name: u.name || same && o && o.name || "", email: u.email || same && o && o.email || "" });
-    return gaUser();
-  });
-}
 var API = "https://www.googleapis.com/drive/v3";
 var UP = "https://www.googleapis.com/upload/drive/v3";
 var DIR$1 = "Matsuko Editor";
@@ -12495,6 +12570,31 @@ function download(id, onp) {
     })();
   });
 }
+function inv(c, a) {
+  return window.__TAURI_INTERNALS__.invoke(c, a).catch(function(e) {
+    var m = String(e && e.message || e);
+    if (m === "LOGIN") gaExpire();
+    throw new Error(m);
+  });
+}
+function deskUpload(name, path, ver, force) {
+  return folder(true).then(function(d) {
+    return byName(name).then(function(f) {
+      if (f && !ver && !force) throw new Error("EXISTS");
+      if (f && ver && !force && String(f.version) !== String(ver)) throw new Error("CHANGED");
+      return token$1().then(function(at) {
+        return inv("gd_upload", { at, path, id: f ? f.id : null, parent: d, name });
+      });
+    });
+  }).then(function(j) {
+    return { id: j.id, name: j.name, eTag: j.version };
+  });
+}
+function deskDownload(id, name) {
+  return token$1().then(function(at) {
+    return inv("gd_download", { at, id, name });
+  });
+}
 var GD = {
   id: "gd",
   name: "Google ドライブ",
@@ -12515,7 +12615,9 @@ var GD = {
   delLock,
   delLockNow,
   upload,
-  download
+  download,
+  deskUpload,
+  deskDownload
 };
 var gapiP = null;
 function loadPicker() {
@@ -12615,15 +12717,30 @@ function odOn() {
   return !HOST && !!(OD.cfg && OD.cfg.clientId);
 }
 function gdOn() {
-  return !HOST && !!(OD.cfg && OD.cfg.googleId);
+  return !!(OD.cfg && OD.cfg.googleId);
 }
 function odUser() {
   var t = load();
   return t && t.rt ? { name: t.name || "", email: t.email || "" } : null;
 }
+var SITE$2 = "https://yahibostudio.pages.dev/";
 function check$1() {
-  if (HOST || OD.cfg !== void 0) return;
+  if (OD.cfg !== void 0) return;
   OD.cfg = null;
+  if (HOST) {
+    fetch(SITE$2 + "api/ping", { cache: "no-store" }).then(function(r) {
+      return r.ok ? r.json() : null;
+    }).then(function(j) {
+      if (!j || !j.googleId) return;
+      OD.cfg = { clientId: "", googleId: j.googleId };
+      gdInit(j.googleId, !!j.gcode);
+      GA.api = SITE$2 + "api/";
+      GD.login = deskLogin;
+      afterCfg();
+    }).catch(function() {
+    });
+    return;
+  }
   if (!/^https:$/.test(location.protocol) || window.self !== window.top) return;
   fetch(location.origin + "/api/ping", { cache: "no-store" }).then(function(r) {
     return r.ok ? r.json() : null;
@@ -12633,6 +12750,7 @@ function check$1() {
       gdInit(OD.cfg.googleId, !!j.gcode, redir);
       afterCfg();
       linked$1();
+      fromPortal();
     }
   }).catch(function() {
   });
@@ -12821,7 +12939,7 @@ function odListRaw() {
 }
 function me(b) {
   var u = (b || B()).user() || {};
-  return { user: u.name || u.email || "", host: "ブラウザ", run: RUN$1, app: "Matsuko Editor" };
+  return { user: u.name || u.email || "", host: HOST ? "デスクトップ版" : "ブラウザ", run: RUN$1, app: "Matsuko Editor" };
 }
 function other(o, b) {
   if (!o) return null;
@@ -13024,17 +13142,27 @@ function odSave(asNew, force, nameIn) {
     var b = B(), c0 = cur(), c = c0 && c0.pv === b.id ? c0 : null, name = nameIn || fname$1(), eTag = !asNew && c && c.name === name ? c.eTag : null;
     progressShow(J(b.name) + "に保存しています", name);
     progressSet(null);
-    return buildProjectFile().then(function(r) {
+    var onp = function(d, t) {
+      progressSet(t ? d / t : null, "アップロードしています…（" + bytes(d) + "／" + bytes(t) + "）");
+    };
+    var job = HOST && b.deskUpload ? deskPack(name).then(function(path) {
+      progressShow(J(b.name) + "に保存しています", name);
       progressSet(0, "アップロードしています…");
-      return b.upload(name, r.blob, eTag, force, function(d, t) {
-        progressSet(t ? d / t : null, "アップロードしています…（" + bytes(d) + "／" + bytes(t) + "）");
-      });
-    }).then(function(it) {
+      GDP = onp;
+      return b.deskUpload(name, path, eTag, force);
+    }) : buildProjectFile().then(function(r) {
+      progressSet(0, "アップロードしています…");
+      return b.upload(name, r.blob, eTag, force, onp);
+    });
+    return job.then(function(it) {
+      GDP = null;
       progressHide();
+      if (HOST) S.dirty = false;
       S.od = { pv: b.id, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P };
       take$1(it.name);
       toast(J(b.name) + "の「" + DIR + "」に「" + it.name + "」を保存しました");
     }).catch(function(e) {
+      GDP = null;
       progressHide();
       var m = String(e && e.message || e);
       if (m === "CHANGED") changedDlg$1();
@@ -13105,11 +13233,83 @@ function listDlg(err) {
   }).join("") + "</div>" : err ? "" : '<p class="mu">まだありません</p>');
   dlg$3(J(NM()) + "から開く", body, btn("再読み込み", "odReload", "", "sec") + btn("閉じる", "dlgNo", "", "pri"), 560);
 }
+function fromPortal() {
+  var u = new URL(location.href), pv2 = u.searchParams.get("cloud"), id = u.searchParams.get("id") || "";
+  if (!pv2) return;
+  ["cloud", "id", "name"].forEach(function(k) {
+    u.searchParams.delete(k);
+  });
+  history.replaceState(null, "", u.pathname + u.search + u.hash);
+  openById(pv2, id);
+}
+function openById(pv2, id) {
+  if (pv2 !== "od" && pv2 !== "gd" || !/^[A-Za-z0-9!_.-]{1,200}$/.test(id)) return;
+  if (OD.cfg === void 0 || OD.cfg === null && HOST && !(openById.n > 20)) {
+    openById.n = (openById.n || 0) + 1;
+    check$1();
+    setTimeout(function() {
+      openById(pv2, id);
+    }, 500);
+    return;
+  }
+  if (pv2 === "od" && !odOn() || pv2 === "gd" && !gdOn()) {
+    toast("このクラウドは使えません");
+    return;
+  }
+  PV$2 = pv2;
+  var go2 = function() {
+    B().list().then(function(L) {
+      var b = B();
+      L.forEach(function(x) {
+        if (x.lockedBy === void 0) x.lockedBy = other(x.lock, b);
+      });
+      OD.files = L;
+      var i = L.findIndex(function(x) {
+        return x.id === id;
+      });
+      if (i < 0) toast("ファイルが見つかりませんでした");
+      else openItem(i);
+    }, function(e) {
+      if (isLoginErr(e)) relogin(pv2, go2);
+      else toast("開けませんでした：" + (e && e.message || e));
+    });
+  };
+  if (B().ready()) go2();
+  else {
+    again$1 = go2;
+    dlg$3(J(NM()) + "にログイン", "", btn("キャンセル", "dlgNo", "", "sec") + btn("ログイン", "odRelogin", pv2, "pri"), 420);
+  }
+}
 function openItem(i) {
   var x = (OD.files || [])[+i];
   if (!x) return;
   close$2();
   var b = B();
+  if (HOST && b.deskDownload) {
+    progressShow(J(b.name) + "から読み込んでいます", x.name);
+    progressSet(null);
+    GDP = function(d, t) {
+      progressSet(t ? d / t : null, bytes(d) + (t ? "／" + bytes(t) : ""));
+    };
+    b.deskDownload(x.id, x.name).then(function(path) {
+      GDP = null;
+      progressHide();
+      return unpackProject(path);
+    }).then(function(o) {
+      if (!o) return;
+      S.od = { pv: b.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P };
+      if (x.lockedBy) toast(who$2(x.lockedBy) + " が編集中のため、読み取り専用で開きました");
+      else take$1(x.name);
+    }).catch(function(e) {
+      GDP = null;
+      progressHide();
+      if (isLoginErr(e)) relogin(b.id, function() {
+        openItem(i);
+      });
+      else toast("開けませんでした：" + (e && e.message || e));
+    });
+    return;
+  }
   progressShow(J(b.name) + "から読み込んでいます", x.name);
   progressSet(null);
   b.download(x.id, function(d, t) {
@@ -13138,12 +13338,98 @@ function odPrefs(prefRow2) {
   var ln = [OD.link ? "OneDrive：" + OD.link : "", OD.glink ? "Google ドライブ：" + OD.glink : ""].filter(Boolean).join("、");
   return "<h3>クラウド</h3>" + (odOn() ? row2(ODB, "od") : "") + (gdOn() ? row2(GD, "gd") : "") + prefRow2("保存する場所", '<span class="pdpath pdval">' + [odOn() ? "OneDrive" : "", gdOn() ? "Google ドライブ" : ""].filter(Boolean).join("・") + " › " + h(DIR) + "</span>") + (yahibo() ? prefRow2("Yahibo アカウント", '<span class="t2">' + h(OD.acct || "") + (ln ? "（" + h(ln) + "）" : "") + "</span>") : "");
 }
+var GDP = null;
+function deskPack(name) {
+  if (!HOST.project.current) return Promise.reject(new Error("プロジェクトが開かれていません"));
+  return saveNow().then(function() {
+    return window.__TAURI_INTERNALS__.invoke("gd_path", { name });
+  }).then(function(path) {
+    progressShow("プロジェクトをまとめています", name);
+    progressSet(null);
+    return HOST.project.pack(forDisk(), path, true).then(function() {
+      return path;
+    });
+  });
+}
+function deskCode(c) {
+  var x = c.slice(0, 6).toUpperCase();
+  return x.slice(0, 3) + "-" + x.slice(3);
+}
+var DESK = null, deskOpen = function() {
+};
+function deskLogin() {
+  var c = handCode(), k = handKey(), end2 = Date.now() + 6e5;
+  var url = SITE$2 + "app/?gdesk=" + c + "#k=" + k;
+  DESK = c;
+  deskOpen = function() {
+    window.__TAURI_INTERNALS__.invoke("app_open_web", { url }).catch(function(e) {
+      toast(String(e));
+    });
+  };
+  deskOpen();
+  dlg$3(
+    "Google ドライブにログイン",
+    '<p class="mu" role="status">ブラウザーでログインしています…</p><div class="odcode"><span class="mu">確認コード</span><b>' + h(deskCode(c)) + '</b></div><p class="t-er" id="odDeskErr" role="alert"></p>',
+    btn("ブラウザーをもう一度開く", "gdDeskOpen", "", "sec") + btn("キャンセル", "dlgNo", "", "sec"),
+    420
+  );
+  return new Promise(function(ok2, ng) {
+    function stop(e) {
+      if (DESK === c) DESK = null;
+      ng(e);
+    }
+    function tick2() {
+      if (DESK !== c || document.getElementById("dlg").hidden) return stop(new Error("cancel"));
+      if (Date.now() > end2) {
+        close$2();
+        return stop(new Error("時間が過ぎました。もう一度ログインしてください"));
+      }
+      fetch(SITE$2 + "api/handoff?c=" + c, { cache: "no-store" }).then(function(r) {
+        return r.json().catch(function() {
+          return {};
+        }).then(function(j) {
+          return { st: r.status, ok: r.ok, j };
+        });
+      }).then(function(x) {
+        if (DESK !== c) return stop(new Error("cancel"));
+        if (x.st === 410) {
+          close$2();
+          return stop(new Error(x.j.error || "時間が過ぎました"));
+        }
+        if (!x.ok || !x.j.d) {
+          setTimeout(tick2, 2e3);
+          return;
+        }
+        return unseal(k, x.j.d).then(function(v) {
+          if (!gaSet(v)) throw new Error("受け取れませんでした");
+          DESK = null;
+          close$2();
+          ok2(GD.user());
+        }, function() {
+          close$2();
+          stop(new Error("受け取れませんでした"));
+        });
+      }, function() {
+        if (DESK === c) setTimeout(tick2, 4e3);
+      });
+    }
+    setTimeout(tick2, 2e3);
+  });
+}
 function init$B(rerender) {
-  if (HOST) return;
   afterCfg = rerender || function() {
   };
   check$1();
   addEventListener("pagehide", releaseNow);
+  if (HOST) {
+    listen("gd-progress", function(e) {
+      if (GDP && e.payload) GDP(e.payload.d, e.payload.t);
+    }).catch(function() {
+    });
+    ACT.gdDeskOpen = function() {
+      deskOpen();
+    };
+  }
   Object.assign(ACT, {
     odSave: function() {
       PV$2 = "od";
@@ -19100,7 +19386,10 @@ function init$p() {
     },
     /* 保存：プロジェクトを素材ごと 1 つのファイル（.matsuko）に保存する。2 回目からは同じファイルに上書き。名前を付けて保存は保存先を選び直す */
     save: function() {
-      if (HOST) return packProject(false);
+      if (HOST) {
+        if (S.od && S.od.p === P && ACT.cloudSave) return ACT.cloudSave();
+        return packProject(false);
+      }
       saveProjectFile(false);
     },
     saveAs: function() {
@@ -19172,7 +19461,7 @@ function init$p() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.41.0（ブラウザ版）"], ["更新日時", "2026/12/12 20:21"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.41.0（ブラウザ版）"], ["更新日時", "2026/12/12 20:59"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -22986,7 +23275,7 @@ function unpackProject(path) {
   PKG = 1;
   progressShow("プロジェクトを開いています");
   progressSet(null);
-  saveNow().catch(function() {
+  return saveNow().catch(function() {
   }).then(function() {
     return HOST.project.unpack(path || null);
   }).then(function(o) {
@@ -22996,9 +23285,11 @@ function unpackProject(path) {
       refreshRecent();
       toast("「" + o.name + "」を開きました（" + o.dir + "）");
     }
+    return o || null;
   }).catch(function(e) {
     pkgEnd();
     toast("開けませんでした：" + e);
+    return null;
   });
 }
 var PKG = 0;
@@ -23020,13 +23311,19 @@ function openPending() {
       unpackProject(p);
       return true;
     }
-    return HOST.project.takePortal().then(function(dir) {
-      if (!dir) return false;
-      if (HOST.project.current && HOST.project.current.dir === dir) return true;
-      openProject(function() {
-        return HOST.project.openRecent(dir);
+    return HOST.project.takeGd().then(function(g2) {
+      if (g2) {
+        openById("gd", g2[0]);
+        return true;
+      }
+      return HOST.project.takePortal().then(function(dir) {
+        if (!dir) return false;
+        if (HOST.project.current && HOST.project.current.dir === dir) return true;
+        openProject(function() {
+          return HOST.project.openRecent(dir);
+        });
+        return true;
       });
-      return true;
     });
   }).catch(function() {
     return false;
@@ -23844,7 +24141,7 @@ function adjust(cx, W2, H, c, t) {
       tx.globalCompositeOperation = "copy";
       tx.drawImage(cz2, 0, 0, W2, H);
       tx.globalCompositeOperation = "source-over";
-      var im = tx.getImageData(0, 0, W2, H), d = im.data, ccx = W2 / 2 + valueAt(c, "x", t) * W2 / 100, ccy = H / 2 + valueAt(c, "y", t) * H / 100, hw = Math.max(0.5, mw * W2 / 200), hh = Math.max(0.5, mh * H / 200), rr = valueAt(c, "rot", t) * Math.PI / 180, co = Math.cos(rr), si = Math.sin(rr), ff = Math.max(1, (+c.maskF || 0) * H / 1080), el = c.maskS === "ellipse", pp = adjPath(c) ? c.maskP : null, mn = Math.min(hw, hh), inv = !!+c.maskI, pbu = 0, pbv = 0;
+      var im = tx.getImageData(0, 0, W2, H), d = im.data, ccx = W2 / 2 + valueAt(c, "x", t) * W2 / 100, ccy = H / 2 + valueAt(c, "y", t) * H / 100, hw = Math.max(0.5, mw * W2 / 200), hh = Math.max(0.5, mh * H / 200), rr = valueAt(c, "rot", t) * Math.PI / 180, co = Math.cos(rr), si = Math.sin(rr), ff = Math.max(1, (+c.maskF || 0) * H / 1080), el = c.maskS === "ellipse", pp = adjPath(c) ? c.maskP : null, mn = Math.min(hw, hh), inv2 = !!+c.maskI, pbu = 0, pbv = 0;
       if (pp) pp.forEach(function(q2) {
         pbu = Math.max(pbu, Math.abs(q2[0]) * hw + ff);
         pbv = Math.max(pbv, Math.abs(q2[1]) * hh + ff);
@@ -23852,7 +24149,7 @@ function adjust(cx, W2, H, c, t) {
       for (var yy = 0; yy < H; yy++) for (var xx = 0; xx < W2; xx++) {
         var dx = xx + 0.5 - ccx, dy = yy + 0.5 - ccy, u = dx * co + dy * si, v = -dx * si + dy * co, dd = pp ? Math.abs(u) > pbu || Math.abs(v) > pbv ? 1e9 : pathDist(pp, u, v, hw, hh) : el ? (Math.sqrt(u * u / (hw * hw) + v * v / (hh * hh)) - 1) * mn : Math.max(Math.abs(u) - hw, Math.abs(v) - hh), al = 0.5 - dd / ff;
         al = al < 0 ? 0 : al > 1 ? 1 : al;
-        if (inv) al = 1 - al;
+        if (inv2) al = 1 - al;
         d[(yy * W2 + xx) * 4 + 3] *= al;
       }
       tx.putImageData(im, 0, 0);

@@ -15,7 +15,7 @@ import { draw, go, head } from './render';
 import { resetProject, toast } from './menus';
 import { bytes, progressHide, progressOn, progressSet, progressShow } from './progressDlg';
 import { ACT } from './actions';
-import { odOn, gdOn } from './onedrive';
+import { odOn, gdOn, openById } from './onedrive';
 
 /* ================================================================
    デスクトップ版（Tauri）：window.MatsukoHost があるときだけ使う。
@@ -161,8 +161,8 @@ export function packProject(asNew,force){if(!HOST.project.current)return ensureP
       if(e==='LOCKED'){toast('ほかの人が使っているため、このファイルには保存できません');return null;}
       toast('保存できませんでした：'+e);return null;});}
 export function unpackProject(path){PKG=1;progressShow('プロジェクトを開いています');progressSet(null);
-  saveNow().catch(function(){}).then(function(){return HOST.project.unpack(path||null);}).then(function(o){pkgEnd();if(o){loadOpened(o);refreshRecent();toast('「'+o.name+'」を開きました（'+o.dir+'）');}})
-    .catch(function(e){pkgEnd();toast('開けませんでした：'+e);});}
+  return saveNow().catch(function(){}).then(function(){return HOST.project.unpack(path||null);}).then(function(o){pkgEnd();if(o){loadOpened(o);refreshRecent();toast('「'+o.name+'」を開きました（'+o.dir+'）');}return o||null;})
+    .catch(function(e){pkgEnd();toast('開けませんでした：'+e);return null;});}
 /* 保存・取り出しの進み具合（package.rs が送る）：進み具合の画面を出して更新する。閉じるのは、保存・開くが終わったとき */
 var PKG=0; /* 保存・開くの最中（このときだけ進み具合を出す。終わったあとに届いた知らせで画面を出し直さない） */
 function pkgEnd(){PKG=0;progressHide();}
@@ -172,7 +172,8 @@ export function watchPackageProgress(){if(!HOST||!HOST.project.onPackageProgress
 /** OS から開くように頼まれた .matsuko があれば開く（あれば true） */
 export function openPending(){return HOST.project.takePending().then(function(p){if(p){unpackProject(p);return true;}
   /* Yahibo Studio Portal の「最近のプロジェクト」から開くように頼まれたとき */
-  return HOST.project.takePortal().then(function(dir){if(!dir)return false;if(HOST.project.current&&HOST.project.current.dir===dir)return true;openProject(function(){return HOST.project.openRecent(dir);});return true;});}).catch(function(){return false;});}
+  return HOST.project.takeGd().then(function(g){if(g){openById('gd',g[0]);return true;}
+  return HOST.project.takePortal().then(function(dir){if(!dir)return false;if(HOST.project.current&&HOST.project.current.dir===dir)return true;openProject(function(){return HOST.project.openRecent(dir);});return true;});});}).catch(function(){return false;});}
 
 /* ---------- 閉じるとき：プロジェクトファイルに保存していない変更があれば聞く ----------
    変更は作業用のフォルダーに自動で残っている（最近使ったプロジェクトから開ける）が、.matsuko には「保存」するまで入らない */

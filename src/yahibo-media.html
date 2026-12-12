@@ -830,7 +830,7 @@ async function okJson(r) {
 async function cloudCfg(api2) {
   if (CL.cfg !== null) return CL.cfg;
   CL.cfg = {};
-  if (!/^https:$/.test(location.protocol) && !/^localhost$|^127\./.test(location.hostname)) return CL.cfg;
+  if (!/^https:$/.test(location.protocol) && !/^localhost$|^127\./.test(location.hostname) && !window.__TAURI_INTERNALS__) return CL.cfg;
   try {
     const r = await fetch(api2 + "ping", { cache: "no-store" });
     const j = r.ok ? await r.json() : {};

@@ -17,6 +17,8 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 /// Portal から開くように頼まれた Matsuko Editor のプロジェクト（フォルダー）
 static PENDING_DIR: Mutex<Option<String>> = Mutex::new(None);
+/// Portal から開くように頼まれた、Google ドライブの Matsuko Editor のプロジェクト（ID・名前）
+static PENDING_GD: Mutex<Option<(String, String)>> = Mutex::new(None);
 /// このプロセスで動いているアプリ
 static ME: OnceLock<Kind> = OnceLock::new();
 
@@ -254,6 +256,27 @@ fn launch(kind: Kind, args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// 引数の --gd-open ID（Portal から頼まれた Google ドライブのプロジェクト。名前は --gd-name）
+fn gd_arg<S: AsRef<str>>(args: &[S]) -> Option<(String, String)> {
+    let v: Vec<&str> = args.iter().map(|a| a.as_ref()).collect();
+    let get = |k: &str| {
+        v.iter()
+            .position(|a| *a == k)
+            .and_then(|i| v.get(i + 1))
+            .map(|s| s.to_string())
+    };
+    let id = get("--gd-open")?;
+    if id.is_empty()
+        || id.len() > 200
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return None;
+    }
+    Some((id, get("--gd-name").unwrap_or_default()))
+}
+
 /// 引数の --open-dir（Portal から頼まれたプロジェクト）
 fn open_dir_arg<S: AsRef<str>>(args: &[S]) -> Option<String> {
     let v: Vec<&str> = args.iter().map(|a| a.as_ref()).collect();
@@ -277,6 +300,9 @@ pub fn start(app: &AppHandle, kind: Kind) -> Result<(), String> {
     }
     if let Some(u) = crate::swsite::url_arg(&args) {
         crate::swsite::set_pending(u);
+    }
+    if let Some(g) = gd_arg(&args) {
+        *PENDING_GD.lock().unwrap() = Some(g);
     }
     open(app, kind)
 }
@@ -470,6 +496,10 @@ pub fn second_launch(app: &AppHandle, args: Vec<String>) {
     if let Some(u) = crate::swsite::url_arg(&args) {
         crate::swsite::set_pending(u);
     }
+    if let Some(g) = gd_arg(&args) {
+        *PENDING_GD.lock().unwrap() = Some(g);
+        let _ = app.emit_to("main", "open-package", ());
+    }
     if let Err(e) = open(app, kind) {
         log::error!("窓を開けませんでした：{e}");
     }
@@ -513,6 +543,25 @@ pub fn app_open_package(app: AppHandle, path: String) -> Result<(), String> {
 #[tauri::command]
 pub fn app_take_project() -> Option<String> {
     PENDING_DIR.lock().unwrap().take()
+}
+
+/// Portal から：Google ドライブの Matsuko Editor のプロジェクトを、Matsuko Editor で開く
+#[tauri::command]
+pub fn app_open_gd(app: AppHandle, id: String, name: String) -> Result<(), String> {
+    let args = vec!["--gd-open".to_string(), id, "--gd-name".to_string(), name];
+    let g = gd_arg(&args).ok_or("ファイルの ID が正しくありません")?;
+    if separate() && ME.get().is_some_and(|m| *m != Kind::Editor) {
+        return launch(Kind::Editor, &args);
+    }
+    *PENDING_GD.lock().unwrap() = Some(g);
+    let _ = app.emit_to("main", "open-package", ());
+    open(&app, Kind::Editor)
+}
+
+/// Matsuko Editor の画面から：開くように頼まれた Google ドライブのプロジェクト（[ID, 名前]）
+#[tauri::command]
+pub fn app_take_gd() -> Option<(String, String)> {
+    PENDING_GD.lock().unwrap().take()
 }
 
 /// Web 版のアプリ（Yahibo Studio Portal の「Web 版」に出すもの）。ここにあるアドレスだけを開く
@@ -800,6 +849,16 @@ mod tests {
         );
         assert_eq!(Kind::parse(Kind::Portal.arg()), Some(Kind::Portal));
     }
+    #[test]
+    fn gd_args() {
+        assert_eq!(
+            gd_arg(&["--gd-open", "1aB-_x", "--gd-name", "番組.matsuko"]),
+            Some(("1aB-_x".into(), "番組.matsuko".into()))
+        );
+        assert_eq!(gd_arg(&["--gd-open", "a/b"]), None);
+        assert_eq!(gd_arg(&["--app=portal"]), None);
+    }
+
     #[test]
     fn open_dir() {
         assert_eq!(

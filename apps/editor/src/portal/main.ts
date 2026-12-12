@@ -13,6 +13,8 @@ import { scenarioProjects, type Recent } from './recent';
 import { h, when, thumb, ICON, logo, deskCode } from './view';
 import { provBtns, provName, welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, type Prov, type WStep } from './welcome';
 import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdata';
+import { cloudCfg, cloudOn, cloudProjects } from '../media/cloud';
+import { gaState } from '../core/gauth';
 
 export { h, when, thumb };
 
@@ -26,6 +28,8 @@ const st = {
   upd: { enabled: false, state: 'idle' as 'idle' | 'checking' | 'none' | 'found' | 'error' | 'installing', found: null as Avail | null, err: '', p: 0, ask: false },
   recent: [] as Recent[],
   cloud: null as CloudList | null,
+  /* Google ドライブの Matsuko Editor のプロジェクト（API。docs/cloud-sync-plan.md の段階 3） */
+  gdp: [] as { id: string; name: string; size: number; mt: number }[],
   /* Yahibo アカウント：ログインはブラウザーでして、受け渡しのコードで受け取る（サイトの /api/desk） */
   srv: 'checking' as 'checking' | 'none' | 'ok',
   cfg: {} as { ok?: boolean; clientId?: string; googleId?: string },
@@ -287,6 +291,22 @@ function cloud(max: number): string {
   }).join('') + '</div>';
 }
 
+function gdSec(max: number): string {
+  const xs = st.gdp.filter((p) => hit(p.name));
+  if (!xs.length) return '';
+  return '<div class="sec"><h2>クラウド</h2><span class="cat">Google ドライブ</span></div><div class="files">' + xs.slice(0, max).map((p) => {
+    const nm = p.name.replace(/\.matsuko$/i, '');
+    return '<button class="file" data-gdp="' + h(p.id) + '" title="' + h(nm) + '"><div class="th" style="background:' + thumb(nm, 'editor') + '"><span class="lg me">M</span></div>' +
+      '<div class="nm">' + h(nm) + '</div><div class="mt">Google ドライブ・' + when(p.mt) + '</div></button>';
+  }).join('') + '</div>';
+}
+async function loadGd(): Promise<void> {
+  await cloudCfg(SITE + 'api/');
+  if (!cloudOn('gd') || gaState() !== 'ok') { if (st.gdp.length) { st.gdp = []; render(); } return; }
+  try { st.gdp = await cloudProjects('gd'); } catch { st.gdp = []; }
+  render();
+}
+
 function seg(): string {
   const b = (v: typeof st.only, t: string) => '<button data-only="' + v + '" aria-pressed="' + (st.only === v) + '">' + t + '</button>';
   return '<div class="seg" role="group" aria-label="アプリで絞り込む">' + b('', 'すべて') + b('editor', 'Matsuko Editor') + b('scenario', 'Scenario Writer') + '</div>';
@@ -296,7 +316,7 @@ function home(): string {
   return '<h1>ホーム</h1>' +
     appSection('アプリ', 'デスクトップ版', DESK, updNote()) +
     appSection('Web 版', 'ブラウザーで開く', WEB) +
-    '<div class="sec"><h2>最近のプロジェクト</h2>' + seg() + '<button class="lk" data-go="projects">すべて表示</button></div>' + files(10) + team(8) + cloud(10);
+    '<div class="sec"><h2>最近のプロジェクト</h2>' + seg() + '<button class="lk" data-go="projects">すべて表示</button></div>' + files(10) + team(8) + cloud(10) + gdSec(10);
 }
 
 function apps(): string {
@@ -304,7 +324,7 @@ function apps(): string {
 }
 
 function projects(): string {
-  return '<h1>プロジェクト</h1><div class="sec">' + seg() + '</div>' + files(200) + team(500) + cloud(500);
+  return '<h1>プロジェクト</h1><div class="sec">' + seg() + '</div>' + files(200) + team(500) + cloud(500) + gdSec(500);
 }
 
 function update(): string {
@@ -389,6 +409,12 @@ document.addEventListener('click', (e) => {
   /* サイトへのリンク（ようこそ画面の使い方など）は、いつものブラウザーで開く */
   const ln = t.closest('a[href^="' + SITE + '"]') as HTMLAnchorElement | null;
   if (ln) { e.preventDefault(); openSite(ln.href.slice(SITE.length)); return; }
+  const gp = t.closest('[data-gdp]') as HTMLElement | null;
+  if (gp) {
+    const x = st.gdp.find((p) => p.id === gp.dataset.gdp);
+    if (x) invoke('app_open_gd', { id: x.id, name: x.name }).catch((y) => alert(String(y)));
+    return;
+  }
   const k = t.closest('[data-pkg]') as HTMLElement | null;
   if (k) {
     const x = st.cloud?.projects[+(k.dataset.pkg || 0)];
@@ -476,10 +502,10 @@ document.addEventListener('keydown', (e) => {
 listen<{ p: number; done?: boolean }>('update-progress', (e) => { if (st.upd.state === 'installing') { st.upd.p = e.payload.p; render(); } }).catch(() => {});
 /* ほかの窓（Scenario Writer）が保存したら、一覧を取り直す */
 addEventListener('storage', () => loadRecent());
-addEventListener('focus', () => { loadRecent(); loadCloud(); adopt().then((n) => { if (n) { render(); loadAcct(); } loadTeam(); }); });
+addEventListener('focus', () => { loadRecent(); loadCloud(); loadGd(); adopt().then((n) => { if (n) { render(); loadAcct(); } loadTeam(); }); });
 
 Promise.all([invoke<{ enabled: boolean; current: string }>('update_info').catch(() => null)]).then(([info]) => {
   if (info) { st.ver = info.current; st.upd.enabled = info.enabled; }
   render(); loadRecent(); loadCloud(); check();
-  fetch(API + 'ping', { cache: 'no-store' }).then((r) => r.json().then((j) => { st.cfg = j; st.srv = r.ok && j.ok ? 'ok' : 'none'; }), () => { st.srv = 'none'; }).then(() => adopt()).then(() => { st.wl = wlStart(wlSaved(), ''); render(); loadAcct(); loadTeam(); });
+  fetch(API + 'ping', { cache: 'no-store' }).then((r) => r.json().then((j) => { st.cfg = j; st.srv = r.ok && j.ok ? 'ok' : 'none'; }), () => { st.srv = 'none'; }).then(() => adopt()).then(() => { st.wl = wlStart(wlSaved(), ''); render(); loadAcct(); loadTeam(); loadGd(); });
 });

@@ -17,3 +17,15 @@ describe('popupResult', () => {
     expect(popupResult('', O, 'gdx')).toBeNull();
   });
 });
+
+describe('受け渡しの暗号', () => {
+  it('同じ鍵で戻せる・違う鍵では戻せない', async () => {
+    const { seal, unseal, handKey, handCode } = await import('./gauth');
+    const k = handKey(), v = { at: 'A', rt: 'R', exp: 9, name: '山田', email: 'y@example.com' };
+    const d = await seal(k, v);
+    expect(d).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(await unseal(k, d)).toEqual(v);
+    await expect(unseal(handKey(), d)).rejects.toBeTruthy();
+    expect(handCode()).toMatch(/^[a-z0-9]{40}$/);
+  });
+});

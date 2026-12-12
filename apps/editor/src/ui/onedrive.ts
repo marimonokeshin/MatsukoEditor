@@ -12,7 +12,9 @@
    ================================================================ */
 import { S } from './state';
 import { P } from './project';
-import { HOST, projName } from './desktop';
+import { HOST, projName, forDisk, saveNow, unpackProject } from './desktop';
+import { GA, gaSet, handCode, handKey, unseal } from '../core/gauth';
+import { listen } from '@tauri-apps/api/event';
 import { ACT } from './actions';
 import { toast } from './menus';
 import { btn, h } from './util';
@@ -55,16 +57,29 @@ function redir() { return location.origin + '/auth/'; }
 
 /** 使えるか（サイトの /editor/ で、ログインのアプリが決まっているとき） */
 export function odOn() { return !HOST && !!(OD.cfg && OD.cfg.clientId); }
-export function gdOn() { return !HOST && !!(OD.cfg && OD.cfg.googleId); }
+export function gdOn() { return !!(OD.cfg && OD.cfg.googleId); }
 /** ログインしている人（なければ null） */
 export function odUser() { var t = load(); return t && t.rt ? { name: t.name || '', email: t.email || '' } : null; }
 
+/* デスクトップ版（docs/cloud-sync-plan.md の段階 3）：Google ドライブだけ API で使う（OneDrive は同期フォルダー）。
+   ログインはいつものブラウザーでして、暗号にした鍵をサイトの /api/handoff で受け取る */
+var SITE = 'https://yahibostudio.pages.dev/';
 function check() {
-  if (HOST || OD.cfg !== undefined) return;
+  if (OD.cfg !== undefined) return;
   OD.cfg = null;
+  if (HOST) {
+    fetch(SITE + 'api/ping', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.googleId) return;
+      OD.cfg = { clientId: '', googleId: j.googleId };
+      gdInit(j.googleId, !!j.gcode); GA.api = SITE + 'api/';
+      GD.login = deskLogin;
+      afterCfg();
+    }).catch(function () { });
+    return;
+  }
   if (!/^https:$/.test(location.protocol) || window.self !== window.top) return;
   fetch(location.origin + '/api/ping', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    if (j && (j.clientId || j.googleId)) { OD.cfg = { clientId: j.clientId || '', googleId: j.googleId || '' }; gdInit(OD.cfg.googleId, !!j.gcode, redir); afterCfg(); linked(); }
+    if (j && (j.clientId || j.googleId)) { OD.cfg = { clientId: j.clientId || '', googleId: j.googleId || '' }; gdInit(OD.cfg.googleId, !!j.gcode, redir); afterCfg(); linked(); fromPortal(); }
   }).catch(function () { });
 }
 var afterCfg = function () { };
@@ -173,7 +188,7 @@ function odListRaw() {
 }
 
 /* ---------- ロック（デスクトップ版の pkglock.rs と同じ形） ---------- */
-function me(b) { var u = (b || B()).user() || {}; return { user: u.name || u.email || '', host: 'ブラウザ', run: RUN, app: 'Matsuko Editor' }; }
+function me(b) { var u = (b || B()).user() || {}; return { user: u.name || u.email || '', host: HOST ? 'デスクトップ版' : 'ブラウザ', run: RUN, app: 'Matsuko Editor' }; }
 /** ほかの人が使っているロックか（自分のもの・古いものは null） */
 export function other(o, b) {
   if (!o) return null;
@@ -287,16 +302,22 @@ export function odSave(asNew, force, nameIn) {
     if (asNew && !nameIn) { nameDlg(); return; }
     var b = B(), c0 = cur(), c = c0 && c0.pv === b.id ? c0 : null, name = nameIn || fname(), eTag = !asNew && c && c.name === name ? c.eTag : null;
     progressShow(J(b.name) + 'に保存しています', name); progressSet(null);
-    return buildProjectFile().then(function (r) {
+    var onp = function (d, t) { progressSet(t ? d / t : null, 'アップロードしています…（' + bytes(d) + '／' + bytes(t) + '）'); };
+    var job = HOST && b.deskUpload ? deskPack(name).then(function (path) {
+      progressShow(J(b.name) + 'に保存しています', name); progressSet(0, 'アップロードしています…'); GDP = onp;
+      return b.deskUpload(name, path, eTag, force);
+    }) : buildProjectFile().then(function (r) {
       progressSet(0, 'アップロードしています…');
-      return b.upload(name, r.blob, eTag, force, function (d, t) { progressSet(t ? d / t : null, 'アップロードしています…（' + bytes(d) + '／' + bytes(t) + '）'); });
-    }).then(function (it) {
-      progressHide();
+      return b.upload(name, r.blob, eTag, force, onp);
+    });
+    return job.then(function (it) {
+      GDP = null; progressHide();
+      if (HOST) S.dirty = false;
       S.od = { pv: b.id, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P };
       take(it.name);
       toast(J(b.name) + 'の「' + DIR + '」に「' + it.name + '」を保存しました');
     }).catch(function (e) {
-      progressHide(); var m = String(e && e.message || e);
+      GDP = null; progressHide(); var m = String(e && e.message || e);
       if (m === 'CHANGED') changedDlg();
       else if (m === 'EXISTS') existsDlg(name);
       else if (m === 'LOGIN') relogin(b.id, function () { odSave(asNew, force, nameIn); });
@@ -332,10 +353,46 @@ function listDlg(err) {
     }).join('') + '</div>' : err ? '' : '<p class="mu">まだありません</p>');
   dlg(J(NM()) + 'から開く', body, btn('再読み込み', 'odReload', '', 'sec') + btn('閉じる', 'dlgNo', '', 'pri'), 560);
 }
+/* Portal の「クラウドのプロジェクト」から：?cloud=od|gd&id=… で開く */
+function fromPortal() {
+  var u = new URL(location.href), pv = u.searchParams.get('cloud'), id = u.searchParams.get('id') || '';
+  if (!pv) return;
+  ['cloud', 'id', 'name'].forEach(function (k) { u.searchParams.delete(k); });
+  history.replaceState(null, '', u.pathname + u.search + u.hash);
+  openById(pv, id);
+}
+/** クラウドのファイルを ID で開く（Portal から。デスクトップ版は Google ドライブだけ） */
+export function openById(pv, id) {
+  if ((pv !== 'od' && pv !== 'gd') || !/^[A-Za-z0-9!_.-]{1,200}$/.test(id)) return;
+  if (OD.cfg === undefined || (OD.cfg === null && HOST && !(openById.n > 20))) { openById.n = (openById.n || 0) + 1; check(); setTimeout(function () { openById(pv, id); }, 500); return; }
+  if ((pv === 'od' && !odOn()) || (pv === 'gd' && !gdOn())) { toast('このクラウドは使えません'); return; }
+  PV = pv;
+  var go = function () {
+    B().list().then(function (L) {
+      var b = B(); L.forEach(function (x) { if (x.lockedBy === undefined) x.lockedBy = other(x.lock, b); });
+      OD.files = L;
+      var i = L.findIndex(function (x) { return x.id === id; });
+      if (i < 0) toast('ファイルが見つかりませんでした'); else openItem(i);
+    }, function (e) { if (isLoginErr(e)) relogin(pv, go); else toast('開けませんでした：' + (e && e.message || e)); });
+  };
+  if (B().ready()) go();
+  else { again = go; dlg(J(NM()) + 'にログイン', '', btn('キャンセル', 'dlgNo', '', 'sec') + btn('ログイン', 'odRelogin', pv, 'pri'), 420); }
+}
 function openItem(i) {
   var x = (OD.files || [])[+i]; if (!x) return;
   close();
   var b = B();
+  if (HOST && b.deskDownload) {
+    progressShow(J(b.name) + 'から読み込んでいます', x.name); progressSet(null);
+    GDP = function (d, t) { progressSet(t ? d / t : null, bytes(d) + (t ? '／' + bytes(t) : '')); };
+    b.deskDownload(x.id, x.name).then(function (path) { GDP = null; progressHide(); return unpackProject(path); }).then(function (o) {
+      if (!o) return;
+      S.od = { pv: b.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P };
+      if (x.lockedBy) toast(who(x.lockedBy) + ' が編集中のため、読み取り専用で開きました');
+      else take(x.name);
+    }).catch(function (e) { GDP = null; progressHide(); if (isLoginErr(e)) relogin(b.id, function () { openItem(i); }); else toast('開けませんでした：' + (e && e.message || e)); });
+    return;
+  }
   progressShow(J(b.name) + 'から読み込んでいます', x.name); progressSet(null);
   b.download(x.id, function (d, t) { progressSet(t ? d / t : null, bytes(d) + (t ? '／' + bytes(t) : '')); }).then(function (blob) {
     progressHide();
@@ -361,12 +418,54 @@ export function odPrefs(prefRow) {
     (yahibo() ? prefRow('Yahibo アカウント', '<span class="t2">' + h(OD.acct || '') + (ln ? '（' + h(ln) + '）' : '') + '</span>') : '');
 }
 
+/* ---------- デスクトップ版：保存の写し・ログインの受け渡し ---------- */
+var GDP = null; /* 送り・受けの進み具合（gdapi.rs の gd-progress） */
+function deskPack(name) {
+  if (!HOST.project.current) return Promise.reject(new Error('プロジェクトが開かれていません'));
+  return saveNow().then(function () { return window.__TAURI_INTERNALS__.invoke('gd_path', { name: name }); }).then(function (path) {
+    progressShow('プロジェクトをまとめています', name); progressSet(null);
+    return HOST.project.pack(forDisk(), path, true).then(function () { return path; });
+  });
+}
+function deskCode(c) { var x = c.slice(0, 6).toUpperCase(); return x.slice(0, 3) + '-' + x.slice(3); }
+var DESK = null, deskOpen = function () { };
+function deskLogin() {
+  var c = handCode(), k = handKey(), end = Date.now() + 600000;
+  var url = SITE + 'app/?gdesk=' + c + '#k=' + k;
+  DESK = c;
+  deskOpen = function () { window.__TAURI_INTERNALS__.invoke('app_open_web', { url: url }).catch(function (e) { toast(String(e)); }); };
+  deskOpen();
+  dlg('Google ドライブにログイン', '<p class="mu" role="status">ブラウザーでログインしています…</p>' +
+    '<div class="odcode"><span class="mu">確認コード</span><b>' + h(deskCode(c)) + '</b></div><p class="t-er" id="odDeskErr" role="alert"></p>',
+    btn('ブラウザーをもう一度開く', 'gdDeskOpen', '', 'sec') + btn('キャンセル', 'dlgNo', '', 'sec'), 420);
+  return new Promise(function (ok, ng) {
+    function stop(e) { if (DESK === c) DESK = null; ng(e); }
+    function tick() {
+      if (DESK !== c || document.getElementById('dlg').hidden) return stop(new Error('cancel'));
+      if (Date.now() > end) { close(); return stop(new Error('時間が過ぎました。もう一度ログインしてください')); }
+      fetch(SITE + 'api/handoff?c=' + c, { cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { st: r.status, ok: r.ok, j: j }; }); }).then(function (x) {
+        if (DESK !== c) return stop(new Error('cancel'));
+        if (x.st === 410) { close(); return stop(new Error(x.j.error || '時間が過ぎました')); }
+        if (!x.ok || !x.j.d) { setTimeout(tick, 2000); return; }
+        return unseal(k, x.j.d).then(function (v) {
+          if (!gaSet(v)) throw new Error('受け取れませんでした');
+          DESK = null; close(); ok(GD.user());
+        }, function () { close(); stop(new Error('受け取れませんでした')); });
+      }, function () { if (DESK === c) setTimeout(tick, 4000); });
+    }
+    setTimeout(tick, 2000);
+  });
+}
+
 /* 読み込んだときの準備（main.ts が、ACT ができた後に呼ぶ） */
 export function init(rerender) {
-  if (HOST) return;
   afterCfg = rerender || function () { };
   check();
   addEventListener('pagehide', releaseNow);
+  if (HOST) {
+    listen('gd-progress', function (e) { if (GDP && e.payload) GDP(e.payload.d, e.payload.t); }).catch(function () { });
+    ACT.gdDeskOpen = function () { deskOpen(); };
+  }
   Object.assign(ACT, {
     odSave: function () { PV = 'od'; odSave(false); },
     gdSave: function () { PV = 'gd'; odSave(false); },

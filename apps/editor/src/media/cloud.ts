@@ -35,7 +35,7 @@ async function okJson(r) {
 export async function cloudCfg(api) {
   if (CL.cfg !== null) return CL.cfg;
   CL.cfg = {};
-  if (!/^https:$/.test(location.protocol) && !/^localhost$|^127\./.test(location.hostname)) return CL.cfg;
+  if (!/^https:$/.test(location.protocol) && !/^localhost$|^127\./.test(location.hostname) && !window.__TAURI_INTERNALS__) return CL.cfg;
   try { const r = await fetch(api + 'ping', { cache: 'no-store' }); const j = r.ok ? await r.json() : {}; CL.cfg = { od: j.clientId || '', gd: j.googleId || '' }; gaInit(j.googleId || '', !!j.gcode, api); GA.redir = redir; } catch (e) { }
   return CL.cfg;
 }
@@ -312,4 +312,23 @@ export async function cloudDelete(pv, x) {
   const del = pv === 'od' ? odDel : gTrash;
   await del(x.id);
   if (x.metaFile) await del(x.metaFile.id).catch(() => { });
+}
+
+/* ---------- Matsuko Editor のプロジェクト（「Matsuko Editor」フォルダーの .matsuko。Portal の一覧。docs/cloud-sync-plan.md の段階 3） ---------- */
+const ED_DIR = 'Matsuko Editor';
+/** そのクラウドの Matsuko Editor のプロジェクト：[{ pv, id, name, size, mt }]（新しい順） */
+export async function cloudProjects(pv) {
+  let L = [];
+  if (pv === 'od') {
+    const r = await req('od', GRAPH + '/me/drive/root:/' + encodeURIComponent(ED_DIR) + ':/children?$select=id,name,size,lastModifiedDateTime,file&$top=500');
+    if (r.status === 404) return [];
+    L = ((await okJson(r)).value || []).filter((x) => x.file).map((x) => ({ id: x.id, name: x.name, size: x.size || 0, mt: Date.parse(x.lastModifiedDateTime) || 0 }));
+  } else {
+    const q = (s) => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+    const find = async (qs, f) => (await okJson(await req('gd', GAPI + '/files?q=' + encodeURIComponent(qs + ' and trashed=false') + '&fields=' + encodeURIComponent('files(' + f + ')') + '&pageSize=1000&spaces=drive'))).files || [];
+    const d = await find('name=' + q(ED_DIR) + " and mimeType='application/vnd.google-apps.folder' and 'root' in parents", 'id');
+    if (!d.length) return [];
+    L = (await find(q(d[0].id) + ' in parents', 'id,name,size,modifiedTime')).map((x) => ({ id: x.id, name: x.name, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0 }));
+  }
+  return L.filter((x) => /\.matsuko$/i.test(x.name) && x.name.indexOf('~$') !== 0).map((x) => Object.assign(x, { pv })).sort((a, b) => b.mt - a.mt);
 }

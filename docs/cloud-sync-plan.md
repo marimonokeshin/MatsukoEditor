@@ -49,3 +49,21 @@
   - Scenario Writer の窓でログインするとき（team.js の `deskLogin`）：Portal と同じく、いつものブラウザーで `/app/?desk=` を開き、確認コードを出して `/api/desk` を待つ。受け取ったら `__ysw/acct?d=` で Portal と共有する。
 - Portal のチームのプロジェクトは、ブラウザーではなく Scenario Writer の窓で開く（`app_open_scenario`。Windows で別のプログラムのときは `--sw-url`）。
 - 気をつけること：Google のクラウドのログインは、アプリの中の窓を断ることがある（とくに Mac）。そのときは段階 3 の受け渡しで直す。
+
+## 段階 3 の結果（済・本物の PC と本物の Google ではまだ試していない）
+
+- デスクトップ版の Google ドライブ（`src/ui/onedrive.ts`・`src/ui/gdrive.ts`・`src-tauri/src/gdapi.rs`）
+  - 同期フォルダーではなく、ブラウザ版と同じ「Matsuko Editor」フォルダーに、アプリから直接保存・読み込みする。一覧・ロック・版の確かめは、ブラウザ版と同じ JS（gdrive.ts）。
+  - 保存：プロジェクトを `アプリのキャッシュ/gdrive/<名前>.matsuko` にまとめてから、Rust が 8 MiB ずつ送る（resumable upload）。進み具合は `gd-progress`。
+  - 開く：Rust がキャッシュに落としてから、ふつうの `.matsuko` と同じように開く。
+  - OneDrive は今までどおり同期フォルダー（Microsoft のログインの更新が、登録したページでしか使えないため）。
+- デスクトップ版のログインの受け渡し
+  1. アプリが確認コード c と暗号の鍵 k を作り、いつものブラウザーで `/app/?gdesk=c#k=k` を開く（鍵は `#` の後ろなので、サーバーには届かない）。
+  2. Web 版の Portal が Google にログインし、鍵を k で暗号にして `/api/handoff` に置く（10 分で消える。1 回読んだら消える）。
+  3. アプリは `/api/handoff?c=` を待ち、受け取ったら k で戻して `matsuko.gd` に保存する。更新はサイトの `/api/gtoken`。
+- Portal
+  - Web 版：ホームに「Matsuko Editor（クラウド）」の一覧。押すと `/editor/?cloud=<od|gd>&id=` で開く。
+  - デスクトップ版：ホームとプロジェクトに「クラウド / Google ドライブ」の一覧。押すと Editor が開いて、そのプロジェクトを読み込む（`app_open_gd`）。
+- サーバー：D1 に表 `handoffs` を足し、API に `/api/handoff` を足しただけ（ほかは変えていない）。
+- 確かめたこと：ふりの Google で、受け渡しの画面・暗号（アプリ側の鍵で戻せること）・Portal の一覧・Web 版 Editor がそのファイルを取りに行くこと。
+- まだ：本物の PC でのログインの受け渡し・保存・開くこと。

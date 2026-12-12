@@ -20,6 +20,7 @@ mod dfn;
 mod export;
 mod face;
 mod files;
+mod gdapi;
 mod history;
 mod mbshot;
 mod media;
@@ -178,9 +179,14 @@ pub fn run() {
             apps::app_open_scenario,
             swsite::acct_get,
             swsite::acct_set,
+            gdapi::gd_path,
+            gdapi::gd_upload,
+            gdapi::gd_download,
             apps::app_version,
             apps::app_open_project,
             apps::app_take_project,
+            apps::app_open_gd,
+            apps::app_take_gd,
             commands::env_info,
             commands::media_base,
             commands::system_fonts,

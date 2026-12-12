@@ -130,12 +130,33 @@ function download(id, onp) {
   });
 }
 
+/* ---------- デスクトップ版（docs/cloud-sync-plan.md の段階 3）：大きなファイルは Rust（gdapi.rs）が送り・受ける ---------- */
+function inv(c, a) {
+  return window.__TAURI_INTERNALS__.invoke(c, a).catch(function (e) {
+    var m = String(e && e.message || e);
+    if (m === 'LOGIN') gaExpire();
+    throw new Error(m);
+  });
+}
+/** 写し（path）を name で保存する。ver・force は upload と同じ */
+function deskUpload(name, path, ver, force) {
+  return folder(true).then(function (d) {
+    return byName(name).then(function (f) {
+      if (f && !ver && !force) throw new Error('EXISTS');
+      if (f && ver && !force && String(f.version) !== String(ver)) throw new Error('CHANGED');
+      return token().then(function (at) { return inv('gd_upload', { at: at, path: path, id: f ? f.id : null, parent: d, name: name }); });
+    });
+  }).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; });
+}
+/** ファイルを写しに受ける。受けた場所を返す */
+function deskDownload(id, name) { return token().then(function (at) { return inv('gd_download', { at: at, id: id, name: name }); }); }
+
 /** Google ドライブ（onedrive.ts の ODB と同じ形）。hint：Yahibo アカウントに紐づけた Google アカウント */
 export var GD = {
   id: 'gd', name: 'Google ドライブ', hint: null,
   user: user, ready: ready, login: login, clear: function () { gaClear(); dirId = null; lockIds = {}; },
   list: function () { return list(); }, readLock: readLock, putLock: putLock, delLock: delLock, delLockNow: delLockNow,
-  upload: upload, download: download
+  upload: upload, download: download, deskUpload: deskUpload, deskDownload: deskDownload
 };
 
 /* ---------- 素材ブラウザ（library.ts）：Google Picker で素材を選ぶ ----------
