@@ -15,7 +15,9 @@ import { toast } from './menus';
 import { draw } from './render';
 import { mark, changed } from './store';
 import { btn, h } from './util';
-import { cleanCred, credFromDownload, creditCsv, creditRows, creditText, matchDownload, ymd } from '../core/credits';
+import { cleanCred, credFromDownload, creditCsv, creditRows, creditText, creditFormat, CREDIT_FMTS, matchDownload, ymd } from '../core/credits';
+import { dupKey } from '../core/library';
+import { scriptSettings } from './scriptLink';
 
 const SITE = 'https://yahibostudio.pages.dev';
 function who() {
@@ -277,18 +279,22 @@ export function credOff(mid) {
 /* ---------- クレジット一覧（出力のページ） ---------- */
 function usedMap() { var u = {}; P.media.forEach(function (m) { if (isUsed(m)) u[m.id] = 1; }); return u; }
 export function creditCount() { return creditRows(P.media, usedMap()).length; }
+function crFmt() { var f = S.crFmt; return CREDIT_FMTS.some(function (x) { return x.id === f; }) ? f : 'yt'; }
+function crText(rows) { return creditFormat(rows, crFmt(), P.name || ''); }
+export function creditFmt(v) { S.crFmt = v; credits(); }
 export function credits() {
   var rows = creditRows(P.media, usedMap());
-  var txt = creditText(rows);
+  var txt = crText(rows);
+  var seg = '<div class="seg" role="group" aria-label="文の形" style="margin:4px 0 6px">' + CREDIT_FMTS.map(function (x) { return btn(h(x.name), 'creditFmt', x.id, 's' + (crFmt() === x.id ? ' on' : '')); }).join('') + '</div>';
   var table = rows.length ? '<div class="odl">' + rows.map(function (r) {
     return '<div class="odr"><div class="odn"><b>' + h(r.credit) + '</b><span class="mu">' + h(r.items.join('、')) + '</span></div><span class="mu" style="white-space:nowrap">' + (r.tat ? '規約の写し ' + h(ymd(r.tat)) : '規約の写しなし') + '</span></div>';
   }).join('') + '</div>' +
-    '<label class="mu" for="crTxt" style="display:block;margin:4px 0">説明欄に貼る文</label><textarea id="crTxt" class="inp" readonly style="width:100%;height:120px;resize:vertical;margin-bottom:14px">' + h(txt) + '</textarea>'
+    seg + '<label class="vh" for="crTxt">文</label><textarea id="crTxt" class="inp" readonly style="width:100%;height:150px;resize:vertical;margin-bottom:14px">' + h(txt) + '</textarea>'
     : '<p class="mu">素材の元が記録された素材を、タイムラインで使っていません</p>';
   dlg('クレジット一覧', table, (rows.length ? btn('文をコピー', 'creditCopy', '', 'sec') + btn('CSV を保存', 'creditCsv', '', 'sec') : '') + btn('閉じる', 'dlgNo', '', 'pri'), 600);
 }
 export function creditCopy() {
-  var t = creditText(creditRows(P.media, usedMap()));
+  var t = crText(creditRows(P.media, usedMap()));
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('クレジットをコピーしました'); }, function () {
     var a = document.getElementById('crTxt'); if (a) { a.select(); document.execCommand('copy'); toast('クレジットをコピーしました'); }
   });
@@ -298,4 +304,38 @@ export function creditSave() {
   if (HOST) { HOST.saveFile(name.replace(/\.csv$/, ''), 'csv', new Blob([csv], { type: 'text/csv' })).then(function (ok) { if (ok) toast('CSV を保存しました'); }).catch(function (e) { toast(String(e)); }); return; }
   var u = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), a = document.createElement('a');
   a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
+}
+
+/* ---------- 似た素材を探す（素材の詳細） ----------
+   デスクトップ版：探す条件を置いて Media Browser を開く。ブラウザ版：Media Browser を ?find= で開く */
+export function mbFind(id) {
+  var m = M(id); if (!m) return;
+  var kind = m.k === '音声' ? (m.d && m.d < 10 ? 'se' : 'music') : m.k === '画像' ? 'image' : 'video';
+  var q = { kind: kind, site: m.cred ? m.cred.site || '' : '', sc: m.cred ? m.cred.sc || 'me' : 'me', q: '' };
+  if (HOST) {
+    if (!HOST.mbFind) return;
+    S.mbSince = Date.now();
+    HOST.mbFind(q).then(function () { return HOST.openApp('media'); }).catch(function (e) { toast(String(e)); });
+    return;
+  }
+  window.open(mediaUrl() + '?find=' + encodeURIComponent(JSON.stringify(q)), '_blank', 'noopener');
+}
+/* ---------- チームの「使ってよい素材」（台本をチームのプロジェクトと紐づけているとき） ----------
+   Media Browser でチームの管理者・企画担当が許可した素材（プロジェクトの media/allow/）と、使っている素材を比べる */
+export var ALLOW = { at: 0, busy: false, team: '', list: [], miss: [] };
+export function allowCheck(force) {
+  var team = scriptSettings().team;
+  if (!team || !base() || !who()) { ALLOW.list = []; ALLOW.miss = []; ALLOW.team = ''; return; }
+  if (ALLOW.busy || (!force && ALLOW.team === team && Date.now() - ALLOW.at < 60000)) { allowMiss(); return; }
+  ALLOW.busy = true;
+  api('p/' + encodeURIComponent(team) + '/sync?since=0').then(function (j) {
+    ALLOW.list = (j.docs || []).map(function (d) { return /^media\/allow\/[A-Za-z0-9_-]+$/.test(d.path || '') && d.data && typeof d.data.name === 'string' ? d.data : null; }).filter(Boolean);
+    ALLOW.team = team;
+  }).catch(function () { }).then(function () { ALLOW.busy = false; ALLOW.at = Date.now(); allowMiss(); if (S.page === 'export') draw(); });
+}
+function allowMiss() {
+  if (!ALLOW.list.length) { ALLOW.miss = []; return; }
+  var ok = {}; ALLOW.list.forEach(function (a) { ok[dupKey(a.name, +a.size || 0)] = 1; });
+  var u = usedMap();
+  ALLOW.miss = P.media.filter(function (m) { return u[m.id] && m.file && !m.sample && !ok[dupKey(m.f || '', m.size || 0)]; });
 }

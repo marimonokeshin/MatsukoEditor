@@ -11,7 +11,8 @@
 import './media.css';
 import { KINDS, RECOMMENDED, cleanSite, filterSites, hasSite, hostOf, kindLabel, mark, newSiteId, siteData } from '../core/mediaSites';
 import { diffCount, diffLines, foldSame, sideBySide, splitLines } from '../core/mediaTerms';
-import { kindOfName, dayLabel } from '../core/library';
+import { kindOfName, dayLabel, dupKey, findDups, sameAs, expState, termsOld, parseTags } from '../core/library';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
 const T = window.__TAURI_INTERNALS__;
@@ -33,6 +34,7 @@ const EDIT_ROLES = ['管理者', '企画担当'];
 const st = {
   view: DESK ? 'home' : 'mine', // home・mine・m:<分類>・dest:<保存先>・dl・terms・プロジェクトの ID
   msel: '', // 選んだ素材
+  allow: {}, // チームの「使ってよい素材」：プロジェクトの ID → [{ id, name, size, site, siteName, by, at }]
   lib: [], // ほかの保存先にある素材（mb_library）
   kind: 'all',
   q: '',
@@ -96,6 +98,7 @@ async function loadProjects() {
 async function loadTeam(id) {
   const j = await api('p/' + encodeURIComponent(id) + '/sync?since=0');
   st.team[id] = (j.docs || []).map((d) => { const m = /^media\/sites\/([A-Za-z0-9_-]+)$/.exec(d.path || ''); return m && d.data ? cleanSite(d.data, m[1]) : null; }).filter(Boolean);
+  st.allow[id] = (j.docs || []).map((d) => { const m = /^media\/allow\/([A-Za-z0-9_-]+)$/.exec(d.path || ''); const x = m && d.data; return x && typeof x.name === 'string' ? { id: m[1], name: x.name.slice(0, 200), size: +x.size || 0, site: String(x.site || ''), siteName: String(x.siteName || ''), by: String(x.by || ''), at: +x.at || 0 } : null; }).filter(Boolean);
 }
 async function loadAcct() {
   if (!logged()) { st.acct = null; return; }
@@ -229,11 +232,12 @@ function termsCell(s) {
 function nav() {
   const n = (v, icon, label, c, cls) => '<button class="nv' + (st.view === v ? ' on' : '') + (cls ? ' ' + cls : '') + '" data-a="view" data-v="' + h(v) + '">' + svg(icon) + '<span class="nl">' + h(label) + '</span>' + (c ? '<span class="c">' + c + '</span>' : '') + '</button>';
   const hd = (t, extra) => '<div class="nvh"><span>' + h(t) + '</span>' + (extra || '') + '</div>';
-  let s = n('home', 'clock', '最近');
+  let s = n('home', 'clock', '最近') + (DESK ? n('star', 'star', 'スター付き', Object.keys(META).filter((k) => META[k].star).length || '') : '');
   if (DESK) {
     const M = mats(), cnt = (c) => M.filter((x) => matIn(x, c)).length || '';
     s += n('dl', 'down', 'ダウンロード', st.dls.filter((r) => r.state === 'doing').length ? '<b class="dot">' + st.dls.filter((r) => r.state === 'doing').length + '</b>' : '');
-    s += hd('素材') + n('m:all', 'grid', 'すべての素材', M.length || '') + n('m:music', 'note', '音楽', cnt('music')) + n('m:se', 'bell', '効果音', cnt('se')) + n('m:visual', 'image', '画像・動画', cnt('visual')) + n('m:nc', 'warn', '要確認', cnt('nc'), cnt('nc') ? 'wn' : '');
+    s += hd('素材') + n('m:all', 'grid', 'すべての素材', M.length || '') + n('m:music', 'note', '音楽', cnt('music')) + n('m:se', 'bell', '効果音', cnt('se')) + n('m:visual', 'image', '画像・動画', cnt('visual')) + n('m:nc', 'warn', '要確認', cnt('nc'), cnt('nc') ? 'wn' : '') +
+      (cols().length ? hd('コレクション') + cols().map((c) => n('col:' + c[0], 'folder', c[0], c[1])).join('') : '');
     s += hd('保存先') + n('dest:pc', 'pc', 'この PC') + (st.conf.dests || []).map((d) => n('dest:' + d.id, d.kind === 'team' || d.kind === 'folder' ? 'team' : 'cloud', d.name, d.on ? '' : '<span class="mu">オフ</span>')).join('') +
       '<button class="nva" data-a="view" data-v="dl">' + svg('plus') + '保存先を追加</button>';
   }
@@ -241,6 +245,20 @@ function nav() {
   s += hd('素材サイト') + n('mine', 'star', '登録したサイト', st.mine.length || '') + (logged() ? n('terms', 'doc', '規約の写し') : '');
   return '<nav class="nav" aria-label="一覧">' + s + '</nav>';
 }
+/* ---------- 素材の整理（スター・タグ・コレクション・期限）：このパソコンの中（localStorage の ymb.meta。素材の場所ごと） ---------- */
+let META = {};
+try { META = JSON.parse(ls('ymb.meta') || '{}') || {}; } catch (e) { META = {}; }
+const metaOf = (path) => META[path] || {};
+function setMeta(path, patch) {
+  const m = Object.assign({}, META[path], patch);
+  Object.keys(m).forEach((k) => { const v = m[k]; if (v == null || v === '' || v === false || (Array.isArray(v) && !v.length)) delete m[k]; });
+  if (Object.keys(m).length) META[path] = m; else delete META[path];
+  ls('ymb.meta', JSON.stringify(META));
+}
+function cols() { const o = {}; Object.keys(META).forEach((k) => { const c = META[k].col; if (c) o[c] = (o[c] || 0) + 1; }); return Object.keys(o).sort().map((c) => [c, o[c]]); }
+function hashKey(t) { let x = 2166136261; for (let i = 0; i < t.length; i++) { x ^= t.charCodeAt(i); x = Math.imul(x, 16777619); } return 'a' + (x >>> 0).toString(36); }
+/** チームの「使ってよい素材」に入っているプロジェクト */
+function allowIn(x) { const k = dupKey(x.name, x.size); return st.projects.filter((p) => (st.allow[p.id] || []).some((a) => dupKey(a.name, a.size) === k)); }
 /* ---------- 素材（ダウンロードと、ほかの保存先にある素材） ---------- */
 function siteAny(id) { if (!id) return null; return st.mine.find((x) => x.id === id) || Object.keys(st.team).map((k) => st.team[k].find((x) => x.id === id)).find(Boolean) || null; }
 function mats() {
@@ -251,7 +269,15 @@ function mats() {
     const m = x.meta || {}, d = (st.conf.dests || []).find((y) => y.id === x.dest);
     L.push({ key: 'f:' + x.path, name: x.name, path: x.path, at: m.at || x.mt, size: x.size, ctx: m.site || {}, page: m.page || '', url: m.url || '', where: [d ? d.name : ''], dest: x.dest, copies: [] });
   });
-  L.forEach((x) => { x.kind = kindOfName(x.name); x.site = siteAny(x.ctx.site); });
+  const now = Date.now();
+  L.forEach((x) => {
+    x.kind = kindOfName(x.name); x.site = siteAny(x.ctx.site); x.meta = metaOf(x.path);
+    x.exp = expState(x.meta.exp || '', now);
+    const l = x.ctx.site ? (st.latest[x.ctx.scope || 'me'] || {})[x.ctx.site] : null;
+    x.old = l ? termsOld(l.at, now) : false;
+    x.dup = 0;
+  });
+  findDups(L).forEach((g) => g.forEach((x) => { x.dup = g.length; }));
   return L.sort((a, b) => (b.at || 0) - (a.at || 0));
 }
 function catOf(x) {
@@ -261,39 +287,53 @@ function catOf(x) {
   return k.includes('se') && !k.includes('music') ? 'se' : 'music';
 }
 function noCred(x) { return !x.ctx || !x.ctx.name; }
-function matIn(x, c) { return c === 'all' ? true : c === 'nc' ? noCred(x) : catOf(x) === c; }
+function chgOf(x) { return !!(x.ctx.scope && x.ctx.site && st.chg[tkey(x.ctx.scope, x.ctx.site)]); }
+/** 要確認：クレジット未設定・期限（過ぎた・近い）・規約が変わった・規約の写しが古い・重複 */
+function needsCheck(x) { return noCred(x) || !!x.exp.st || chgOf(x) || x.old || x.dup > 1; }
+function matIn(x, c) { return c === 'all' ? true : c === 'nc' ? needsCheck(x) : catOf(x) === c; }
 function matState(x) {
   if (x.copies.some((c) => c.state === 'doing')) return ['up', (x.copies.find((c) => c.state === 'doing').name) + ' に保存中'];
+  if (x.exp.st === 'past') return ['er', '期限切れ'];
   if (noCred(x)) return ['wn', 'クレジット未設定'];
-  if (x.ctx.scope && x.ctx.site && st.chg[tkey(x.ctx.scope, x.ctx.site)]) return ['wn', '規約が変わった'];
+  if (chgOf(x)) return ['wn', '規約が変わった'];
+  if (x.exp.st === 'soon') return ['wn', '期限まで ' + Math.max(0, x.exp.days) + ' 日'];
+  if (x.old) return ['wn', '規約の写しが古い'];
+  if (x.dup > 1) return ['wn', '重複'];
   return ['ok', 'クレジットあり'];
 }
 const EXT = (n) => ((/\.([a-z0-9]+)$/i.exec(n) || [])[1] || '').toUpperCase().slice(0, 4);
 function matTable(L) {
   if (!L.length) return '<div class="empty">' + (st.q ? '該当する素材はありません' : '素材はありません') + '</div>';
-  return '<table class="tbl mt"><thead><tr><th class="c-nm">名前</th><th class="c-by">素材の元</th><th class="c-by hide-s">保存先</th><th class="c-by">ダウンロード</th><th class="c-t">状態</th><th class="c-sz hide-s">サイズ</th></tr></thead><tbody>' +
+  return '<table class="tbl mt"><thead><tr><th class="c-nm">名前</th><th class="c-wf hide-s"><span class="vh">波形</span></th><th class="c-by">素材の元</th><th class="c-by hide-s">保存先</th><th class="c-by">ダウンロード</th><th class="c-t">状態</th><th class="c-sz hide-s">サイズ</th></tr></thead><tbody>' +
     L.map((x) => {
       const stt = matState(x);
-      return '<tr class="' + (st.msel === x.key ? 'sel' : '') + '" data-a="msel" data-v="' + h(x.key) + '"><td class="c-nm"><span class="ext k-' + catOf(x) + '">' + h(EXT(x.name) || '—') + '</span><span class="nmw"><b>' + h(x.name.replace(/\.[^.]+$/, '')) + '</b><span class="mu">' + h(x.kind) + '</span></span></td>' +
+      const au = x.kind === '音声', star = !!x.meta.star, tags = (x.meta.tags || []).concat(x.meta.col ? [x.meta.col] : []);
+      return '<tr class="' + (st.msel === x.key ? 'sel' : '') + '" data-a="msel" data-v="' + h(x.key) + '"' + (au && DESK ? ' data-au="' + h(x.path) + '"' : '') + '><td class="c-nm">' +
+        '<button class="sb' + (star ? ' on' : '') + '" data-a="matStar" data-v="' + h(x.key) + '" title="スター" aria-label="スター" aria-pressed="' + star + '">' + svg('star') + '</button>' +
+        '<span class="ext k-' + catOf(x) + '">' + h(EXT(x.name) || '—') + '</span><span class="nmw"><b>' + h(x.name.replace(/\.[^.]+$/, '')) + '</b><span class="mu">' + h(x.kind) + (tags.length ? '</span><span class="tgs">' + tags.slice(0, 4).map((t) => '<span class="tg">' + h(t) + '</span>').join('') : '') + '</span></span></td>' +
+        '<td class="c-wf hide-s">' + (au && DESK ? '<canvas class="wf" width="96" height="22" data-wf="' + h(x.path) + '" data-sz="' + (x.size || 0) + '"></canvas>' : '') + '</td>' +
         '<td class="c-by">' + h(x.ctx.name || '—') + '</td><td class="c-by hide-s">' + h(x.where.filter(Boolean).join('・')) + '</td><td class="c-by">' + h(whenOf(x.at)) + '</td>' +
         '<td class="c-t"><span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span></td><td class="c-sz hide-s">' + h(fmtSize(x.size)) + '</td></tr>';
     }).join('') + '</tbody></table>';
 }
 function whenOf(at) { const d = dayLabel(at, Date.now()), t = new Date(at); return d === '今日' || d === '昨日' ? d + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') : (t.getMonth() + 1) + '/' + t.getDate(); }
-function matQ(L) { const q = st.q.trim().toLowerCase(); return q ? L.filter((x) => (x.name + ' ' + (x.ctx.name || '')).toLowerCase().includes(q)) : L; }
+function matQ(L) { const ws = st.q.trim().toLowerCase().split(/\s+/).filter(Boolean); return ws.length ? L.filter((x) => { const t = (x.name + ' ' + (x.ctx.name || '') + ' ' + (x.meta.tags || []).join(' ') + ' ' + (x.meta.col || '')).toLowerCase(); return ws.every((w) => t.includes(w)); }) : L; }
 const CATS = { all: 'すべての素材', music: '音楽', se: '効果音', visual: '画像・動画', nc: '要確認' };
 function matView() {
   const v = st.view; let L = mats(), title = '';
   if (v.startsWith('m:')) { L = L.filter((x) => matIn(x, v.slice(2))); title = CATS[v.slice(2)]; }
+  else if (v === 'star') { L = L.filter((x) => x.meta.star); title = 'スター付き'; }
+  else if (v.startsWith('col:')) { L = L.filter((x) => x.meta.col === v.slice(4)); title = v.slice(4); }
   else if (v === 'dest:pc') { L = L.filter((x) => x.rec); title = 'この PC'; }
   else { const id = v.slice(5), d = (st.conf.dests || []).find((y) => y.id === id); L = L.filter((x) => x.dest === id || x.copies.some((c) => c.dest === id && c.state === 'done')); title = d ? d.name : '保存先'; }
   return '<main class="main"><div class="hd"><h1>' + h(title) + '</h1><span class="mu">' + matQ(L).length + ' 件</span><span class="grow"></span>' + ib('libReload', null, 'reload', '読み込み直す') + '</div>' + matTable(matQ(L)) + '</main>';
 }
 function homeView() {
-  const sites = st.mine.slice(0, 8), M = DESK ? mats() : [], nc = M.filter(noCred).length;
+  const sites = st.mine.slice(0, 8), M = DESK ? mats() : [], nc = M.filter(needsCheck).length;
+  const why = [['クレジット未設定', M.filter(noCred).length], ['期限', M.filter((x) => x.exp.st).length], ['規約', M.filter((x) => chgOf(x) || x.old).length], ['重複', M.filter((x) => x.dup > 1).length]].filter((y) => y[1]).map((y) => y[0] + ' ' + y[1]).join('・');
   const hero = '<div class="hero"><div class="hcard"><div class="hct"><b>素材サイトを<span>探して開く</span></b>' +
     (DESK ? btn('newTab', null, svg('plus') + 'サイトを開く', 'pri') : '') + '</div>' + (DESK ? '' : '<div class="wsrch">' + searchBox('wq', 'Web を検索、またはアドレスを入力') + '</div>') + '</div>' +
-    (DESK && nc ? '<div class="hcard hwn"><b>クレジット未設定の素材が ' + nc + ' 件</b><div>' + btn('view', 'm:nc', '素材を見る') + '</div></div>' : '') + '</div>';
+    (DESK && nc ? '<div class="hcard hwn"><b>確認が必要な素材が ' + nc + ' 件</b><span class="mu">' + h(why) + '</span><div>' + btn('view', 'm:nc', '素材を見る') + '</div></div>' : '') + '</div>';
   const cards = sites.length ? '<div class="scards">' + sites.map((x) => {
     const l = (st.latest.me || {})[x.id], chg = st.chg[tkey('me', x.id)], n = M.filter((m) => m.ctx.site === x.id).length;
     return '<button class="scard" data-a="tileGo" data-v="' + h(x.id) + '" data-scope="me" title="' + h(x.name) + '">' + fv(x) + '<span class="scn"><b>' + h(x.name) + '</b><span class="mu">' + (x.kinds || []).map(kindLabel).join('・') + '</span></span>' +
@@ -308,18 +348,33 @@ function termsView() {
   return '<main class="main"><div class="hd"><h1>規約の写し</h1></div>' + (L.length ? '<table class="tbl"><thead><tr><th class="c-nm">素材サイト</th><th class="c-t">最後の写し</th><th class="c-op"></th></tr></thead><tbody>' +
     L.map((x) => '<tr data-a="termsGo" data-v="' + h(x.id) + '"><td class="c-nm">' + fv(x) + '<span class="nmw"><b>' + h(x.name) + '</b><span class="mu">' + h(hostOf(x.terms)) + '</span></span></td><td class="c-t">' + termsCellOf('me', x) + '</td><td class="c-op">' + btn('termsGo', x.id, '開く', 'sm') + '</td></tr>').join('') + '</tbody></table>' : '<div class="empty">規約のページを登録したサイトはありません</div>') + '</main>';
 }
+function kvRow(k, v) { return '<div class="kvg"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; }
 function termsCellOf(sc, s) { const l = (st.latest[sc] || {})[s.id]; if (st.chg[tkey(sc, s.id)]) return '<span class="tag warn">規約が変わりました</span>'; return l ? '<span class="mu">' + fmtDay(l.at) + '</span>' : '<span class="mu">なし</span>'; }
 function matPanel() {
   const x = mats().find((m) => m.key === st.msel);
   if (!x) return '';
   const stt = matState(x), s = x.site, l = x.ctx.tat ? x.ctx.tat : 0, chg = x.ctx.scope && x.ctx.site && st.chg[tkey(x.ctx.scope, x.ctx.site)];
   const kv = (k, v) => v ? '<span class="k">' + k + '</span><span class="v">' + v + '</span>' : '';
-  return '<aside class="rp" aria-label="素材の情報"><div class="rph">' + ib('msel', '', 'back', '戻る', 'only-s') + '<b>素材の情報</b><span class="grow"></span>' + ib('msel', '', 'x', '閉じる', 'hide-s') + '</div><div class="rpb">' +
-    '<div class="mprev k-' + catOf(x) + '">' + svg(catOf(x) === 'visual' ? 'image' : catOf(x) === 'se' ? 'bell' : 'note') + '<span>' + h(EXT(x.name)) + '</span></div>' +
+  const star = !!x.meta.star, au = x.kind === '音声' && DESK;
+  const dups = x.dup > 1 ? mats().filter((m) => m !== x && dupKey(m.name, m.size) === dupKey(x.name, x.size)) : [];
+  const teams = st.projects.filter((p) => canEditScope(p.id)), inT = allowIn(x);
+  const allowRows = teams.length ? '<div class="fld"><span class="k mu">チームで使ってよい素材</span>' + teams.map((p) => '<label class="ck"><input type="checkbox" data-ch="mallow" value="' + h(p.id) + '"' + (inT.includes(p) ? ' checked' : '') + '> ' + h(p.name || '無題のプロジェクト') + '</label>').join('') + '</div>'
+    : inT.length ? kvRow('チームで許可', h(inT.map((p) => p.name).join('・'))) : '';
+  return '<aside class="rp" aria-label="素材の情報"><div class="rph">' + ib('msel', '', 'back', '戻る', 'only-s') + '<b>素材の情報</b><span class="grow"></span>' +
+    '<button class="ib sb' + (star ? ' on' : '') + '" data-a="matStar" data-v="' + h(x.key) + '" title="スター" aria-label="スター" aria-pressed="' + star + '">' + svg('star') + '</button>' + ib('msel', '', 'x', '閉じる', 'hide-s') + '</div><div class="rpb">' +
+    (au ? '<div class="mprev k-' + catOf(x) + ' au"><canvas class="wf big" width="520" height="80" data-wf="' + h(x.path) + '" data-sz="' + (x.size || 0) + '"></canvas>' +
+      '<button class="pl" data-a="matPlay" data-v="' + h(x.key) + '" title="再生" aria-label="再生">' + svg('play') + '</button></div>'
+      : '<div class="mprev k-' + catOf(x) + '">' + svg(catOf(x) === 'visual' ? 'image' : catOf(x) === 'se' ? 'bell' : 'note') + '<span>' + h(EXT(x.name)) + '</span></div>') +
     '<div><div class="mnm">' + h(x.name) + '</div><div class="mu">' + h([x.kind, fmtSize(x.size)].filter(Boolean).join('・')) + '</div></div>' +
     '<div class="kvg">' + kv('素材の元', x.ctx.name ? h(x.ctx.name) : '<span class="t-wn">未設定</span>') + kv('ページ', x.page ? '<span class="lnk" title="' + h(x.page) + '">' + h(x.page.replace(/^https?:\/\//, '')) + '</span>' : '') +
     kv('クレジット', h(x.ctx.credit || (s && s.credit) || '')) + kv('規約の写し', (l ? h(fmtDay(l)) : '—') + (chg ? '・<span class="t-wn">変更あり</span>' : '')) +
-    kv('保存先', h(x.where.filter(Boolean).join('・'))) + kv('状態', '<span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span>') + '</div>' +
+    kv('保存先', h(x.where.filter(Boolean).join('・'))) + kv('状態', '<span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span>') +
+    (x.old ? kv('規約', '<span class="t-wn">写しが 90 日より前</span>') : '') +
+    (dups.length ? kv('重複', h(dups.map((m) => m.name + '（' + m.where.filter(Boolean).join('・') + '）').join('、'))) : '') + '</div>' +
+    '<div class="fld"><label class="k mu" for="mtg">タグ</label><input id="mtg" class="pin" data-ch="mtags" value="' + h((x.meta.tags || []).join('、')) + '"></div>' +
+    '<div class="fld"><label class="k mu" for="mcl">コレクション</label><input id="mcl" class="pin" data-ch="mcol" list="mcols" value="' + h(x.meta.col || '') + '"><datalist id="mcols">' + cols().map((c) => '<option value="' + h(c[0]) + '">').join('') + '</datalist></div>' +
+    '<div class="fld"><label class="k mu" for="mex">利用の期限</label><input id="mex" class="pin" type="date" data-ch="mexp" value="' + h(x.meta.exp || '') + '"></div>' +
+    allowRows +
     '<button class="btn pri wide" data-a="matSend" data-v="' + h(x.key) + '">' + svg('send') + 'Matsuko Editor に送る</button>' +
     '<div class="row">' + btn('matOpen', x.key, '開く') + btn('matShow', x.key, 'フォルダーで表示') + (s && s.terms ? btn('termsGo', s.id, '規約を見る') : '') + '</div>' +
     '</div></aside>';
@@ -343,7 +398,15 @@ function main() {
   const web = DESK ? '' : '<div class="wsrch">' + searchBox('wq', 'Web を検索、またはアドレスを入力') + '</div>';
   return '<main class="main">' + web + '<div class="hd"><h1>' + h(title) + '</h1>' + (p ? '<span class="mu">プロジェクトの素材サイト</span>' : '') + '<span class="grow"></span>' +
     (ed ? btn('rec', null, 'おすすめから追加', 'hide-s') + btn('add', null, svg('plus') + '<span>サイトを追加</span>', 'pri') : '') + '</div>' +
-    flt + (st.err ? '<p class="er">' + h(st.err) + '</p>' : '') + (st.loading ? '<div class="empty">読み込んでいます…</div>' : table()) + '</main>';
+    flt + (st.err ? '<p class="er">' + h(st.err) + '</p>' : '') + (st.loading ? '<div class="empty">読み込んでいます…</div>' : table()) + (p ? allowView(p, ed) : '') + '</main>';
+}
+/** プロジェクトの「使ってよい素材」 */
+function allowView(p, ed) {
+  const L = (st.allow[p.id] || []).slice().sort((a, b) => b.at - a.at);
+  return '<section class="sec" style="margin-top:28px"><div class="sh"><h2>使ってよい素材</h2><span class="mu">' + L.length + ' 件</span></div>' +
+    (L.length ? '<table class="tbl"><thead><tr><th class="c-nm">名前</th><th class="c-by">素材の元</th><th class="c-by hide-s">許可した人</th><th class="c-t">日付</th>' + (ed ? '<th class="c-op"></th>' : '') + '</tr></thead><tbody>' +
+      L.map((a) => '<tr><td class="c-nm"><span class="nmw"><b>' + h(a.name) + '</b><span class="mu">' + h(fmtSize(a.size)) + '</span></span></td><td class="c-by">' + h(a.siteName || '—') + '</td><td class="c-by hide-s">' + h(a.by) + '</td><td class="c-t mu">' + h(fmtDay(a.at)) + '</td>' +
+        (ed ? '<td class="c-op">' + ib('allowDel', a.id, 'x', '許可を解除') + '</td>' : '') + '</tr>').join('') + '</tbody></table>' : '<div class="empty" style="padding:20px">なし</div>') + '</section>';
 }
 function panel() {
   const s = list().find((x) => x.id === st.sel);
@@ -447,7 +510,7 @@ function draw() {
   const a = document.activeElement, kin = a && a.dataset && a.dataset.in, keep = kin === 'q' || kin === 'tq' ? a.selectionStart : null;
   const t = st.tabsList.find((x) => x.id === st.tab);
   if (!t) st.tab = 'home';
-  const v = st.view, isMat = v.startsWith('m:') || v.startsWith('dest:');
+  const v = st.view, isMat = v.startsWith('m:') || v.startsWith('dest:') || v === 'star' || v.startsWith('col:');
   const center = v === 'dl' ? dlView() : v === 'home' ? homeView() + matPanel() : isMat ? matView() + matPanel() : v === 'terms' ? termsView() : main() + panel();
   const has = ((v === 'home' || isMat) && st.msel) || (st.sel && (v === 'mine' || isProj(v)));
   const home = () => '<div class="body' + (has ? ' has-sel' : '') + '">' + nav() + center + '</div>';
@@ -455,6 +518,7 @@ function draw() {
   if (DESK) { if (window.MTB) window.MTB.init(document.getElementById('bar')); place(); }
   if (keep != null) { const q = document.querySelector('[data-in="' + kin + '"]'); if (q) { q.focus(); q.setSelectionRange(keep, keep); } }
   const f = document.querySelector('.sheet input:not([type=checkbox]),.sheet button.pri:not([disabled])'); if (f && st.dlg && st.dlg !== 'menu' && !document.querySelector('.sheet :focus')) f.focus();
+  wfFill();
 }
 
 
@@ -571,7 +635,8 @@ function webPane(t, s) {
     '</div></aside>';
 }
 function dlView() {
-  const dir = '<div class="flt"><span class="mu">保存の場所：</span><span class="val">' + h(st.conf.dir) + '</span><span class="grow"></span>' + btn('dirOpen', null, 'フォルダーを開く', 'sm') + btn('dirPick', null, '変更…', 'sm') + (st.conf.dir && st.conf.def && st.conf.dir !== st.conf.def ? btn('dirReset', null, '初期に戻す', 'sm') : '') + '</div>';
+  const dir = '<div class="flt"><span class="mu">保存の場所：</span><span class="val">' + h(st.conf.dir) + '</span><span class="grow"></span>' + btn('dirOpen', null, 'フォルダーを開く', 'sm') + btn('dirPick', null, '変更…', 'sm') + (st.conf.dir && st.conf.def && st.conf.dir !== st.conf.def ? btn('dirReset', null, '初期に戻す', 'sm') : '') + '</div>' +
+    '<div class="flt"><label class="ck"><input type="checkbox" data-ch="rename"' + (st.conf.rename ? ' checked' : '') + '> 名前をそろえる（サイト名_素材名_日付）</label></div>';
   const body = st.dls.length ? '<table class="tbl"><thead><tr><th class="c-nm">ファイル</th><th class="c-by">素材サイト</th><th class="c-by">日時</th><th class="c-t"></th><th class="c-cp">ほかの保存先</th><th class="c-op"></th></tr></thead><tbody>' + st.dls.map((r) => dlRow(r, false)).join('') + '</tbody></table>'
     : '<div class="empty">ダウンロードはありません</div>';
   const ds = '<div class="dsec"><h2>ほかの保存先にも保存</h2>' + destList(false) + '</div>';
@@ -643,6 +708,8 @@ function DESK_ACT() {
     },
     matOpen: (v) => { const x = mats().find((m) => m.key === v); if (x) call('mb_open_path', { path: x.path, reveal: false }).catch((e) => toast(String(e))); },
     matShow: (v) => { const x = mats().find((m) => m.key === v); if (x) call('mb_open_path', { path: x.path, reveal: true }).catch((e) => toast(String(e))); },
+    matStar: (v) => { const x = mats().find((m) => m.key === v); if (!x) return; setMeta(x.path, { star: !x.meta.star }); draw(); },
+    matPlay: (v) => { const x = mats().find((m) => m.key === v); if (x) playPath(x.path, true); },
     libReload: async () => { await Promise.all([loadDls(), loadLib()]); draw(); toast('読み込み直しました'); },
     tileGo: (v, e) => {
       const el = e && e.target.closest('[data-a]'), sc = (el && el.dataset.scope) || 'me', s = siteIn(sc, v), t = cur();
@@ -669,7 +736,9 @@ function deskStart() {
     const i = st.dls.findIndex((x) => x.id === r.id);
     if (i >= 0) st.dls[i] = r; else st.dls.unshift(r);
     st.tabsList.forEach((t) => { if (t.web && t.loading && t.url && sameUrl(t.url, r.url)) t.loading = false; });
-    if (r.state === 'done') toast('ダウンロードしました：' + r.name);
+    const o = r.state === 'done' ? sameAs(r, st.dls.filter((x) => x.state === 'done' && x.id !== r.id)) : null;
+    if (o) toast('同じ素材をもう持っています：' + o.name);
+    else if (r.state === 'done') toast('ダウンロードしました：' + r.name);
     else if (r.state === 'fail') toast('ダウンロードできませんでした：' + r.name);
     redraw();
   });
@@ -693,13 +762,18 @@ async function run(fn) {
 const ACT = {
   view: async (v) => {
     st.view = v; st.sel = ''; st.msel = ''; st.err = '';
-    if (v === 'dl' || v === 'home' || v.startsWith('m:') || v.startsWith('dest:')) { if (DESK) { await Promise.all([loadDls(), loadLib()]); } draw(); return; }
+    if (v === 'dl' || v === 'home' || v.startsWith('m:') || v.startsWith('dest:') || v === 'star' || v.startsWith('col:')) { if (DESK) { await Promise.all([loadDls(), loadLib()]); } draw(); return; }
     if (v === 'terms' || v === 'mine') { draw(); return; }
-    if (!st.team[v]) { st.loading = true; draw(); try { await Promise.all([loadTeam(v), loadLatest(v)]); } catch (e) { st.err = e.message; st.team[v] = st.team[v] || []; } st.loading = false; }
+    if (!st.team[v] || !st.latest[v]) { st.loading = true; draw(); try { await Promise.all([loadTeam(v), loadLatest(v)]); } catch (e) { st.err = e.message; st.team[v] = st.team[v] || []; } st.loading = false; }
     draw();
   },
   kind: (v) => { st.kind = v; draw(); },
   msel: (v) => { st.msel = v || ''; draw(); },
+  allowDel: async (v) => {
+    const pid = st.view;
+    try { await api('p/' + encodeURIComponent(pid) + '/write', { op: 'delete', path: 'media/allow/' + v }); st.allow[pid] = (st.allow[pid] || []).filter((a) => a.id !== v); toast('チームの許可を解除しました'); } catch (e) { toast(e.message || String(e)); }
+    draw();
+  },
   termsGo: (v) => { st.view = 'mine'; st.msel = ''; ACT.sel(v); },
   engine: (v) => { ls('ymb.engine', v); draw(); const q = document.querySelector('[data-in="ntq"],[data-in="wq"]'); if (q) q.focus(); },
   sel: (v) => {
@@ -771,13 +845,112 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('input', (e) => {
   const el = e.target, k = el.dataset && el.dataset.in;
-  if (k === 'q' || k === 'tq') { st.q = el.value; if (k === 'tq' && DESK && st.tab !== 'home') st.tab = 'home'; if (k === 'tq' && !DESK && st.view === 'home') st.view = 'mine'; else if (k === 'tq' && st.view !== 'home' && !st.view.startsWith('m:') && !st.view.startsWith('dest:') && st.view !== 'mine' && !isProj(st.view)) st.view = DESK ? 'm:all' : 'mine'; draw(); }
+  if (k === 'q' || k === 'tq') { st.q = el.value; if (k === 'tq' && DESK && st.tab !== 'home') st.tab = 'home'; if (k === 'tq' && !DESK && st.view === 'home') st.view = 'mine'; else if (k === 'tq' && st.view !== 'home' && !st.view.startsWith('m:') && !st.view.startsWith('dest:') && st.view !== 'star' && !st.view.startsWith('col:') && st.view !== 'mine' && !isProj(st.view)) st.view = DESK ? 'm:all' : 'mine'; draw(); }
   else if (k === 'f') st.form[el.name] = el.value;
   else if (k === 'fk') { const L = st.form.kinds.filter((x) => x !== el.value); if (el.checked) L.push(el.value); st.form.kinds = L; }
   else if (k === 'rec') { st.rec[el.value] = el.checked; draw(); }
   else if (k === 'fold') { st.fold = el.checked; draw(); }
   else if (k === 'dest') destToggle(el.value, el.checked);
 });
+document.addEventListener('change', (e) => {
+  const el = e.target, k = el.dataset && el.dataset.ch; if (!k) return;
+  const x = mats().find((m) => m.key === st.msel);
+  if (k === 'rename') { call('mb_set_rename', { on: el.checked, tz: -new Date().getTimezoneOffset() }).then((c) => { st.conf = c; draw(); }, (er) => toast(String(er))); return; }
+  if (!x) return;
+  if (k === 'mtags') setMeta(x.path, { tags: parseTags(el.value) });
+  else if (k === 'mcol') setMeta(x.path, { col: el.value.trim().slice(0, 40) });
+  else if (k === 'mexp') setMeta(x.path, { exp: el.value });
+  else if (k === 'mallow') { allowSet(el.value, x, el.checked); return; }
+  draw();
+});
+/** チームの「使ってよい素材」に入れる・解除する（プロジェクトの media/allow/<名前と大きさから作った ID>） */
+async function allowSet(pid, x, on) {
+  const id = hashKey(dupKey(x.name, x.size)), path = 'media/allow/' + id;
+  try {
+    if (on) {
+      const d = { name: x.name, size: x.size || 0, site: x.ctx.site || '', siteName: x.ctx.name || '', by: (st.acct && st.acct.name) || (me() && me().name) || '', at: Date.now() };
+      await api('p/' + encodeURIComponent(pid) + '/write', { op: 'set', path, data: d });
+      st.allow[pid] = (st.allow[pid] || []).filter((a) => a.id !== id).concat([Object.assign({ id }, d)]);
+      toast('チームで使ってよい素材にしました');
+    } else {
+      await api('p/' + encodeURIComponent(pid) + '/write', { op: 'delete', path });
+      st.allow[pid] = (st.allow[pid] || []).filter((a) => a.id !== id);
+      toast('チームの許可を解除しました');
+    }
+  } catch (er) { toast(er.message || String(er)); }
+  draw();
+}
+/* ---------- 一覧のまま試聴・波形のサムネイル（デスクトップ版） ---------- */
+const OK = new Set();
+async function srcOf(path) { if (!OK.has(path)) { await call('mb_listen', { path }); OK.add(path); } return convertFileSrc(path); }
+let AU = null, hoverT = 0;
+async function playPath(path, toggle) {
+  try {
+    if (AU && AU.dataset.p === path && toggle && !AU.paused) { AU.pause(); return; }
+    const u = await srcOf(path);
+    if (!AU) { AU = new Audio(); AU.volume = 0.8; }
+    if (AU.dataset.p !== path) { AU.src = u; AU.dataset.p = path; }
+    AU.currentTime = 0; await AU.play();
+  } catch (e) { if (toggle) toast('再生できませんでした'); }
+}
+function stopPlay() { clearTimeout(hoverT); if (AU) AU.pause(); }
+document.addEventListener('mouseover', (e) => {
+  const tr = e.target.closest && e.target.closest('tr[data-au]'); if (!tr || tr.contains(e.relatedTarget)) return;
+  clearTimeout(hoverT); hoverT = setTimeout(() => playPath(tr.dataset.au, false), 350);
+});
+document.addEventListener('mouseout', (e) => { const tr = e.target.closest && e.target.closest('tr[data-au]'); if (tr && !tr.contains(e.relatedTarget)) stopPlay(); });
+const WF = new Map(), WQ = [];
+let wfBusy = false, ACX = null;
+function paintWf(c, pk) {
+  const g = c.getContext('2d'); if (!g) return;
+  const W = c.width, H = c.height, n = pk.length, bw = W / n, col = getComputedStyle(c).color || '#888';
+  g.clearRect(0, 0, W, H); g.fillStyle = col;
+  for (let i = 0; i < n; i++) { const v = Math.max(1, pk[i] * H); g.fillRect(i * bw + bw * 0.15, (H - v) / 2, Math.max(1, bw * 0.7), v); }
+}
+function wfFill() {
+  if (!DESK) return;
+  document.querySelectorAll('canvas[data-wf]').forEach((c) => {
+    const p = c.dataset.wf, pk = WF.get(p);
+    if (pk) { if (pk.length) paintWf(c, pk); return; }
+    if (+c.dataset.sz > 40 * 1048576) { WF.set(p, []); return; }
+    if (!WQ.includes(p)) WQ.push(p);
+  });
+  wfNext();
+}
+async function wfNext() {
+  if (wfBusy || !WQ.length) return;
+  wfBusy = true;
+  const p = WQ.shift();
+  try {
+    const u = await srcOf(p), b = await (await fetch(u)).arrayBuffer();
+    ACX = ACX || new (window.AudioContext || window.webkitAudioContext)();
+    const a = await ACX.decodeAudioData(b), d = a.getChannelData(0), n = 48, step = Math.max(1, Math.floor(d.length / n)), pk = [];
+    let mx = 0;
+    for (let i = 0; i < n; i++) { let m = 0; for (let j = i * step, e = Math.min(d.length, j + step); j < e; j += 8) { const v = Math.abs(d[j]); if (v > m) m = v; } pk.push(m); if (m > mx) mx = m; }
+    WF.set(p, pk.map((v) => (mx ? v / mx : 0)));
+  } catch (e) { WF.set(p, []); }
+  wfBusy = false;
+  document.querySelectorAll('canvas[data-wf]').forEach((c) => { const pk = WF.get(c.dataset.wf); if (pk && pk.length) paintWf(c, pk); });
+  if (WQ.length) setTimeout(wfNext, 30);
+}
+/* ---------- Matsuko Editor の「似た素材を探す」 ---------- */
+const FIND_CAT = { music: 'm:music', se: 'm:se', image: 'm:visual', video: 'm:visual' };
+const FIND_WORD = { music: 'フリー BGM', se: 'フリー 効果音', image: 'フリー素材 画像', video: 'フリー素材 動画' };
+function applyFind(q) {
+  if (!q || typeof q !== 'object') return;
+  const kind = String(q.kind || ''), s = q.site ? siteIn(q.sc || 'me', String(q.site)) : null;
+  st.q = String(q.q || '').slice(0, 60);
+  if (DESK) {
+    st.view = FIND_CAT[kind] || 'm:all'; st.msel = '';
+    if (s && s.url) openWeb(s.url, q.sc || 'me', s.id);
+    else openWeb(toUrl(((q.q || '') + ' ' + (FIND_WORD[kind] || 'フリー素材')).trim()), 'me', '');
+  } else {
+    st.view = 'mine'; st.kind = KINDS.some((k) => k.id === kind) ? kind : 'all';
+    if (s) { st.sel = s.id; st.q = ''; }
+  }
+  draw();
+}
+async function takeFind() { if (!DESK) return; try { applyFind(await call('mb_take_find')); } catch (e) { } }
 /** 保存先のチェック：見つけた同期フォルダーは、はじめて選んだときに保存先に足す */
 function destToggle(key, on) {
   const L = (st.conf.dests || []).map((d) => Object.assign({}, d));
@@ -803,6 +976,8 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.dlg) 
   deskStart();
   draw();
   try { await Promise.all([loadMine(), loadProjects(), loadAcct(), loadLatest('me'), loadDls(), loadConf(), loadLib()]); } catch (e) { st.err = e.message; }
+  await Promise.all(st.projects.map((p) => loadTeam(p.id).catch(() => { })));
+  if (DESK && st.conf.rename) call('mb_set_rename', { on: true, tz: -new Date().getTimezoneOffset() }).catch(() => { });
   st.loading = false;
   /* はじめて開いたとき（自分の一覧が空）は、おすすめを出す */
   if (!st.mine.length && !ls('ymb.seen')) { ls('ymb.seen', '1'); st.rec = {}; st.dlg = 'rec'; }
@@ -813,4 +988,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.dlg) 
     const [sc, site, a, b] = cmp.split('~');
     if (sc && site && b) { history.replaceState(null, '', location.pathname); openCompare(sc, site, a || '', b); }
   }
+  /* Matsuko Editor の「似た素材を探す」：デスクトップ版は置いてある条件、Web 版は ?find= */
+  const fd = new URLSearchParams(location.search).get('find');
+  if (fd) { history.replaceState(null, '', location.pathname); try { applyFind(JSON.parse(fd)); } catch (e) { } }
+  await takeFind();
+  if (DESK) window.addEventListener('focus', takeFind);
 })();

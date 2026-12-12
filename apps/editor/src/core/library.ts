@@ -40,3 +40,40 @@ export function libSearch<T extends { name?: string; src?: string; where?: strin
     return ws.every((w) => t.includes(w));
   });
 }
+
+/** 同じ素材か（名前の「 (2)」などを除いた名前と、大きさが同じ） */
+export function dupKey(name: string, size: number): string {
+  const n = String(name || '').toLowerCase().replace(/ \(\d+\)(?=\.[^.]+$|$)/, '').trim();
+  return n + '|' + (size || 0);
+}
+/** 同じ素材のまとまり（2 つ以上あるものだけ）。値は、まとまりの中の要素 */
+export function findDups<T extends { name: string; size: number }>(L: T[]): Map<string, T[]> {
+  const by = new Map<string, T[]>();
+  L.forEach((x) => { if (!x.size) return; const k = dupKey(x.name, x.size); const g = by.get(k); if (g) g.push(x); else by.set(k, [x]); });
+  for (const [k, g] of by) if (g.length < 2) by.delete(k);
+  return by;
+}
+/** 新しくダウンロードした素材と同じものを、ほかの記録から探す（URL が同じ、または名前と大きさが同じ） */
+export function sameAs<T extends { id?: string; name: string; size: number; url?: string }>(r: T, L: T[]): T | null {
+  return L.find((x) => x !== r && x.id !== r.id && ((r.url && x.url === r.url) || (r.size > 0 && dupKey(x.name, x.size) === dupKey(r.name, r.size)))) || null;
+}
+
+const DAY = 86400000;
+/** 期限の状態：past（過ぎた）・soon（14 日以内）・''。exp は「2026-12-31」の形 */
+export function expState(exp: string, now: number): { st: '' | 'past' | 'soon'; days: number } {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(exp || '');
+  if (!m) return { st: '', days: 0 };
+  const end = new Date(+m[1], +m[2] - 1, +m[3], 23, 59, 59).getTime();
+  const days = Math.ceil((end - now) / DAY);
+  return { st: end < now ? 'past' : days <= 14 ? 'soon' : '', days };
+}
+/** 規約の写しが古いか（初期値 90 日） */
+export function termsOld(at: number, now: number, days = 90): boolean {
+  return !!at && now - at > days * DAY;
+}
+/** タグの入力（「明るい、朝 , BGM」）を、重ならない一覧にする */
+export function parseTags(s: string): string[] {
+  const out: string[] = [];
+  String(s || '').split(/[,、，\s]+/).map((x) => x.trim().slice(0, 20)).filter(Boolean).forEach((x) => { if (!out.includes(x)) out.push(x); });
+  return out.slice(0, 20);
+}

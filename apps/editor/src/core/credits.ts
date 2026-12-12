@@ -127,3 +127,31 @@ export function matchDownload<R extends { path?: string; name?: string; size?: n
   if (sized) return { rec: sized, sure: true };
   return { rec: same[0], sure: false };
 }
+
+/** クレジットの文の形：YouTube の概要欄・エンドロール・社内の報告 */
+export type CreditFmt = 'yt' | 'roll' | 'report';
+export const CREDIT_FMTS: { id: CreditFmt; name: string }[] = [
+  { id: 'yt', name: 'YouTube の概要欄' },
+  { id: 'roll', name: 'エンドロール' },
+  { id: 'report', name: '社内の報告' },
+];
+/** 形を選んで、クレジットの文を作る */
+export function creditFormat(rows: CreditRow[], fmt: CreditFmt, title = ''): string {
+  if (fmt === 'roll') {
+    // エンドロール：アドレスを入れず、クレジットだけを 1 行ずつ（同じ文は 1 回）
+    const seen: Record<string, 1> = {};
+    return rows.map((r) => r.credit).filter((c) => (seen[c] ? false : (seen[c] = 1))).join('\n');
+  }
+  if (fmt === 'report') {
+    const head = ['使用素材の報告' + (title ? '：' + title : ''), ''];
+    const body = rows.map((r, i) => [
+      (i + 1) + '. ' + r.site,
+      '   クレジット：' + r.credit,
+      r.su ? '   アドレス：' + r.su : '',
+      '   使った素材：' + r.items.join('、'),
+      '   利用規約の写し：' + (r.tat ? ymd(r.tat) : 'なし'),
+    ].filter(Boolean).join('\n'));
+    return head.concat(body).join('\n');
+  }
+  return creditText(rows);
+}

@@ -289,6 +289,7 @@ export interface Host {
   /** Media Browser のほかの保存先（クラウド・チーム）にある素材 */
   mbLibrary(): Promise<{ dests: unknown[]; items: unknown[] }>;
   mbTakeSent(): Promise<unknown[]>;
+  mbFind(q: unknown): Promise<void>;
   /** OS からのドラッグ：入った・動いた・離れた・落とした */
   onFileDrag(fn: (e: { type: 'over' | 'leave' | 'drop'; paths?: string[]; x?: number; y?: number }) => void): Promise<void>;
 }
@@ -454,6 +455,7 @@ const host: Host = {
   mbDownloads: () => invoke<MbRec[]>('mb_downloads'),
   mbLibrary: () => invoke<{ dests: unknown[]; items: unknown[] }>('mb_library'),
   mbTakeSent: () => invoke<unknown[]>('mb_take_sent'),
+  mbFind: (q) => invoke('mb_find', { q }),
   async saveFile(name, ext, data) {
     const path = await invoke<string | null>('save_pick', { name, ext });
     if (!path) return false;

@@ -1004,6 +1004,7 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .lbt .chip{font-size:10px;padding:0 6px;height:16px;line-height:16px}
 .lbe{padding:28px 16px;text-align:center}
 .lbf{flex:none;padding:8px 12px;gap:6px;border-top:1px solid var(--dv);flex-wrap:wrap}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 </style>
 <div id="app">
@@ -7252,6 +7253,29 @@ function matchDownload(m, recs) {
   if (sized) return { rec: sized, sure: true };
   return { rec: same[0], sure: false };
 }
+const CREDIT_FMTS = [
+  { id: "yt", name: "YouTube の概要欄" },
+  { id: "roll", name: "エンドロール" },
+  { id: "report", name: "社内の報告" }
+];
+function creditFormat(rows, fmt, title = "") {
+  if (fmt === "roll") {
+    const seen2 = {};
+    return rows.map((r) => r.credit).filter((c) => seen2[c] ? false : seen2[c] = 1).join("\n");
+  }
+  if (fmt === "report") {
+    const head2 = ["使用素材の報告" + (title ? "：" + title : ""), ""];
+    const body = rows.map((r, i) => [
+      i + 1 + ". " + r.site,
+      "   クレジット：" + r.credit,
+      r.su ? "   アドレス：" + r.su : "",
+      "   使った素材：" + r.items.join("、"),
+      "   利用規約の写し：" + (r.tat ? ymd(r.tat) : "なし")
+    ].filter(Boolean).join("\n"));
+    return head2.concat(body).join("\n");
+  }
+  return creditText(rows);
+}
 const VIDEO = ["mp4", "mov", "m4v", "webm", "mkv", "avi", "mts", "m2ts", "wmv"];
 const AUDIO = ["mp3", "wav", "m4a", "aac", "flac", "ogg", "oga", "opus", "aif", "aiff", "wma"];
 const IMAGE = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "heic", "svg"];
@@ -7284,6 +7308,10 @@ function libSearch(L, q2) {
     const t = [x.name, x.src, x.where].join(" ").toLowerCase();
     return ws.every((w) => t.includes(w));
   });
+}
+function dupKey(name, size2) {
+  const n = String(name || "").toLowerCase().replace(/ \(\d+\)(?=\.[^.]+$|$)/, "").trim();
+  return n + "|" + (size2 || 0);
 }
 var LIB$1 = { dl: [], cloud: [], team: [], dests: [], at: 0, busy: false, err: "", web: [] };
 function fromRec(r) {
@@ -14456,16 +14484,32 @@ function usedMap() {
 function creditCount() {
   return creditRows(P.media, usedMap()).length;
 }
+function crFmt() {
+  var f = S.crFmt;
+  return CREDIT_FMTS.some(function(x) {
+    return x.id === f;
+  }) ? f : "yt";
+}
+function crText(rows) {
+  return creditFormat(rows, crFmt(), P.name || "");
+}
+function creditFmt(v) {
+  S.crFmt = v;
+  credits();
+}
 function credits() {
   var rows = creditRows(P.media, usedMap());
-  var txt = creditText(rows);
+  var txt = crText(rows);
+  var seg2 = '<div class="seg" role="group" aria-label="文の形" style="margin:4px 0 6px">' + CREDIT_FMTS.map(function(x) {
+    return btn(h(x.name), "creditFmt", x.id, "s" + (crFmt() === x.id ? " on" : ""));
+  }).join("") + "</div>";
   var table2 = rows.length ? '<div class="odl">' + rows.map(function(r) {
     return '<div class="odr"><div class="odn"><b>' + h(r.credit) + '</b><span class="mu">' + h(r.items.join("、")) + '</span></div><span class="mu" style="white-space:nowrap">' + (r.tat ? "規約の写し " + h(ymd(r.tat)) : "規約の写しなし") + "</span></div>";
-  }).join("") + '</div><label class="mu" for="crTxt" style="display:block;margin:4px 0">説明欄に貼る文</label><textarea id="crTxt" class="inp" readonly style="width:100%;height:120px;resize:vertical;margin-bottom:14px">' + h(txt) + "</textarea>" : '<p class="mu">素材の元が記録された素材を、タイムラインで使っていません</p>';
+  }).join("") + "</div>" + seg2 + '<label class="vh" for="crTxt">文</label><textarea id="crTxt" class="inp" readonly style="width:100%;height:150px;resize:vertical;margin-bottom:14px">' + h(txt) + "</textarea>" : '<p class="mu">素材の元が記録された素材を、タイムラインで使っていません</p>';
   dlg$1("クレジット一覧", table2, (rows.length ? btn("文をコピー", "creditCopy", "", "sec") + btn("CSV を保存", "creditCsv", "", "sec") : "") + btn("閉じる", "dlgNo", "", "pri"), 600);
 }
 function creditCopy() {
-  var t = creditText(creditRows(P.media, usedMap()));
+  var t = crText(creditRows(P.media, usedMap()));
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function() {
     toast("クレジットをコピーしました");
   }, function() {
@@ -14497,9 +14541,69 @@ function creditSave() {
     URL.revokeObjectURL(u);
   }, 1e3);
 }
+function mbFind(id) {
+  var m = M(id);
+  if (!m) return;
+  var kind = m.k === "音声" ? m.d && m.d < 10 ? "se" : "music" : m.k === "画像" ? "image" : "video";
+  var q2 = { kind, site: m.cred ? m.cred.site || "" : "", sc: m.cred ? m.cred.sc || "me" : "me", q: "" };
+  if (HOST) {
+    if (!HOST.mbFind) return;
+    S.mbSince = Date.now();
+    HOST.mbFind(q2).then(function() {
+      return HOST.openApp("media");
+    }).catch(function(e) {
+      toast(String(e));
+    });
+    return;
+  }
+  window.open(mediaUrl$1() + "?find=" + encodeURIComponent(JSON.stringify(q2)), "_blank", "noopener");
+}
+var ALLOW = { at: 0, busy: false, team: "", list: [], miss: [] };
+function allowCheck(force) {
+  var team = scriptSettings().team;
+  if (!team || !base() || !who()) {
+    ALLOW.list = [];
+    ALLOW.miss = [];
+    ALLOW.team = "";
+    return;
+  }
+  if (ALLOW.busy || !force && ALLOW.team === team && Date.now() - ALLOW.at < 6e4) {
+    allowMiss();
+    return;
+  }
+  ALLOW.busy = true;
+  api("p/" + encodeURIComponent(team) + "/sync?since=0").then(function(j) {
+    ALLOW.list = (j.docs || []).map(function(d) {
+      return /^media\/allow\/[A-Za-z0-9_-]+$/.test(d.path || "") && d.data && typeof d.data.name === "string" ? d.data : null;
+    }).filter(Boolean);
+    ALLOW.team = team;
+  }).catch(function() {
+  }).then(function() {
+    ALLOW.busy = false;
+    ALLOW.at = Date.now();
+    allowMiss();
+    if (S.page === "export") draw();
+  });
+}
+function allowMiss() {
+  if (!ALLOW.list.length) {
+    ALLOW.miss = [];
+    return;
+  }
+  var ok2 = {};
+  ALLOW.list.forEach(function(a) {
+    ok2[dupKey(a.name, +a.size || 0)] = 1;
+  });
+  var u = usedMap();
+  ALLOW.miss = P.media.filter(function(m) {
+    return u[m.id] && m.file && !m.sample && !ok2[dupKey(m.f || "", m.size || 0)];
+  });
+}
 const mediaLink = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
+  ALLOW,
   TERMS,
+  allowCheck,
   autoCred,
   credCand,
   credCandOf,
@@ -14508,10 +14612,12 @@ const mediaLink = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.definePro
   credSet,
   creditCopy,
   creditCount,
+  creditFmt,
   creditSave,
   credits,
   initMediaLink,
   mbDownloads,
+  mbFind,
   mbImp,
   mbPoll,
   mbSites,
@@ -15011,7 +15117,7 @@ function init$x() {
         return '<option value="' + b.id + '"' + (m.bin === b.id ? " selected" : "") + ">" + h(b.name) + "</option>";
       }).join("") + "</select>") + (m.size ? kv("サイズ", mb(m.size)) : "") + (m.px !== -1 || m.file ? kv("プロキシ", px) : "") + "</div>" + ph("権利情報", r ? '<span style="font-weight:400">' + stl(r[0], r[1]) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + kv("状態", '<select class="inp" aria-label="権利の状態" data-in="rights" style="height:26px;width:100%">' + [["ok", "許可済み"], ["wn", "要確認"], ["free", "フリー素材"], ["own", "自社収録"]].map(function(o) {
         return '<option value="' + o[0] + '"' + (m.r === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
-      }).join("") + "</select>") + kv("権利者", h(m.ho)) + kv("出典", h(m.src)) + kv("許諾", h(m.pm)) + kv("期限", h(m.ex)) + "</div>" + ph("素材の元", m.cred ? '<span style="font-weight:400" class="mu">' + h(m.cred.name) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + (m.cred ? kv("素材サイト", m.cred.su ? '<a href="' + h(m.cred.su) + '" target="_blank" rel="noopener">' + h(m.cred.name) + "</a>" : h(m.cred.name)) + (m.cred.page ? kv("ページ", '<a href="' + h(m.cred.page) + '" target="_blank" rel="noopener" title="' + h(m.cred.page) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">' + h(m.cred.page) + "</a>") : "") + kv("クレジット", h(m.cred.credit || "—")) + kv("取得", m.cred.at ? h(ymd(m.cred.at)) : "—") + kv("規約の写し", m.cred.tat ? h(ymd(m.cred.tat)) : "—") : "") + (!m.cred && credCandOf(m.id) ? kv("候補", h(credCandOf(m.id).name)) : "") + '<div class="row" style="gap:8px;padding:6px 12px;flex-wrap:wrap">' + (!m.cred && credCandOf(m.id) ? btn("「" + h(credCandOf(m.id).name) + "」にする", "credCand", m.id, "pri") : "") + btn(m.cred ? "変更…" : credCandOf(m.id) ? "ほかを選ぶ…" : "素材サイトを選ぶ…", "credPick", m.id) + (m.cred ? btn("解除", "credOff", m.id) : "") + "</div></div>" + ph("関連") + '<div style="padding:6px 0">' + kv("台本行", h(m.line)) + kv("タイムライン", h(tlText(m))) + "</div></div>";
+      }).join("") + "</select>") + kv("権利者", h(m.ho)) + kv("出典", h(m.src)) + kv("許諾", h(m.pm)) + kv("期限", h(m.ex)) + "</div>" + ph("素材の元", m.cred ? '<span style="font-weight:400" class="mu">' + h(m.cred.name) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + (m.cred ? kv("素材サイト", m.cred.su ? '<a href="' + h(m.cred.su) + '" target="_blank" rel="noopener">' + h(m.cred.name) + "</a>" : h(m.cred.name)) + (m.cred.page ? kv("ページ", '<a href="' + h(m.cred.page) + '" target="_blank" rel="noopener" title="' + h(m.cred.page) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">' + h(m.cred.page) + "</a>") : "") + kv("クレジット", h(m.cred.credit || "—")) + kv("取得", m.cred.at ? h(ymd(m.cred.at)) : "—") + kv("規約の写し", m.cred.tat ? h(ymd(m.cred.tat)) : "—") : "") + (!m.cred && credCandOf(m.id) ? kv("候補", h(credCandOf(m.id).name)) : "") + '<div class="row" style="gap:8px;padding:6px 12px;flex-wrap:wrap">' + (!m.cred && credCandOf(m.id) ? btn("「" + h(credCandOf(m.id).name) + "」にする", "credCand", m.id, "pri") : "") + btn(m.cred ? "変更…" : credCandOf(m.id) ? "ほかを選ぶ…" : "素材サイトを選ぶ…", "credPick", m.id) + (m.cred ? btn("解除", "credOff", m.id) : "") + (m.k !== "台本" && m.k !== "テイク" ? btn("似た素材を探す", "mbFind", m.id) : "") + "</div></div>" + ph("関連") + '<div style="padding:6px 0">' + kv("台本行", h(m.line)) + kv("タイムライン", h(tlText(m))) + "</div></div>";
     }
     return '<div class="pn l" style="width:240px">' + ph("ビン") + '<div class="scroll">' + bins$1 + '</div></div><div class="pc" data-drop><div class="row" style="height:50px;flex:none;gap:10px;padding:0 12px;border-bottom:1px solid var(--dv)"><input class="inp" type="search" placeholder="素材を検索" aria-label="素材を検索" value="' + h(S.mq) + '" data-in="mq" style="width:150px"><select class="inp" aria-label="種別で絞り込み" data-in="mtype">' + [["", "すべての種別"], ["映像", "映像"], ["音声", "音声"], ["テイク", "テイク"], ["画像", "画像"], ["台本", "台本"]].map(function(o) {
       return '<option value="' + o[0] + '"' + (S.mtype === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
@@ -15045,6 +15151,10 @@ function checks() {
   }).join("、") + "）", "確認する", "chk"] : ["ok", "権利情報", "要確認の素材はありません"]);
   var cn = creditCount();
   if (cn) o.push(["ok", "クレジット", "素材サイト " + cn + "件", "クレジット一覧", "credits"]);
+  allowCheck(false);
+  if (ALLOW.list.length) o.push(ALLOW.miss.length ? ["wn", "チームの素材", "チームで許可されていない素材 " + ALLOW.miss.length + "件（" + ALLOW.miss.map(function(m) {
+    return m.n;
+  }).join("、") + "）"] : ["ok", "チームの素材", "すべてチームで許可された素材です"]);
   termsCheck(false);
   if (TERMS.list.length) o.push(["wn", "利用規約", "規約が変わった素材サイト " + TERMS.list.length + "件（" + TERMS.list.map(function(x) {
     return x.name;
@@ -18763,6 +18873,12 @@ function init$p() {
     credCand: function(v) {
       credCand(v);
     },
+    creditFmt: function(v) {
+      creditFmt(v);
+    },
+    mbFind: function(v) {
+      mbFind(v);
+    },
     termsDlg: function() {
       termsDlg();
     },
@@ -18936,7 +19052,7 @@ function init$p() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.39.0（ブラウザ版）"], ["更新日時", "2026/12/12 15:38"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.39.0（ブラウザ版）"], ["更新日時", "2026/12/12 15:48"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {

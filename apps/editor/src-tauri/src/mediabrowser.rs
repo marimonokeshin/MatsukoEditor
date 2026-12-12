@@ -80,6 +80,10 @@ pub struct Dest {
 struct Conf {
     dir: String,
     dests: Vec<Dest>,
+    /// ダウンロードの名前を「サイト名_素材名_日付」にそろえる
+    rename: bool,
+    /// 日付に使う時差（分。東が正）
+    tz: i32,
 }
 
 /// タブ → サイトの情報
@@ -149,6 +153,26 @@ pub fn mb_send(app: AppHandle, item: Value) -> Result<(), String> {
     }
     std::fs::write(&p, serde_json::to_string(&l).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())
+}
+
+/// Matsuko Editor の「似た素材を探す」：Media Browser で探す条件を置いておく
+#[tauri::command]
+pub fn mb_find(app: AppHandle, q: Value) -> Result<(), String> {
+    let p = data_dir(&app)?.join("media-find.json");
+    std::fs::write(&p, serde_json::to_string(&q).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())
+}
+
+/// Media Browser：探す条件を受け取る（受け取ったら消す）
+#[tauri::command]
+pub fn mb_take_find(app: AppHandle) -> Result<Value, String> {
+    let p = data_dir(&app)?.join("media-find.json");
+    let v = std::fs::read_to_string(&p)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or(Value::Null);
+    let _ = std::fs::remove_file(&p);
+    Ok(v)
 }
 
 /// Matsuko Editor：送られた素材を受け取る（受け取ったら空にする）
@@ -316,14 +340,22 @@ pub(crate) fn on_download(app: &AppHandle, tab: &str, page: String, ev: Download
                 );
                 return false;
             }
-            let path = unique(&dir, &file_name(destination, &url));
-            *destination = path.clone();
-            let ctx = CTX
+            let ctx0 = CTX
                 .lock()
                 .unwrap()
                 .as_ref()
                 .and_then(|m| m.get(tab).cloned())
                 .unwrap_or(Value::Null);
+            let mut name = file_name(destination, &url);
+            let conf = read_conf(app);
+            if conf.rename {
+                if let Some(site) = ctx0.get("name").and_then(|v| v.as_str()) {
+                    name = auto_name(site, &name, now_ms(), conf.tz);
+                }
+            }
+            let path = unique(&dir, &name);
+            *destination = path.clone();
+            let ctx = ctx0;
             let rec = Rec {
                 id: format!("d{}", now_ms()),
                 at: now_ms(),
@@ -794,6 +826,26 @@ fn allowed(app: &AppHandle, p: &Path) -> bool {
     })
 }
 
+/// 画面から：一覧のまま試聴するために、ファイルを画面から読めるようにする（記録のファイル・保存の場所・保存先の中だけ）
+#[tauri::command]
+pub fn mb_listen(app: AppHandle, path: String) -> Result<(), String> {
+    let p = Path::new(&path);
+    let ok = allowed(&app, p)
+        || p.canonicalize().is_ok_and(|q| {
+            read_conf(&app)
+                .dests
+                .iter()
+                .filter_map(|d| Path::new(&d.path).canonicalize().ok())
+                .any(|d| q.starts_with(d))
+        });
+    if !ok {
+        return Err("このファイルは開けません".into());
+    }
+    app.asset_protocol_scope()
+        .allow_file(p)
+        .map_err(|e| e.to_string())
+}
+
 /// 画面から：ファイルを OS のアプリで開く（reveal でフォルダーの中で見せる）
 #[tauri::command]
 pub fn mb_open_path(app: AppHandle, path: String, reveal: bool) -> Result<(), String> {
@@ -833,6 +885,7 @@ pub fn mb_conf(app: AppHandle) -> Value {
         "dir": save_dir(&app).to_string_lossy(),
         "def": default_dir(&app).to_string_lossy(),
         "dests": read_conf(&app).dests,
+        "rename": read_conf(&app).rename,
         "found": crate::cloud::cloud_folders(),
     })
 }
@@ -983,6 +1036,54 @@ pub fn mb_set_dir(app: AppHandle, dir: String) -> Result<Value, String> {
     c.dir = dir;
     write_conf(&app, &c)?;
     Ok(mb_conf(app))
+}
+
+/// ダウンロードの名前をそろえるかどうか（tz は日付に使う時差。分）
+#[tauri::command]
+pub fn mb_set_rename(app: AppHandle, on: bool, tz: i32) -> Result<Value, String> {
+    let mut c = read_conf(&app);
+    c.rename = on;
+    c.tz = tz.clamp(-14 * 60, 14 * 60);
+    write_conf(&app, &c)?;
+    Ok(mb_conf(app))
+}
+
+/// 1970-01-01 からの日数 → 年・月・日
+fn civil(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    (y, m, d)
+}
+
+/// 「サイト名_素材名_20261212.mp3」。名前に使えない文字は除く
+pub fn auto_name(site: &str, name: &str, at_ms: u64, tz_min: i32) -> String {
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 && name.len() - i <= 6 => (&name[..i], &name[i..]),
+        _ => (name, ""),
+    };
+    let days = (at_ms as i64 + i64::from(tz_min) * 60_000).div_euclid(86_400_000);
+    let (y, m, d) = civil(days);
+    let site: String = if site.trim().is_empty() {
+        String::new()
+    } else {
+        clean_name(site).chars().take(30).collect()
+    };
+    let stem: String = clean_name(stem).chars().take(60).collect();
+    let site = site.trim_matches(['.', ' ', '_']);
+    let stem = stem.trim_matches(['.', ' ', '_']);
+    let pre = if site.is_empty() || stem.starts_with(&format!("{site}_")) {
+        String::new()
+    } else {
+        format!("{site}_")
+    };
+    clean_name(&format!("{pre}{stem}_{y:04}{m:02}{d:02}{ext}"))
 }
 
 /// Linux：Tauri は窓の中のウェブを、上から順に並べる箱（GtkBox）に入れるので、場所を決められない。
@@ -1168,6 +1269,28 @@ mod tests {
             .unwrap();
         assert_eq!(file_name(Path::new(""), &u), "曲 1.mp3");
         assert_eq!(file_name(Path::new("/tmp/a.zip"), &u), "a.zip");
+    }
+
+    #[test]
+    fn auto_names() {
+        // 2026-12-12 15:00 UTC → 日本（+9 時間）では 12 月 13 日
+        let t = 1_797_087_600_000_u64;
+        assert_eq!(
+            auto_name("DOVA-SYNDROME", "夏の朝.mp3", t, 0),
+            "DOVA-SYNDROME_夏の朝_20261212.mp3"
+        );
+        assert_eq!(
+            auto_name("DOVA-SYNDROME", "夏の朝.mp3", t, 540),
+            "DOVA-SYNDROME_夏の朝_20261213.mp3"
+        );
+        assert_eq!(
+            auto_name("効果音:ラボ", "a/b.wav", t, 0),
+            auto_name("効果音:ラボ", "a/b.wav", t, 0)
+        );
+        assert!(!auto_name("効果音:ラボ", "決定.wav", t, 0).contains(':'));
+        assert_eq!(auto_name("", "x", t, 0), "x_20261212");
+        assert_eq!(civil(0), (1970, 1, 1));
+        assert_eq!(civil(19_723), (2024, 1, 1));
     }
 
     #[test]

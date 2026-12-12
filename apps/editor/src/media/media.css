@@ -276,3 +276,26 @@ body.desk #toast.on{transform:translate(-50%,0)}
   .mt td.c-nm .nmw b{max-width:150px}
 }
 th.c-nm{display:table-cell}
+.sb{width:22px;height:22px;display:inline-grid;place-items:center;border:0;background:none;padding:0;color:var(--bd);cursor:pointer;vertical-align:middle;margin-right:4px}
+.sb:hover{color:var(--mu)}
+.sb.on,.ib.sb.on{color:#e0a100}
+.sb.on svg{fill:currentColor}
+.tgs{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+.tg{font-size:10.5px;line-height:16px;padding:0 6px;border-radius:8px;background:var(--bg2);color:var(--mu);white-space:nowrap}
+.c-wf{width:110px}
+.wf{display:block;width:96px;height:22px;color:var(--mu)}
+tr.sel .wf,tr:hover .wf{color:var(--ac)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.mprev.au{position:relative;padding:0 14px}
+.wf.big{width:100%;height:80px;color:currentColor}
+.mprev .pl{position:absolute;left:10px;bottom:10px;width:30px;height:30px;border-radius:50%;border:0;background:var(--ac);color:#fff;display:grid;place-items:center;cursor:pointer}
+.mprev .pl svg{width:14px;height:14px;fill:currentColor}
+.pin{height:28px;padding:0 8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx);width:100%}
+.pin:focus{outline:0;border-color:var(--ac)}
+.fld .k{font-size:12px}
+.st-er{color:var(--dn)}
+.hwn .mu{margin-top:-6px}
+.mt td.c-nm{white-space:nowrap}
+.mt .c-sz,.mt .c-t{white-space:nowrap}
+.mt .nmw{vertical-align:middle}
+.tgs{flex-wrap:nowrap;overflow:hidden;max-width:220px}

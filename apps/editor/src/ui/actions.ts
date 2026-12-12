@@ -2,7 +2,7 @@
 import { libImport, libReset } from './library';
 import { libWeb } from './onedrive';
 import { teamGet, teamImport, teamOff, teamPick } from './teamScript';
-import { termsDlg, termsOk, credCand, credOff, credPick, credSet, creditCopy, creditSave, credits, mbDownloads, mbImp, mbSites } from './mediaLink';
+import { creditFmt, mbFind, termsDlg, termsOk, credCand, credOff, credPick, credSet, creditCopy, creditSave, credits, mbDownloads, mbImp, mbSites } from './mediaLink';
 import { setSpeed, speedKfPrep } from './speedOps';
 import { aiCancel, aiCancelAll, aiInstall, aiInstallAll, aiRemove } from './aiParts';
 import { splitChars } from './titleSplit';
@@ -154,7 +154,7 @@ ACT={
   xview:function(v){stopAll();S.xplay=v;draw();},xback:function(){S.xplay=null;draw();},
   chk:function(){S.bin='wn';var w=P.media.filter(function(m){return m.r==='wn';})[0];if(w)S.media=w.id;go('media');},
   link:function(){pickScriptFile();},
-  scrPick:function(){pickScriptFile();},scrImport:function(){if(scriptSettings().team)teamImport();else importScript();},teamPick:function(){teamPick();},mbSites:function(){mbSites();},credCand:function(v){credCand(v);},termsDlg:function(){termsDlg();},termsOk:function(v){termsOk(v);},asrc:function(v){S.asrc=v;draw();},libTab:function(v){S.libTab=v;draw();},libReload:function(){libReset();draw();},libAdd:function(v){libImport(v);},libWeb:function(v){libWeb(v);},mbDl:function(){mbDownloads();},mbImp:function(v){mbImp(v);},credPick:function(v){credPick(v);},credSet:function(v){credSet(v);},credOff:function(v){credOff(v);},credits:function(){credits();},creditCopy:function(){creditCopy();},creditCsv:function(){creditSave();},teamGet:function(v){teamGet(v);},teamOff:function(){teamOff();},scrUndo:function(){undoImport();},scrFilter:function(v){S.scrFilter=v;draw();},scrOrphan:function(){S.scrFilter='orphan';go('script');},
+  scrPick:function(){pickScriptFile();},scrImport:function(){if(scriptSettings().team)teamImport();else importScript();},teamPick:function(){teamPick();},mbSites:function(){mbSites();},credCand:function(v){credCand(v);},creditFmt:function(v){creditFmt(v);},mbFind:function(v){mbFind(v);},termsDlg:function(){termsDlg();},termsOk:function(v){termsOk(v);},asrc:function(v){S.asrc=v;draw();},libTab:function(v){S.libTab=v;draw();},libReload:function(){libReset();draw();},libAdd:function(v){libImport(v);},libWeb:function(v){libWeb(v);},mbDl:function(){mbDownloads();},mbImp:function(v){mbImp(v);},credPick:function(v){credPick(v);},credSet:function(v){credSet(v);},credOff:function(v){credOff(v);},credits:function(){credits();},creditCopy:function(){creditCopy();},creditCsv:function(){creditSave();},teamGet:function(v){teamGet(v);},teamOff:function(){teamOff();},scrUndo:function(){undoImport();},scrFilter:function(v){S.scrFilter=v;draw();},scrOrphan:function(){S.scrFilter='orphan';go('script');},
   scrLink:function(v){linkClips(v,S.sel.slice());},scrUnlink:function(v){unlink(v);},scrOk:function(v){confirmLink(v);},scrClip:function(v){gotoClip(v);},scrRow:function(v){gotoRow(v);},
   impNo:function(){closeImport();},impGo:function(){applyImport();},
   psScriptPick:function(){pickScriptFile();},psScriptOff:function(){setScriptSetting('path');setScriptSetting('name');syncScriptWatch(true);renderProjectSettings();},
