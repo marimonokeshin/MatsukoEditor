@@ -100,6 +100,11 @@ function upload(name, blob, ver, force, onp) {
     return byName(name).then(function (f) {
       if (f && !ver && !force) throw new Error('EXISTS');
       if (f && ver && !force && String(f.version) !== String(ver)) throw new Error('CHANGED');
+      return send(f, d, name, blob, onp);
+    });
+  }).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; });
+}
+function send(f, d, name, blob, onp) {
       var url = f ? UP + '/files/' + f.id + '?uploadType=resumable&fields=id,name,version' : UP + '/files?uploadType=resumable&fields=id,name,version';
       var meta = f ? {} : { name: name, parents: [d] };
       return g(url, { method: f ? 'PATCH' : 'POST', headers: { 'content-type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify(meta) }).then(function (r) {
@@ -117,8 +122,6 @@ function upload(name, blob, ver, force, onp) {
         }
         return next();
       });
-    });
-  }).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; });
 }
 function download(id, onp) {
   return g('/files/' + encodeURIComponent(id) + '?alt=media').then(function (r) {
@@ -151,12 +154,55 @@ function deskUpload(name, path, ver, force) {
 /** ファイルを写しに受ける。受けた場所を返す */
 function deskDownload(id, name) { return token().then(function (at) { return inv('gd_download', { at: at, id: id, name: name }); }); }
 
+/* ---------- チームで共有（docs/cloud-sync-plan.md の段階 4） ---------- */
+/** ID で見る（共有されたファイル。選んでいない・共有されていなければ 404） */
+function meta(id) { return g('/files/' + encodeURIComponent(id) + '?fields=id,name,version,capabilities/canEdit').then(jsonOrThrow); }
+/** ID で保存する（共有されたファイル。ver と違えば CHANGED） */
+function uploadById(id, blob, ver, force, onp) {
+  return meta(id).then(function (f) {
+    if (ver && !force && String(f.version) !== String(ver)) throw new Error('CHANGED');
+    return send(f, null, f.name, blob, onp);
+  }).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; });
+}
+function deskUploadById(id, path, ver, force) {
+  return meta(id).then(function (f) {
+    if (ver && !force && String(f.version) !== String(ver)) throw new Error('CHANGED');
+    return token().then(function (at) { return inv('gd_upload', { at: at, path: path, id: f.id, parent: null, name: f.name }); });
+  }).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; });
+}
+/** メンバー（メールアドレス）を編集者にする。結果：[{ email, ok, err }] */
+function share(id, emails) {
+  return Promise.all(emails.map(function (m) {
+    return g('/files/' + encodeURIComponent(id) + '/permissions?sendNotificationEmail=false&fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'user', role: 'writer', emailAddress: m }) })
+      .then(jsonOrThrow).then(function () { return { email: m, ok: true }; }, function (e) { if (String(e.message) === 'LOGIN') throw e; return { email: m, ok: false, err: String(e.message || e) }; });
+  }));
+}
+/** 共有されたファイルを Picker で選ぶ（drive.file では、選ぶまで読めない） */
+export function gdPickId(id, name) {
+  var go = ready() ? Promise.resolve() : login();
+  return go.then(token).then(function (at) {
+    return loadPicker().then(function () {
+      var Pk = window.google.picker;
+      return new Promise(function (ok, ng) {
+        var v = new Pk.DocsView(Pk.ViewId.DOCS).setIncludeFolders(false).setMode(Pk.DocsViewMode.LIST);
+        if (typeof v.setFileIds === 'function') v.setFileIds(id); else v.setQuery(name || '');
+        new Pk.PickerBuilder().setOAuthToken(at).setAppId(String(GA.id).split('-')[0]).addView(v).setTitle('「' + (name || '') + '」を選択').setLocale('ja')
+          .setCallback(function (d) {
+            if (d[Pk.Response.ACTION] === Pk.Action.PICKED) { var ids = (d[Pk.Response.DOCUMENTS] || []).map(function (x) { return x[Pk.Document.ID]; }); if (ids.indexOf(id) >= 0) ok(); else ng(new Error('別のファイルが選ばれました')); }
+            else if (d[Pk.Response.ACTION] === Pk.Action.CANCEL) ng(new Error('cancel'));
+          }).build().setVisible(true);
+      });
+    });
+  });
+}
+
 /** Google ドライブ（onedrive.ts の ODB と同じ形）。hint：Yahibo アカウントに紐づけた Google アカウント */
 export var GD = {
   id: 'gd', name: 'Google ドライブ', hint: null,
   user: user, ready: ready, login: login, clear: function () { gaClear(); dirId = null; lockIds = {}; },
   list: function () { return list(); }, readLock: readLock, putLock: putLock, delLock: delLock, delLockNow: delLockNow,
-  upload: upload, download: download, deskUpload: deskUpload, deskDownload: deskDownload
+  upload: upload, download: download, deskUpload: deskUpload, deskDownload: deskDownload,
+  meta: meta, uploadById: uploadById, deskUploadById: deskUploadById, share: share
 };
 
 /* ---------- 素材ブラウザ（library.ts）：Google Picker で素材を選ぶ ----------

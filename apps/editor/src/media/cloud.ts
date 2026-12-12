@@ -8,7 +8,9 @@ import { LIB_FILE, MEDIA_DIR, mergeLib, parseLib } from '../core/cloudLib';
 
 const OD_AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
 const GRAPH = 'https://graph.microsoft.com/v1.0';
-const OD_SCOPE = 'openid profile offline_access User.Read Files.ReadWrite';
+const OD_SCOPE0 = 'openid profile offline_access User.Read Files.ReadWrite';
+/* Matsuko Editor で、チームで共有されたファイルのために広げたログイン（all）はそのまま使う */
+const odScope = () => ((load('od') || {}).all ? OD_SCOPE0 + '.All' : OD_SCOPE0);
 const GAPI = 'https://www.googleapis.com/drive/v3';
 const GUP = 'https://www.googleapis.com/upload/drive/v3';
 import { GA, gaClear, gaExpire, gaInit, gaLoad, gaLogin, gaState, gaToken, gaUser } from '../core/gauth';
@@ -74,7 +76,7 @@ export async function cloudLogin(pv) {
   if (pv === 'od') {
     const w = popup('ymb-od'), ver = rnd(64), st = 'od' + rnd(20);
     const dg = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver));
-    const p = new URLSearchParams({ client_id: CL.cfg.od, response_type: 'code', redirect_uri: redir(), response_mode: 'fragment', scope: OD_SCOPE, state: st, code_challenge: b64u(dg), code_challenge_method: 'S256', prompt: 'select_account' });
+    const p = new URLSearchParams({ client_id: CL.cfg.od, response_type: 'code', redirect_uri: redir(), response_mode: 'fragment', scope: odScope(), state: st, code_challenge: b64u(dg), code_challenge_method: 'S256', prompt: 'select_account' });
     w.location.href = OD_AUTH + 'authorize?' + p.toString();
     const hs = await wait(w, st);
     await odToken({ grant_type: 'authorization_code', code: hs.get('code'), redirect_uri: redir(), code_verifier: ver });
@@ -86,12 +88,12 @@ export async function cloudLogin(pv) {
   return u;
 }
 async function odToken(p) {
-  const body = new URLSearchParams(Object.assign({ client_id: CL.cfg.od, scope: OD_SCOPE }, p));
+  const body = new URLSearchParams(Object.assign({ client_id: CL.cfg.od, scope: odScope() }, p));
   const j = await fetch(OD_AUTH + 'token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body }).then((r) => r.json());
   if (!j.access_token) throw new Error(j.error_description || j.error || 'token');
   const old = load('od') || {}; let id = {};
   try { if (j.id_token) id = JSON.parse(decodeURIComponent(escape(atob(j.id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { }
-  store('od', { at: j.access_token, rt: j.refresh_token || old.rt, exp: now() + (j.expires_in || 3600), name: id.name || old.name || '', email: id.preferred_username || old.email || '' });
+  store('od', { at: j.access_token, rt: j.refresh_token || old.rt, exp: now() + (j.expires_in || 3600), name: id.name || old.name || '', email: id.preferred_username || old.email || '', all: old.all || undefined });
   return j.access_token;
 }
 async function token(pv) {

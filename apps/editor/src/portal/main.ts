@@ -13,6 +13,7 @@ import { scenarioProjects, type Recent } from './recent';
 import { h, when, thumb, ICON, logo, deskCode } from './view';
 import { provBtns, provName, welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, type Prov, type WStep } from './welcome';
 import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdata';
+import { shareMeta, type EdShare } from './share';
 import { cloudCfg, cloudOn, cloudProjects } from '../media/cloud';
 import { gaState } from '../core/gauth';
 
@@ -30,6 +31,7 @@ const st = {
   cloud: null as CloudList | null,
   /* Google ドライブの Matsuko Editor のプロジェクト（API。docs/cloud-sync-plan.md の段階 3） */
   gdp: [] as { id: string; name: string; size: number; mt: number }[],
+  esh: [] as EdShare[],
   /* Yahibo アカウント：ログインはブラウザーでして、受け渡しのコードで受け取る（サイトの /api/desk） */
   srv: 'checking' as 'checking' | 'none' | 'ok',
   cfg: {} as { ok?: boolean; clientId?: string; googleId?: string },
@@ -145,6 +147,7 @@ async function loadTeam(): Promise<void> {
   if (!me() || st.srv !== 'ok') { st.team = []; return; }
   st.teamLoading = true;
   try { st.team = sortProjects((await api<{ projects: WebProject[] }>('projects')).projects || []); } catch { /* そのまま */ }
+  try { st.esh = (await api<{ shares: EdShare[] }>('edshares')).shares || []; } catch { /* 古いサーバー：出さない */ }
   st.teamLoading = false;
   render();
 }
@@ -291,6 +294,16 @@ function cloud(max: number): string {
   }).join('') + '</div>';
 }
 
+/* チームで共有された Matsuko Editor のプロジェクト（段階 4）。Google ドライブはアプリで、OneDrive はブラウザ版で開く */
+function shareSec(max: number): string {
+  const xs = st.esh.filter((p) => hit(p.name) || hit(p.pjName));
+  if (!xs.length || !me()) return '';
+  return '<div class="sec"><h2>チームで共有</h2><span class="cat">Matsuko Editor</span></div><div class="files">' + xs.slice(0, max).map((p) => {
+    const nm = p.name.replace(/\.matsuko$/i, '');
+    return '<button class="file" data-esh="' + st.esh.indexOf(p) + '" title="' + h(nm) + '"><div class="th" style="background:' + thumb(nm, 'editor') + '"><span class="lg me">M</span></div>' +
+      '<div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(p)) + '・' + when(p.saved || p.at) + '</div></button>';
+  }).join('') + '</div>';
+}
 function gdSec(max: number): string {
   const xs = st.gdp.filter((p) => hit(p.name));
   if (!xs.length) return '';
@@ -316,7 +329,7 @@ function home(): string {
   return '<h1>ホーム</h1>' +
     appSection('アプリ', 'デスクトップ版', DESK, updNote()) +
     appSection('Web 版', 'ブラウザーで開く', WEB) +
-    '<div class="sec"><h2>最近のプロジェクト</h2>' + seg() + '<button class="lk" data-go="projects">すべて表示</button></div>' + files(10) + team(8) + cloud(10) + gdSec(10);
+    '<div class="sec"><h2>最近のプロジェクト</h2>' + seg() + '<button class="lk" data-go="projects">すべて表示</button></div>' + files(10) + team(8) + shareSec(10) + cloud(10) + gdSec(10);
 }
 
 function apps(): string {
@@ -324,7 +337,7 @@ function apps(): string {
 }
 
 function projects(): string {
-  return '<h1>プロジェクト</h1><div class="sec">' + seg() + '</div>' + files(200) + team(500) + cloud(500) + gdSec(500);
+  return '<h1>プロジェクト</h1><div class="sec">' + seg() + '</div>' + files(200) + team(500) + shareSec(500) + cloud(500) + gdSec(500);
 }
 
 function update(): string {
@@ -409,6 +422,13 @@ document.addEventListener('click', (e) => {
   /* サイトへのリンク（ようこそ画面の使い方など）は、いつものブラウザーで開く */
   const ln = t.closest('a[href^="' + SITE + '"]') as HTMLAnchorElement | null;
   if (ln) { e.preventDefault(); openSite(ln.href.slice(SITE.length)); return; }
+  const es = t.closest('[data-esh]') as HTMLElement | null;
+  if (es) {
+    const x = st.esh[+(es.dataset.esh || 0)];
+    if (x && x.prov === 'gd') invoke('app_open_gd', { id: x.fid, name: 'share:' + x.pj }).catch((y) => alert(String(y)));
+    else if (x) openSite('editor/?share=' + encodeURIComponent(x.pj) + '&cloud=od&id=' + encodeURIComponent(x.fid));
+    return;
+  }
   const gp = t.closest('[data-gdp]') as HTMLElement | null;
   if (gp) {
     const x = st.gdp.find((p) => p.id === gp.dataset.gdp);

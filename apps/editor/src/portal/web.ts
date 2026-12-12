@@ -11,6 +11,7 @@ import { parseLib, sorted as sortedLib } from '../core/webLib';
 import { cloudCfg, cloudExpired, cloudLogin, cloudLogout, cloudOn, cloudUser, cloudProjects } from '../media/cloud';
 import { gaLoad, seal } from '../core/gauth';
 import { welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, provBtns, provName, type WStep, type Prov } from './welcome';
+import { shareMeta, type EdShare } from './share';
 
 type Page = 'home' | 'apps' | 'projects' | 'account';
 interface Id { pid: string; tok: string; name?: string; email?: string; ms?: boolean; prov?: string }
@@ -42,6 +43,7 @@ const st = {
   gdesk: null as null | { c: string; k: string; done?: boolean },
   /* クラウド（OneDrive・Google ドライブ）の Matsuko Editor のプロジェクト */
   cprj: [] as { pv: string; id: string; name: string; size: number; mt: number }[],
+  esh: [] as EdShare[],
   ret: '',
   su: null as Signup | null,
   acct: null as Account | null,
@@ -156,6 +158,16 @@ function cloudFiles(max: number): string {
     return '<a class="file" href="' + h(EDITOR + '?cloud=' + e.pv + '&id=' + encodeURIComponent(e.id)) + '" title="' + h(nm + '（' + NM[e.pv] + '）') + '"><div class="th" style="background:' + h(thumb(nm, 'editor')) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(NM[e.pv]) + '・' + when(e.mt) + '</div></a>';
   }).join('') + '</div>';
 }
+/* チームで共有された Matsuko Editor のプロジェクト：押すと Web 版の Matsuko Editor で開く */
+function shareFiles(max: number): string {
+  const xs = st.esh;
+  if (!xs.length) return '';
+  const NM: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ' };
+  return '<div class="sec"><span class="cat">Matsuko Editor（チームで共有）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
+    const nm = e.name.replace(/\.matsuko$/i, '') || '無題のプロジェクト';
+    return '<a class="file" href="' + h(EDITOR + '?share=' + encodeURIComponent(e.pj) + '&cloud=' + e.prov + '&id=' + encodeURIComponent(e.fid)) + '" title="' + h(nm + '（' + NM[e.prov] + '）') + '"><div class="th" style="background:' + h(thumb(nm, 'editor')) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(e)) + '・' + when(e.saved || e.at) + '</div></a>';
+  }).join('') + '</div>';
+}
 async function loadCloudProjects(): Promise<void> {
   const out: typeof st.cprj = [];
   for (const pv of ['od', 'gd']) {
@@ -168,7 +180,7 @@ async function loadCloudProjects(): Promise<void> {
 
 function home(): string {
   return '<h1>ホーム</h1>' + appSection('アプリ', 'Web 版', WEB) +
-    '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : '') + '</div>' + files(8) + edFiles(8) + cloudFiles(8) +
+    '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : '') + '</div>' + files(8) + edFiles(8) + shareFiles(8) + cloudFiles(8) +
     appSection('デスクトップ版', 'ダウンロード', DESK);
 }
 
@@ -177,7 +189,7 @@ function apps(): string {
 }
 
 function projects(): string {
-  return '<h1>プロジェクト</h1><div class="sec"><span class="cat">Scenario Writer</span>' + projActs() + '</div>' + files(500) + edFiles(500) + cloudFiles(500);
+  return '<h1>プロジェクト</h1><div class="sec"><span class="cat">Scenario Writer</span>' + projActs() + '</div>' + files(500) + edFiles(500) + shareFiles(500) + cloudFiles(500);
 }
 
 function account(): string {
@@ -357,6 +369,7 @@ async function load(): Promise<void> {
     const j = await api<{ projects: WebProject[] }>('projects');
     st.list = sortProjects(j.projects || []);
   } catch { /* そのまま */ }
+  try { st.esh = (await api<{ shares: EdShare[] }>('edshares')).shares || []; } catch { /* 古いサーバー：出さない */ }
   st.loading = false;
   render();
 }
