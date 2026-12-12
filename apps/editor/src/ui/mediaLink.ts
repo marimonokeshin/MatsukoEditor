@@ -127,7 +127,21 @@ export function mbImp(i) { var r = DL[+i]; if (!r) return; close(); importRecs([
 
 /** デスクトップ版：Media Browser を開いたあとにダウンロードした素材を、メディアに入れる（窓が前に出たときと、数秒ごとに調べる） */
 var busy = false;
+var sbusy = false;
+/** Media Browser の「Matsuko Editor に送る」で送られた素材を読み込む */
+function takeSent() {
+  if (!HOST || !HOST.mbTakeSent || sbusy) return;
+  sbusy = true;
+  HOST.mbTakeSent().then(function (L) {
+    var have = had(), seenP = {};
+    var R = (L || []).filter(function (r) { if (!r || !r.path || have[r.path] || seenP[r.path]) return false; seenP[r.path] = 1; return true; });
+    if (!R.length) { if ((L || []).length) toast('もう読み込んであります'); return; }
+    toast('Media Browser から素材を読み込みます');
+    importRecs(R);
+  }).catch(function () { }).then(function () { sbusy = false; });
+}
 export function mbPoll() {
+  takeSent();
   if (!HOST || !HOST.mbDownloads || !S.mbSince || busy) return;
   busy = true;
   HOST.mbDownloads().then(function (L) {

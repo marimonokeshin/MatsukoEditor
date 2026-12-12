@@ -123,6 +123,45 @@ fn recs_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(data_dir(app)?.join("media-downloads.json"))
 }
 
+fn send_path(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(data_dir(app)?.join("media-send.json"))
+}
+
+fn read_send(p: &Path) -> Vec<Value> {
+    std::fs::read_to_string(p)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Vec<Value>>(&s).ok())
+        .unwrap_or_default()
+}
+
+/// Media Browser の「Matsuko Editor に送る」：送る素材を並べておく（Editor が受け取る）
+#[tauri::command]
+pub fn mb_send(app: AppHandle, item: Value) -> Result<(), String> {
+    if !item.get("path").is_some_and(|v| v.is_string()) {
+        return Err("素材がありません".into());
+    }
+    let p = send_path(&app)?;
+    let mut l = read_send(&p);
+    l.push(item);
+    let n = l.len();
+    if n > 50 {
+        l.drain(..n - 50);
+    }
+    std::fs::write(&p, serde_json::to_string(&l).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())
+}
+
+/// Matsuko Editor：送られた素材を受け取る（受け取ったら空にする）
+#[tauri::command]
+pub fn mb_take_sent(app: AppHandle) -> Result<Vec<Value>, String> {
+    let p = send_path(&app)?;
+    let l = read_send(&p);
+    if !l.is_empty() {
+        let _ = std::fs::remove_file(&p);
+    }
+    Ok(l)
+}
+
 fn read_conf(app: &AppHandle) -> Conf {
     conf_path(app)
         .ok()

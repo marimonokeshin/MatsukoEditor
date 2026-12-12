@@ -14226,7 +14226,30 @@ function mbImp(i) {
   importRecs([r]);
 }
 var busy = false;
+var sbusy = false;
+function takeSent() {
+  if (!HOST || !HOST.mbTakeSent || sbusy) return;
+  sbusy = true;
+  HOST.mbTakeSent().then(function(L) {
+    var have2 = had(), seenP = {};
+    var R2 = (L || []).filter(function(r) {
+      if (!r || !r.path || have2[r.path] || seenP[r.path]) return false;
+      seenP[r.path] = 1;
+      return true;
+    });
+    if (!R2.length) {
+      if ((L || []).length) toast("もう読み込んであります");
+      return;
+    }
+    toast("Media Browser から素材を読み込みます");
+    importRecs(R2);
+  }).catch(function() {
+  }).then(function() {
+    sbusy = false;
+  });
+}
 function mbPoll() {
+  takeSent();
   if (!HOST || !HOST.mbDownloads || !S.mbSince || busy) return;
   busy = true;
   HOST.mbDownloads().then(function(L) {
@@ -18913,7 +18936,7 @@ function init$p() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.39.0（ブラウザ版）"], ["更新日時", "2026/12/12 15:31"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.39.0（ブラウザ版）"], ["更新日時", "2026/12/12 15:38"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
