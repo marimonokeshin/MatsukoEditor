@@ -6,302 +6,337 @@
 <title>Yahibo Media Browser のイメージ図</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <style>
-:root{--bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--dv:#303030;--bd:#5a5a5a;--tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--ac:#378ef0;--ok:#33ab84;--wn:#f29423;--er:#ec5b62;--mb:#14a3a3}
+/* シンプル（Adobe Acrobat・Mac のアプリ風）：白と灰色、細い線、色はアクセントの青だけ */
+.lt{--app:#f3f3f3;--bar:#e9e9e9;--tab:#ffffff;--pane:#ffffff;--side:#f7f7f7;--ln:#dcdcdc;--ln2:#e8e8e8;--tx:#1d1d1f;--tx2:#4a4a4a;--mu:#7a7a7a;--ac:#1473e6;--acb:#e8f1fd;--hv:#ececec;--fld:#ffffff;--wn:#b86200;--wnb:#fff3e0;--ok:#1a7f4b}
+.dk{--app:#1e1e1e;--bar:#2b2b2b;--tab:#1e1e1e;--pane:#1e1e1e;--side:#252525;--ln:#3a3a3a;--ln2:#303030;--tx:#ececec;--tx2:#c4c4c4;--mu:#8e8e8e;--ac:#3b8ff0;--acb:#20344d;--hv:#333;--fld:#2a2a2a;--wn:#f0a040;--wnb:#3a2c17;--ok:#45c08a}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#0a0a0a;color:var(--tx);font:12px/1.5 "Noto Sans JP",sans-serif;padding:28px}
-h1{font-size:18px;margin-bottom:4px}.sub{color:var(--mu);font-size:12px;margin-bottom:22px}
-.fr{margin-bottom:34px}.cap{font-size:13px;font-weight:700;margin-bottom:8px}.cap span{font-weight:400;color:var(--mu);font-size:12px;margin-left:10px}
-.win{width:1180px;height:720px;border-radius:9px;overflow:hidden;background:var(--bg1);border:1px solid #2b2b2b;display:flex;flex-direction:column;position:relative}
-.tb{height:40px;flex:none;background:var(--bg2);border-bottom:1px solid #0d0d0d;display:flex;align-items:center;gap:10px;padding:0 0 0 12px}
-.ic{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#19b8a8,#127a9c);display:grid;place-items:center;flex:none}
-.ic svg{width:14px;height:14px}
-.tb b{font-size:13px}.tb .mn{color:var(--tx2);margin-left:8px;display:flex;gap:14px}
-.grow{flex:1}
-.av{width:26px;height:26px;border-radius:50%;background:#6b5bd6;display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff}
-.wbt{display:flex;height:40px}.wbt i{width:46px;display:grid;place-items:center;color:var(--tx2);font-style:normal;font-size:14px}.wbt i:last-child:hover{background:#c42b1c}
+body{background:#d9d9d9;color:#1d1d1f;font:12px/1.5 -apple-system,"Noto Sans JP",sans-serif;padding:28px}
+h1{font-size:18px;margin-bottom:4px}.sub{color:#555;font-size:12px;margin-bottom:22px}
+.fr{margin-bottom:34px}.cap{font-size:13px;font-weight:700;margin-bottom:8px}.cap span{font-weight:400;color:#555;font-size:12px;margin-left:10px}
+.win{width:1180px;height:720px;border-radius:10px;overflow:hidden;background:var(--app);color:var(--tx);border:1px solid #bdbdbd;box-shadow:0 12px 40px rgba(0,0,0,.18);display:flex;flex-direction:column;position:relative}
+.dk.win{border-color:#111}
+.tabs{height:40px;flex:none;background:var(--bar);display:flex;align-items:flex-end;padding:0 8px;border-bottom:1px solid var(--ln)}
+.tl{display:flex;gap:8px;align-self:center;margin:0 14px 0 6px}.tl i{width:12px;height:12px;border-radius:50%;display:block}
+.tl i:nth-child(1){background:#ff5f57}.tl i:nth-child(2){background:#febc2e}.tl i:nth-child(3){background:#28c840}
+.tab{height:32px;min-width:150px;max-width:210px;display:flex;align-items:center;gap:8px;padding:0 10px 0 12px;color:var(--tx2);border-radius:7px 7px 0 0;position:relative;white-space:nowrap}
+.tab+.tab:not(.on):before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:1px;background:var(--ln)}
+.tab.on{background:var(--tab);color:var(--tx);box-shadow:0 0 0 1px var(--ln);clip-path:inset(-1px -1px 0 -1px)}
+.tab .nm{flex:1;overflow:hidden;text-overflow:ellipsis}.tab .x{color:var(--mu);font-size:13px}
+.tab.home{min-width:0;padding:0 14px}
+.addt{width:28px;height:28px;display:grid;place-items:center;color:var(--tx2);align-self:center;font-size:16px;margin-left:4px}
+.acct{align-self:center;margin-left:auto;margin-right:6px;width:24px;height:24px;border-radius:50%;background:#5a5a5a;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700}
+.tbar{height:44px;flex:none;background:var(--tab);display:flex;align-items:center;gap:4px;padding:0 10px;border-bottom:1px solid var(--ln)}
+.ib{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;color:var(--tx2)}.ib.on{background:var(--hv);color:var(--tx)}.ib.dim{opacity:.35}
+.ib svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.url{flex:1;height:30px;border-radius:7px;background:var(--app);display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--tx2);margin:0 6px;min-width:0}
+.url .h{color:var(--tx)}
+.sep{width:1px;height:20px;background:var(--ln);margin:0 6px}
+.btn{height:28px;border-radius:6px;border:1px solid var(--ln);background:var(--pane);color:var(--tx);display:inline-flex;align-items:center;gap:6px;padding:0 12px;font:inherit;white-space:nowrap}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .body{flex:1;display:flex;min-height:0}
-.side{width:250px;flex:none;background:var(--bg2);border-right:1px solid #0d0d0d;display:flex;flex-direction:column}
-.seg{display:flex;margin:12px;border:1px solid var(--bd);border-radius:5px;overflow:hidden}.seg span{flex:1;text-align:center;padding:5px 0;color:var(--tx2)}.seg .on{background:var(--ac);color:#fff}
-.chips{display:flex;gap:5px;flex-wrap:wrap;padding:0 12px 10px;border-bottom:1px solid var(--dv)}
-.chip{padding:2px 9px;border-radius:11px;background:var(--bg3);color:var(--tx2);font-size:11px;white-space:nowrap}.chip.on{background:color-mix(in srgb,var(--ac) 30%,var(--bg2));color:#fff}
-.chip.wn{background:color-mix(in srgb,var(--wn) 22%,var(--bg2));color:#ffc27a}.chip.ok{background:color-mix(in srgb,var(--ok) 22%,var(--bg2));color:#8de0c1}
-.list{flex:1;overflow:hidden;padding:6px}
-.si{display:flex;gap:10px;align-items:center;padding:8px;border-radius:6px}.si.on{background:color-mix(in srgb,var(--ac) 22%,var(--bg2))}
-.fv{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none;color:#fff}
-.si .t{flex:1;min-width:0}.si .t b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.si .t span{color:var(--mu);font-size:11px}
-.sideft{padding:10px 12px;border-top:1px solid var(--dv);display:flex;gap:6px}
-.b{border:1px solid var(--bd);background:none;color:var(--tx);border-radius:14px;padding:4px 12px;font:inherit;font-size:12px;white-space:nowrap}
-.b.pri{background:var(--ac);border-color:var(--ac);color:#fff}.b.s{padding:2px 9px;font-size:11px}
-.main{flex:1;display:flex;flex-direction:column;min-width:0}
-.nav{height:42px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--dv);background:var(--bg2)}
-.nb{width:28px;height:28px;border-radius:4px;display:grid;place-items:center;color:var(--tx2);font-size:14px}
-.addr{flex:1;height:28px;border-radius:14px;background:var(--bg0);border:1px solid var(--dv);display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--tx2);min-width:0}.addr .lk{color:var(--ok)}
-.page{flex:1;background:#f4f4f2;color:#333;position:relative;overflow:hidden}
-.pg-h{height:54px;background:#fff;border-bottom:1px solid #ddd;display:flex;align-items:center;padding:0 24px;gap:18px;color:#666}.pg-h b{color:#333;font-size:15px}
-.pg-c{padding:20px 24px;display:flex;gap:20px}
-.trk{flex:1;background:#fff;border:1px solid #e3e3e3;border-radius:6px}
-.tr{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid #eee}.tr:first-child{border-top:0}
-.pl{width:30px;height:30px;border-radius:50%;background:#e9e9e9;display:grid;place-items:center;color:#555}
-.tr .n{flex:1;min-width:150px}.tr .n b{display:block;color:#222;font-weight:500}.tr .n span{color:#888;font-size:11px}
-.wv{width:110px;flex:none;height:24px;background:repeating-linear-gradient(90deg,#c9c9c9 0 2px,transparent 2px 4px);mask:linear-gradient(#000,#000);opacity:.8;border-radius:2px}
-.dl{white-space:nowrap;border:1px solid #bbb;border-radius:4px;padding:4px 12px;color:#333;background:#fafafa}
-.pg-s{width:150px;display:flex;flex-direction:column;gap:10px}.pg-s i{display:block;height:70px;background:#fff;border:1px solid #e3e3e3;border-radius:6px}
-.tray{flex:none;border-top:1px solid #0d0d0d;background:var(--bg2)}
-.tray-h{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--dv)}
-.di{display:flex;align-items:center;gap:10px;padding:7px 12px}.di .n{flex:1;min-width:0}.di .n b{font-weight:500}.di .n span{color:var(--mu);font-size:11px;margin-left:8px}
-.bar{width:150px;height:4px;border-radius:2px;background:var(--bg4);overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
-.insp{width:290px;flex:none;background:var(--bg2);border-left:1px solid #0d0d0d;padding:14px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
-.insp h3{font-size:14px;display:flex;align-items:center;gap:8px}
-.fld label{display:block;color:var(--mu);font-size:11px;margin-bottom:3px}
-.inp{background:var(--bg0);border:1px solid var(--dv);border-radius:4px;padding:6px 8px;color:var(--tx2)}
-.sec{font-size:12px;font-weight:700;display:flex;align-items:center;gap:8px;margin-top:2px}
-.tm{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--dv)}.tm .n{flex:1}.tm .n span{color:var(--mu);font-size:11px;display:block}
-.th{width:40px;height:28px;border-radius:3px;background:#e9e9e9;border:1px solid #555;position:relative;overflow:hidden}.th:after{content:"";position:absolute;left:4px;right:4px;top:5px;height:2px;background:#aaa;box-shadow:0 5px 0 #bbb,0 10px 0 #bbb,0 15px 0 #ccc}
-.ov{position:absolute;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center}
-.dlg{width:760px;background:var(--bg2);border:1px solid var(--bd);border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.6);padding:18px 20px}
-.dlg h2{font-size:16px;margin-bottom:10px;display:flex;align-items:center;gap:10px}
-.cols{display:flex;gap:14px}
-.diff{flex:1;background:var(--bg0);border:1px solid var(--dv);border-radius:6px;padding:10px 12px;font-size:12px;line-height:1.9}
-.diff p{padding:0 6px;border-radius:3px}.diff .d{background:rgba(236,91,98,.18);color:#ffb3b6;text-decoration:line-through}.diff .a{background:rgba(51,171,132,.2);color:#9de6c9}
-.shot{width:230px;flex:none}.shot .img{height:250px;border-radius:6px;background:#f4f4f2;border:1px solid var(--dv);padding:12px;color:#444;font-size:10px;line-height:1.8}
-.shot .img i{display:block;height:6px;background:#d6d6d6;border-radius:3px;margin:6px 0}.shot .img i.h{background:#ffd27a}
-.ft{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
-.rec{display:flex;gap:10px;flex-wrap:wrap}
-.card{background:var(--bg2);border:1px solid var(--dv);border-radius:8px;padding:12px}
-.drop{border:1.5px dashed var(--bd);border-radius:8px;padding:22px;text-align:center;color:var(--tx2)}
-.ph{width:330px;height:680px;border-radius:32px;border:7px solid #2b2b2b;overflow:hidden;background:var(--bg1);display:flex;flex-direction:column}
-.ck{width:16px;height:16px;border-radius:3px;border:1.5px solid var(--bd);display:grid;place-items:center;flex:none}.ck.on{background:var(--ac);border-color:var(--ac);color:#fff;font-size:11px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
-.rw{display:flex;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--dv)}
-.ed-tab{display:flex;gap:0;height:34px;border-top:1px solid #0d0d0d;background:var(--bg2)}.ed-tab span{flex:1;display:grid;place-items:center;color:var(--mu)}.ed-tab .on{color:var(--tx);box-shadow:inset 0 2px 0 var(--ac)}
-.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px}
-.mi{background:var(--bg2);border-radius:6px;overflow:hidden;border:1px solid var(--dv)}.mi .pv{height:66px;background:#2f3a44;display:grid;place-items:center;color:#9fb3c6}.mi .pv.au{background:#2c3b35;color:#8fd1b5}
-.mi .nm{padding:6px 8px}.mi .nm b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mi .nm span{color:var(--mu);font-size:10.5px}
-.mtag{display:inline-flex;align-items:center;gap:4px;color:#8de0c1;font-size:10.5px}
-pre{white-space:pre-wrap;font:12px/1.7 "Noto Sans JP",sans-serif;color:var(--tx2)}
+.nav{width:200px;flex:none;background:var(--side);border-right:1px solid var(--ln);padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+.nv{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:6px;color:var(--tx2)}.nv.on{background:var(--acb);color:var(--ac);font-weight:500}
+.nv svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.nv .c{margin-left:auto;color:var(--mu);font-size:11px}
+.nvh{color:var(--mu);font-size:11px;padding:14px 10px 4px}
+.main{flex:1;min-width:0;background:var(--pane);overflow:hidden}
+.hd{display:flex;align-items:center;gap:10px;padding:22px 28px 14px}.hd h2{font-size:20px;font-weight:600}.grow{flex:1}
+.flt{display:flex;gap:4px;padding:0 28px 12px}.fl{height:26px;padding:0 11px;border-radius:13px;color:var(--tx2);display:grid;place-items:center}.fl.on{background:var(--hv);color:var(--tx);font-weight:500}
+table{width:calc(100% - 56px);margin:0 28px;border-collapse:collapse}
+th{text-align:left;color:var(--mu);font-weight:400;font-size:11px;padding:6px 8px;border-bottom:1px solid var(--ln)}
+td{padding:10px 8px;border-bottom:1px solid var(--ln2);vertical-align:middle}
+tr.sel td{background:var(--acb)}
+.fv{width:22px;height:22px;border-radius:5px;border:1px solid var(--ln);background:var(--pane);display:inline-grid;place-items:center;font-size:10.5px;font-weight:700;color:var(--tx2);vertical-align:middle;margin-right:10px;flex:none}
+.tab .fv{margin-right:0;width:18px;height:18px;font-size:9.5px}
+.mu{color:var(--mu)}.wn{color:var(--wn)}
+.tag{display:inline-block;padding:0 7px;border-radius:4px;background:var(--app);color:var(--tx2);font-size:11px;margin-right:3px}
+.badge{display:inline-flex;align-items:center;gap:5px;color:var(--wn);font-size:11.5px}.badge:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--wn)}
+.page{flex:1;background:#fafafa;color:#333;overflow:hidden;min-width:0}
+.pg-h{height:52px;background:#fff;border-bottom:1px solid #e5e5e5;display:flex;align-items:center;padding:0 26px;gap:18px;color:#777}.pg-h b{color:#333;font-size:14px}
+.pg-c{padding:20px 26px;display:flex;gap:20px}
+.trk{flex:1;background:#fff;border:1px solid #e8e8e8;border-radius:6px}
+.tr{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid #f0f0f0}.tr:first-child{border-top:0}
+.pl{width:28px;height:28px;border-radius:50%;background:#efefef;display:grid;place-items:center;color:#666;font-size:10px;flex:none}
+.tr .n{flex:1;min-width:140px}.tr .n b{display:block;color:#222;font-weight:500}.tr .n span{color:#999;font-size:11px}
+.wv{width:120px;height:20px;flex:none;background:repeating-linear-gradient(90deg,#d0d0d0 0 2px,transparent 2px 4px);border-radius:2px}
+.dl{white-space:nowrap;border:1px solid #ccc;border-radius:4px;padding:3px 11px;color:#444;background:#fff}
+.pg-s{width:170px;display:flex;flex-direction:column;gap:10px}.pg-s i{display:block;height:64px;background:#fff;border:1px solid #e8e8e8;border-radius:6px}
+.rp{width:290px;flex:none;background:var(--pane);border-left:1px solid var(--ln);display:flex;flex-direction:column}
+.rph{height:40px;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid var(--ln2);font-weight:600}
+.rpb{padding:14px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.fld label{display:block;color:var(--mu);font-size:11px;margin-bottom:4px}
+.inp{background:var(--fld);border:1px solid var(--ln);border-radius:6px;padding:6px 9px;color:var(--tx)}
+.sh{display:flex;align-items:center;font-weight:600;margin-top:4px}
+.li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--ln2)}.li .t{flex:1;min-width:0}.li .t span{display:block;color:var(--mu);font-size:11px}
+.lk{color:var(--ac)}
+.rail{width:44px;flex:none;background:var(--side);border-left:1px solid var(--ln);display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:8px}
+.pop{position:absolute;width:340px;background:var(--pane);border:1px solid var(--ln);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:6px 0}
+.pop .ph2{display:flex;align-items:center;padding:8px 14px;font-weight:600}
+.pi{display:flex;align-items:center;gap:10px;padding:8px 14px}.pi .t{flex:1;min-width:0}.pi .t b{font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pi .t span{color:var(--mu);font-size:11px}
+.fi{width:30px;height:30px;border-radius:6px;background:var(--app);display:grid;place-items:center;color:var(--tx2);flex:none}
+.fi svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
+.bar{height:3px;border-radius:2px;background:var(--ln);overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;background:var(--ac)}
+.ok{color:var(--ok);font-size:11px}
+.cmp{flex:1;display:flex;min-width:0;background:var(--ln);gap:1px}
+.doc{flex:1;background:var(--pane);padding:22px 26px;overflow:hidden;line-height:1.95}
+.doc h3{font-size:13px;font-weight:600;margin-bottom:2px}.doc .d0{color:var(--mu);font-size:11px;margin-bottom:12px}
+.del{background:#fde8e8;color:#a32020;text-decoration:line-through;border-radius:3px;padding:1px 3px}.add{background:#e4f5ea;color:#16683b;border-radius:3px;padding:1px 3px}
+.shade{position:absolute;left:0;right:0;top:84px;bottom:0;background:rgba(0,0,0,.12);display:flex;justify-content:center}
+.sheet{width:560px;align-self:flex-start;background:var(--pane);border:1px solid var(--ln);border-top:0;border-radius:0 0 12px 12px;box-shadow:0 14px 40px rgba(0,0,0,.2);padding:20px 22px}
+.sheet h2{font-size:15px;font-weight:600;margin-bottom:12px}
+.ck{width:15px;height:15px;border-radius:4px;border:1px solid #b5b5b5;display:inline-grid;place-items:center;flex:none;font-size:10px;color:#fff;background:#fff}.ck.on{background:var(--ac);border-color:var(--ac)}
+.row{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--ln2)}
+.ft{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.ph{width:320px;height:660px;border-radius:34px;border:8px solid #1d1d1f;overflow:hidden;background:var(--pane);color:var(--tx);display:flex;flex-direction:column;flex:none}
+.ph .top{height:50px;display:flex;align-items:center;padding:0 16px;font-weight:600;font-size:15px;border-bottom:1px solid var(--ln2)}
+.ph .it{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--ln2)}.ph .it .t{flex:1}.ph .it .t span{display:block;color:var(--mu);font-size:11px}
+.ph .tb{margin-top:auto;height:56px;border-top:1px solid var(--ln);display:flex}.ph .tb span{flex:1;display:grid;place-items:center;color:var(--mu);font-size:10.5px}.ph .tb .on{color:var(--ac)}
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:4px 28px}
+.mi .pv{height:84px;border-radius:6px;background:var(--app);border:1px solid var(--ln2);display:grid;place-items:center;color:var(--mu)}
+.mi .nm{padding:6px 2px}.mi .nm b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mi .nm span{color:var(--mu);font-size:11px}
+pre{white-space:pre-wrap;font:12px/1.8 -apple-system,"Noto Sans JP",sans-serif}
 </style>
 </head>
 <body>
-<h1>Yahibo Media Browser のイメージ図（MB0）</h1>
-<p class="sub">docs/media-browser-plan.md の画面。素材サイトのページの中身と規約の文は、見た目の例です（実際のサイトのデザイン・規約ではありません）。</p>
+<h1>Yahibo Media Browser のイメージ図（MB0・2 回目）</h1>
+<p class="sub">ふつうのブラウザのようにタブで開く形。白と灰色・細い線・アクセントの青だけのシンプルな見た目。素材サイトのページの中身と規約の文は、見た目の例です（実際のサイトのデザイン・規約ではありません）。</p>
 
-<!-- 1. デスクトップ版：サイトを開いてダウンロード -->
-<section class="fr" id="f1"><div class="cap">① デスクトップ版：素材サイトを開いて、ダウンロードする<span>左：素材サイトの一覧　真ん中：アプリの中で開いたサイト　下：ダウンロード　右：サイトの情報と規約の写し</span></div>
-<div class="win">
-  <div class="tb"><span class="ic"><svg viewBox="0 0 16 16"><path d="M2 4.5h4l1.2 1.4H14V13H2z" fill="#fff" opacity=".95"/><circle cx="10.6" cy="10.4" r="1.6" fill="#127a9c"/><path d="M12.2 10.4V6.8l1.6-.5" stroke="#127a9c" stroke-width="1.1" fill="none"/></svg></span><b>Yahibo Media Browser</b>
-    <span class="mn"><span>ファイル</span><span>編集</span><span>表示</span><span>ヘルプ</span></span><span class="grow"></span>
-    <span class="chip">送り先：Matsuko Editor「商店街ドキュメント」</span><span class="av">山</span><span class="wbt"><i>—</i><i>▢</i><i>✕</i></span></div>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="back" viewBox="0 0 20 20"><path d="M12.5 4.5 7 10l5.5 5.5"/></symbol>
+<symbol id="fwd" viewBox="0 0 20 20"><path d="M7.5 4.5 13 10l-5.5 5.5"/></symbol>
+<symbol id="rel" viewBox="0 0 20 20"><path d="M15.5 10a5.5 5.5 0 1 1-1.6-3.9M15.5 4v3.5H12"/></symbol>
+<symbol id="lock" viewBox="0 0 20 20"><rect x="5" y="9" width="10" height="7.5" rx="1.5"/><path d="M7.5 9V7a2.5 2.5 0 0 1 5 0v2"/></symbol>
+<symbol id="dl" viewBox="0 0 20 20"><path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12"/></symbol>
+<symbol id="doc" viewBox="0 0 20 20"><path d="M5.5 2.5h6l3.5 3.5v11.5h-9.5z"/><path d="M11.5 2.5V6H15M8 10h5M8 13h5"/></symbol>
+<symbol id="pane" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M12 4v12"/></symbol>
+<symbol id="img" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="1.5"/><circle cx="7.5" cy="8.5" r="1.3"/><path d="m3.5 14 4-3.5 3 2.5 2.5-2 3.5 3"/></symbol>
+<symbol id="star" viewBox="0 0 20 20"><path d="m10 3 2.1 4.4 4.8.6-3.5 3.3.9 4.7L10 13.7 5.7 16l.9-4.7L3.1 8l4.8-.6z"/></symbol>
+<symbol id="team" viewBox="0 0 20 20"><circle cx="7.5" cy="7" r="2.5"/><circle cx="13.5" cy="8" r="2"/><path d="M3 16c.5-2.8 2.3-4 4.5-4s4 1.2 4.5 4M12 12.2c2 0 3.5 1 4 3.3"/></symbol>
+<symbol id="note" viewBox="0 0 20 20"><path d="M8 15V5l8-1.5V13"/><circle cx="6" cy="15" r="2"/><circle cx="14" cy="13" r="2"/></symbol>
+<symbol id="cmp" viewBox="0 0 20 20"><rect x="3" y="4" width="6" height="12" rx="1"/><rect x="11" y="4" width="6" height="12" rx="1"/></symbol>
+<symbol id="more" viewBox="0 0 20 20"><circle cx="5" cy="10" r=".8"/><circle cx="10" cy="10" r=".8"/><circle cx="15" cy="10" r=".8"/></symbol>
+<symbol id="plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+<symbol id="ext" viewBox="0 0 20 20"><path d="M11 4h5v5M16 4l-7 7M14 12v4H4V6h4"/></symbol>
+</defs></svg>
+
+<!-- 1. ホームのタブ -->
+<section class="fr" id="f1"><div class="cap">① ホームのタブ（デスクトップ版・Mac）<span>左のナビで切り替え。素材サイトは表で並べ、ダブルクリックで新しいタブで開く</span></div>
+<div class="win lt">
+  <div class="tabs"><span class="tl"><i></i><i></i><i></i></span>
+    <span class="tab home on">ホーム</span><span class="tab"><span class="fv">D</span><span class="nm">DOVA-SYNDROME</span><span class="x">×</span></span><span class="tab"><span class="fv">効</span><span class="nm">効果音ラボ</span><span class="x">×</span></span><span class="addt">＋</span>
+    <span class="acct">山</span></div>
   <div class="body">
-    <div class="side">
-      <div class="seg"><span class="on">自分</span><span>プロジェクト</span></div>
-      <div class="chips"><span class="chip on">すべて</span><span class="chip">音楽</span><span class="chip">効果音</span><span class="chip">画像</span><span class="chip">動画</span></div>
-      <div class="list">
-        <div class="si on"><span class="fv" style="background:#3c6fd1">D</span><span class="t"><b>DOVA-SYNDROME</b><span>音楽・規約 3 件・12/10 確認</span></span></div>
-        <div class="si"><span class="fv" style="background:#d1813c">甘</span><span class="t"><b>甘茶の音楽工房</b><span>音楽・規約 1 件</span></span></div>
-        <div class="si"><span class="fv" style="background:#c44b6c">効</span><span class="t"><b>効果音ラボ</b><span>効果音・<span style="color:#ffc27a">規約が変わりました</span></span></span></div>
-        <div class="si"><span class="fv" style="background:#3ca57a">O</span><span class="t"><b>OtoLogic</b><span>効果音・規約 1 件</span></span></div>
-        <div class="si"><span class="fv" style="background:#7a5bd1">P</span><span class="t"><b>Pixabay</b><span>画像・動画・規約 1 件</span></span></div>
-        <div class="si"><span class="fv" style="background:#555">い</span><span class="t"><b>いらすとや</b><span>画像・規約 なし</span></span></div>
-      </div>
-      <div class="sideft"><button class="b pri">＋ サイトを追加</button><button class="b">おすすめから追加</button></div>
+    <div class="nav">
+      <div class="nv on"><svg><use href="#star"/></svg>素材サイト<span class="c">6</span></div>
+      <div class="nv"><svg><use href="#dl"/></svg>ダウンロード<span class="c">12</span></div>
+      <div class="nv"><svg><use href="#doc"/></svg>規約の写し<span class="c">9</span></div>
+      <div class="nvh">プロジェクト</div>
+      <div class="nv"><svg><use href="#team"/></svg>商店街ドキュメント</div>
+      <div class="nv"><svg><use href="#team"/></svg>デスクトップの番組</div>
     </div>
     <div class="main">
-      <div class="nav"><span class="nb">←</span><span class="nb">→</span><span class="nb">⟳</span><span class="addr"><span class="lk">🔒</span>dova-s.jp/bgm/…/ほのぼの</span><button class="b">規約を保存</button><span class="nb" title="ホーム">⌂</span></div>
-      <div class="page"><div class="pg-h"><b>（素材サイトのページ）</b><span>BGM</span><span>ジャンル</span><span>利用規約</span></div>
-        <div class="pg-c"><div class="trk">
-          <div class="tr"><span class="pl">▶</span><span class="n"><b>朝の商店街</b><span>ほのぼの・2:31</span></span><span class="wv"></span><span class="dl">ダウンロード</span></div>
-          <div class="tr"><span class="pl">▶</span><span class="n"><b>のんびり散歩道</b><span>ほのぼの・1:58</span></span><span class="wv"></span><span class="dl">ダウンロード</span></div>
-          <div class="tr"><span class="pl">▶</span><span class="n"><b>夕焼けのベンチ</b><span>しんみり・3:05</span></span><span class="wv"></span><span class="dl">ダウンロード</span></div>
-          <div class="tr"><span class="pl">▶</span><span class="n"><b>はじまりのテーマ</b><span>明るい・2:12</span></span><span class="wv"></span><span class="dl">ダウンロード</span></div>
-        </div><div class="pg-s"><i></i><i></i><i></i></div></div></div>
-      <div class="tray"><div class="tray-h"><b>ダウンロード</b><span style="color:var(--mu)">保存先：ダウンロード/Yahibo Media</span><span class="grow"></span><button class="b s">フォルダーを開く</button></div>
-        <div class="di"><span class="fv" style="background:#3c6fd1;width:22px;height:22px;font-size:10px">D</span><span class="n"><b>asa_no_shotengai.mp3</b><span>DOVA-SYNDROME・規約 12/10 の写しと記録</span></span><span class="chip ok">Editor に追加しました</span></div>
-        <div class="di"><span class="fv" style="background:#3c6fd1;width:22px;height:22px;font-size:10px">D</span><span class="n"><b>nonbiri_sanpo.mp3</b><span>2.1 MB／4.6 MB</span></span><span class="bar"><i style="width:46%"></i></span></div>
-      </div>
-    </div>
-    <div class="insp">
-      <h3><span class="fv" style="background:#3c6fd1">D</span>DOVA-SYNDROME</h3>
-      <div class="fld"><label>ホーム</label><div class="inp">https://dova-s.jp/</div></div>
-      <div class="fld"><label>利用規約のページ</label><div class="inp">https://dova-s.jp/（規約のページ）</div></div>
-      <div class="fld"><label>種類</label><div style="display:flex;gap:5px"><span class="chip on">音楽</span><span class="chip">効果音</span></div></div>
-      <div class="fld"><label>クレジットの書き方</label><div class="inp">BGM：{曲名}／{作者}（DOVA-SYNDROME）</div></div>
-      <div class="fld"><label>メモ</label><div class="inp" style="height:46px">作者ごとに条件が違うことがある</div></div>
-      <div class="sec">規約の写し<span class="grow"></span><button class="b s">今の規約を保存</button></div>
-      <div>
-        <div class="tm"><span class="th"></span><span class="n">2026/12/10 14:02<span>文＋画面の画像・前回と同じ</span></span><button class="b s">見る</button></div>
-        <div class="tm"><span class="th"></span><span class="n">2026/09/02 10:41<span>文＋画面の画像・3 か所変わった</span></span><button class="b s">違い</button></div>
-        <div class="tm"><span class="th"></span><span class="n">2026/04/18 09:15<span>文だけ（ブラウザ版）</span></span><button class="b s">見る</button></div>
-      </div>
+      <div class="hd"><h2>素材サイト</h2><span class="grow"></span><button class="btn">おすすめから追加</button><button class="btn pri"><svg><use href="#plus"/></svg>サイトを追加</button></div>
+      <div class="flt"><span class="fl on">すべて</span><span class="fl">音楽</span><span class="fl">効果音</span><span class="fl">画像</span><span class="fl">動画</span></div>
+      <table>
+        <tr><th style="width:40%">名前</th><th>種類</th><th>規約の写し</th><th>最後に開いた日</th><th></th></tr>
+        <tr class="sel"><td><span class="fv">D</span>DOVA-SYNDROME</td><td><span class="tag">音楽</span></td><td>3 件・12/10</td><td class="mu">今日</td><td class="mu">⋯</td></tr>
+        <tr><td><span class="fv">効</span>効果音ラボ</td><td><span class="tag">効果音</span></td><td><span class="badge">規約が変わりました</span></td><td class="mu">昨日</td><td class="mu">⋯</td></tr>
+        <tr><td><span class="fv">甘</span>甘茶の音楽工房</td><td><span class="tag">音楽</span></td><td>1 件・11/28</td><td class="mu">11/28</td><td class="mu">⋯</td></tr>
+        <tr><td><span class="fv">O</span>OtoLogic</td><td><span class="tag">効果音</span></td><td>1 件・11/20</td><td class="mu">11/20</td><td class="mu">⋯</td></tr>
+        <tr><td><span class="fv">P</span>Pixabay</td><td><span class="tag">画像</span><span class="tag">動画</span></td><td>1 件・10/05</td><td class="mu">10/05</td><td class="mu">⋯</td></tr>
+        <tr><td><span class="fv">い</span>いらすとや</td><td><span class="tag">画像</span></td><td class="mu">なし</td><td class="mu">9/30</td><td class="mu">⋯</td></tr>
+      </table>
     </div>
   </div>
 </div></section>
 
-<!-- 2. 規約の違い -->
-<section class="fr" id="f2"><div class="cap">② 規約の写しの違い<span>前の写しと比べて、消えた文は赤、増えた文は緑。右は画面の画像（デスクトップ版で保存したとき）</span></div>
-<div class="win" style="height:560px">
-  <div class="tb"><span class="ic"><svg viewBox="0 0 16 16"><path d="M2 4.5h4l1.2 1.4H14V13H2z" fill="#fff"/></svg></span><b>Yahibo Media Browser</b><span class="grow"></span><span class="av">山</span><span class="wbt"><i>—</i><i>▢</i><i>✕</i></span></div>
-  <div class="body" style="filter:blur(1.2px);opacity:.5"><div class="side"></div><div class="main"></div><div class="insp"></div></div>
-  <div class="ov" style="top:40px"><div class="dlg">
-    <h2><span class="fv" style="background:#c44b6c">例</span>（例）効果音のサイト：規約の写しの違い<span class="grow"></span><span class="chip wn">3 か所変わりました</span></h2>
-    <div style="display:flex;gap:10px;margin-bottom:10px;color:var(--mu)"><span>前：2026/06/01 11:20</span><span>→</span><span style="color:var(--tx)">今回：2026/12/11 09:03</span></div>
-    <div class="cols"><div class="diff">
-      <p>当サイトの効果音は、商用・非商用を問わず無料で利用できます。</p>
-      <p class="d">クレジットの表記は不要です。</p>
-      <p class="a">クレジットの表記は任意です。表記する場合はサイト名を記載してください。</p>
-      <p>効果音の再配布（素材としての配布）は禁止します。</p>
-      <p class="d">動画・ゲーム・アプリなどの作品の一部として使えます。</p>
-      <p class="a">動画・ゲーム・アプリ・配信などの作品の一部として使えます。</p>
-      <p class="a">AI の学習のための利用は禁止します。</p>
-      <p>規約は予告なく変わることがあります。</p>
-    </div><div class="shot"><div class="img"><b style="font-size:11px">利用規約</b><i></i><i></i><i class="h"></i><i></i><i class="h"></i><i></i><i></i><i class="h"></i><i></i><i></i></div><div style="color:var(--mu);font-size:11px;margin-top:6px">画面の画像（2026/12/11）</div></div></div>
-    <div class="ft"><button class="b">文を書き出す</button><button class="b">画像を開く</button><button class="b pri">閉じる</button></div>
-  </div></div>
-</div></section>
-
-<!-- 3. ブラウザ版 -->
-<section class="fr" id="f3"><div class="cap">③ ブラウザ版（yahibostudio.pages.dev/media/）<span>サイトはアプリの中に出せないので、新しいタブで開く。ダウンロードしたファイルを、あとから「素材を記録」でサイトと結びつける</span></div>
-<div class="win" style="height:640px">
-  <div class="tb" style="padding-right:12px"><span class="ic"><svg viewBox="0 0 16 16"><path d="M2 4.5h4l1.2 1.4H14V13H2z" fill="#fff"/></svg></span><b>Yahibo Media Browser</b><span class="mn"><span>ファイル</span><span>表示</span><span>ヘルプ</span></span><span class="grow"></span><span class="av">山</span></div>
+<!-- 2. サイトのタブ -->
+<section class="fr" id="f2"><div class="cap">② サイトのタブ<span>ふつうのブラウザと同じ操作。右上に「規約を保存」「ダウンロード」「情報のパネル」。右のパネルは閉じられる</span></div>
+<div class="win lt">
+  <div class="tabs"><span class="tl"><i></i><i></i><i></i></span>
+    <span class="tab home">ホーム</span><span class="tab on"><span class="fv">D</span><span class="nm">ほのぼの｜DOVA-SYNDROME</span><span class="x">×</span></span><span class="tab"><span class="fv">効</span><span class="nm">効果音ラボ</span><span class="x">×</span></span><span class="addt">＋</span>
+    <span class="acct">山</span></div>
+  <div class="tbar"><span class="ib"><svg><use href="#back"/></svg></span><span class="ib dim"><svg><use href="#fwd"/></svg></span><span class="ib"><svg><use href="#rel"/></svg></span>
+    <span class="url"><svg width="14" height="14" style="fill:none;stroke:currentColor;stroke-width:1.6"><use href="#lock"/></svg><span class="h">dova-s.jp</span>/bgm/…/ほのぼの</span>
+    <button class="btn"><svg><use href="#doc"/></svg>規約を保存</button><span class="sep"></span>
+    <span class="ib on" title="ダウンロード"><svg><use href="#dl"/></svg></span><span class="ib on" title="情報のパネル"><svg><use href="#pane"/></svg></span><span class="ib"><svg><use href="#more"/></svg></span></div>
   <div class="body">
-    <div class="side">
-      <div class="seg"><span>自分</span><span class="on">プロジェクト</span></div>
-      <div style="padding:0 12px 8px"><div class="inp" style="display:flex;justify-content:space-between">商店街ドキュメント<span>▾</span></div></div>
-      <div class="chips"><span class="chip on">すべて</span><span class="chip">音楽</span><span class="chip">効果音</span><span class="chip">画像</span></div>
-      <div class="list">
-        <div class="si on"><span class="fv" style="background:#3c6fd1">D</span><span class="t"><b>DOVA-SYNDROME</b><span>音楽・追加：佐藤</span></span></div>
-        <div class="si"><span class="fv" style="background:#c44b6c">効</span><span class="t"><b>効果音ラボ</b><span>効果音・追加：山田</span></span></div>
-        <div class="si"><span class="fv" style="background:#7a5bd1">P</span><span class="t"><b>Pixabay</b><span>画像・追加：山田</span></span></div>
+    <div class="page"><div class="pg-h"><b>（素材サイトのページ）</b><span>BGM</span><span>ジャンル</span><span>利用規約</span></div>
+      <div class="pg-c"><div class="trk">
+        <div class="tr"><span class="pl">▶</span><span class="n"><b>朝の商店街</b><span>ほのぼの・2:31</span></span><span class="wv"></span><span class="dl">ダウンロード</span></div>
+        <div class="tr"><span class="pl">▶</span><span class="n"><b>のんびり散歩道</b><span>ほのぼの・1:58</span></span><span class="wv"></span><span class="dl">ダウンロード</span></div>
+        <div class="tr"><span class="pl">▶</span><span class="n"><b>夕焼けのベンチ</b><span>しんみり・3:05</span></span><span class="wv"></span><span class="dl">ダウンロード</span></div>
+        <div class="tr"><span class="pl">▶</span><span class="n"><b>はじまりのテーマ</b><span>明るい・2:12</span></span><span class="wv"></span><span class="dl">ダウンロード</span></div>
+        <div class="tr"><span class="pl">▶</span><span class="n"><b>おだやかな午後</b><span>ほのぼの・2:47</span></span><span class="wv"></span><span class="dl">ダウンロード</span></div>
+      </div><div class="pg-s"><i></i><i></i><i></i></div></div></div>
+    <div class="rp">
+      <div class="rph">DOVA-SYNDROME<span class="grow"></span><span class="mu">×</span></div>
+      <div class="rpb">
+        <div class="fld"><label>種類</label><div><span class="tag">音楽</span></div></div>
+        <div class="fld"><label>クレジットの書き方</label><div class="inp">BGM：{曲名}／{作者}（DOVA-SYNDROME）</div></div>
+        <div class="fld"><label>メモ</label><div class="inp" style="min-height:52px">作者ごとに条件が違うことがある</div></div>
+        <div class="sh">規約の写し<span class="grow"></span><span class="lk" style="font-weight:400">すべて</span></div>
+        <div>
+          <div class="li"><span class="t">2026/12/10 14:02<span>前回と同じ</span></span><span class="lk">開く</span></div>
+          <div class="li"><span class="t">2026/09/02 10:41<span>3 か所変わった</span></span><span class="lk">比べる</span></div>
+          <div class="li"><span class="t">2026/04/18 09:15<span>文だけ</span></span><span class="lk">開く</span></div>
+        </div>
       </div>
-      <div class="sideft"><button class="b pri">＋ サイトを追加</button><button class="b">おすすめから追加</button></div>
     </div>
-    <div class="main" style="padding:18px;gap:14px;overflow:hidden">
-      <div class="card" style="display:flex;align-items:center;gap:14px"><span class="fv" style="background:#3c6fd1;width:44px;height:44px;font-size:18px">D</span><div class="grow"><b style="font-size:15px">DOVA-SYNDROME</b><div style="color:var(--mu)">https://dova-s.jp/</div></div><button class="b">規約のページ</button><button class="b pri">サイトを開く ↗</button></div>
-      <div class="drop">ダウンロードしたファイルをここにドロップ<br><button class="b" style="margin-top:8px">素材を記録…</button></div>
-      <div><div class="sec" style="margin-bottom:6px">記録した素材</div>
-        <div class="rw"><span class="mtag">♪</span><span class="grow"><b style="font-weight:500">asa_no_shotengai.mp3</b><span style="color:var(--mu);margin-left:8px">ページ：dova-s.jp/bgm/play1234.html</span></span><span style="color:var(--mu)">12/10・規約 12/10</span></div>
-        <div class="rw"><span class="mtag">♪</span><span class="grow"><b style="font-weight:500">yuyake_no_bench.mp3</b><span style="color:var(--mu);margin-left:8px">ページ：dova-s.jp/bgm/play5678.html</span></span><span style="color:var(--mu)">12/09・規約 12/02</span></div>
-      </div>
-    </div>
-    <div class="insp">
-      <h3>サイトの情報</h3>
-      <div class="fld"><label>クレジットの書き方</label><div class="inp">BGM：{曲名}／{作者}（DOVA-SYNDROME）</div></div>
-      <div class="fld"><label>メモ（プロジェクトの全員が見られる）</label><div class="inp" style="height:46px">番組の BGM はここから選ぶ</div></div>
-      <div class="sec">規約の写し<span class="grow"></span><button class="b s">今の規約を保存</button></div>
-      <div><div class="tm"><span class="n">2026/12/10 14:02<span>文だけ・保存：佐藤</span></span><button class="b s">見る</button></div>
-      <div class="tm"><span class="n">2026/12/02 18:30<span>文だけ・保存：山田</span></span><button class="b s">見る</button></div></div>
-    </div>
+  </div>
+  <div class="pop" style="right:300px;top:86px">
+    <div class="ph2">ダウンロード<span class="grow"></span><span class="lk" style="font-weight:400">フォルダーを開く</span></div>
+    <div class="pi"><span class="fi"><svg viewBox="0 0 20 20"><use href="#note"/></svg></span><span class="t"><b>asa_no_shotengai.mp3</b><span>DOVA-SYNDROME・規約の写し 12/10</span><div class="ok">Matsuko Editor に追加しました</div></span></div>
+    <div class="pi"><span class="fi"><svg viewBox="0 0 20 20"><use href="#note"/></svg></span><span class="t"><b>nonbiri_sanpo.mp3</b><span>2.1 MB／4.6 MB</span><div class="bar"><i style="width:46%"></i></div></span></div>
+    <div style="border-top:1px solid var(--ln2);margin-top:4px;padding:8px 14px;color:var(--mu)">送り先：Matsuko Editor「商店街ドキュメント」</div>
   </div>
 </div></section>
 
-<!-- 4. おすすめから追加 -->
-<section class="fr" id="f4"><div class="cap">④ おすすめから追加<span>はじめて開いたときと「おすすめから追加」で出す。使うものだけにチェック</span></div>
-<div class="win" style="height:560px">
-  <div class="tb"><span class="ic"><svg viewBox="0 0 16 16"><path d="M2 4.5h4l1.2 1.4H14V13H2z" fill="#fff"/></svg></span><b>Yahibo Media Browser</b><span class="grow"></span><span class="av">山</span><span class="wbt"><i>—</i><i>▢</i><i>✕</i></span></div>
-  <div class="body" style="filter:blur(1.2px);opacity:.5"><div class="side"></div><div class="main"></div></div>
-  <div class="ov" style="top:40px"><div class="dlg" style="width:640px">
+<!-- 3. 規約を比べる（タブ） -->
+<section class="fr" id="f3"><div class="cap">③ 規約の写しを比べる（タブで開く）<span>左が前の写し、右が今回。消えた文は赤、増えた文は緑。右の細い帯で、画面の画像に切り替え</span></div>
+<div class="win lt" style="height:600px">
+  <div class="tabs"><span class="tl"><i></i><i></i><i></i></span>
+    <span class="tab home">ホーム</span><span class="tab"><span class="fv">D</span><span class="nm">DOVA-SYNDROME</span><span class="x">×</span></span><span class="tab on"><svg width="14" height="14" style="fill:none;stroke:currentColor;stroke-width:1.6;flex:none"><use href="#cmp"/></svg><span class="nm">規約の比較（例）</span><span class="x">×</span></span><span class="addt">＋</span>
+    <span class="acct">山</span></div>
+  <div class="tbar"><b style="margin:0 8px">（例）効果音のサイト</b><span class="mu">2026/06/01 11:20 と 2026/12/11 09:03</span><span class="grow"></span><span class="badge" style="margin-right:10px">3 か所</span><button class="btn">前へ</button><button class="btn">次へ</button><span class="sep"></span><button class="btn">文を書き出す</button></div>
+  <div class="body">
+    <div class="cmp">
+      <div class="doc"><h3>利用規約</h3><div class="d0">2026/06/01 11:20 の写し</div>
+        <p>当サイトの効果音は、商用・非商用を問わず無料で利用できます。</p>
+        <p><span class="del">クレジットの表記は不要です。</span></p>
+        <p>効果音の再配布（素材としての配布）は禁止します。</p>
+        <p>動画・ゲーム・アプリ<span class="del">など</span>の作品の一部として使えます。</p>
+        <p>規約は予告なく変わることがあります。</p></div>
+      <div class="doc"><h3>利用規約</h3><div class="d0">2026/12/11 09:03 の写し</div>
+        <p>当サイトの効果音は、商用・非商用を問わず無料で利用できます。</p>
+        <p><span class="add">クレジットの表記は任意です。表記する場合はサイト名を記載してください。</span></p>
+        <p>効果音の再配布（素材としての配布）は禁止します。</p>
+        <p>動画・ゲーム・アプリ<span class="add">・配信など</span>の作品の一部として使えます。</p>
+        <p><span class="add">AI の学習のための利用は禁止します。</span></p>
+        <p>規約は予告なく変わることがあります。</p></div>
+    </div>
+    <div class="rail"><span class="ib on" title="文"><svg><use href="#doc"/></svg></span><span class="ib" title="画面の画像"><svg><use href="#img"/></svg></span></div>
+  </div>
+</div></section>
+
+<!-- 4. おすすめから追加（シート） -->
+<section class="fr" id="f4"><div class="cap">④ おすすめから追加<span>Mac のシートのように上から出る。使うサイトにチェック</span></div>
+<div class="win lt" style="height:600px">
+  <div class="tabs"><span class="tl"><i></i><i></i><i></i></span><span class="tab home on">ホーム</span><span class="addt">＋</span><span class="acct">山</span></div>
+  <div class="tbar"></div>
+  <div class="body"><div class="nav"></div><div class="main"></div></div>
+  <div class="shade"><div class="sheet">
     <h2>おすすめの素材サイト</h2>
-    <div class="chips" style="padding:0 0 10px;border:0"><span class="chip on">すべて</span><span class="chip">音楽</span><span class="chip">効果音</span><span class="chip">画像</span><span class="chip">動画</span></div>
-    <div class="grid2">
-      <div class="rw"><span class="ck on">✓</span><span class="grow">DOVA-SYNDROME</span><span class="chip">音楽</span></div>
-      <div class="rw"><span class="ck on">✓</span><span class="grow">効果音ラボ</span><span class="chip">効果音</span></div>
-      <div class="rw"><span class="ck on">✓</span><span class="grow">甘茶の音楽工房</span><span class="chip">音楽</span></div>
-      <div class="rw"><span class="ck">　</span><span class="grow">OtoLogic</span><span class="chip">効果音</span></div>
-      <div class="rw"><span class="ck">　</span><span class="grow">魔王魂</span><span class="chip">音楽</span></div>
-      <div class="rw"><span class="ck">　</span><span class="grow">Freesound</span><span class="chip">効果音</span></div>
-      <div class="rw"><span class="ck">　</span><span class="grow">YouTube オーディオライブラリ</span><span class="chip">音楽</span></div>
-      <div class="rw"><span class="ck on">✓</span><span class="grow">いらすとや</span><span class="chip">画像</span></div>
-      <div class="rw"><span class="ck">　</span><span class="grow">Pixabay</span><span class="chip">画像</span><span class="chip">動画</span></div>
-      <div class="rw"><span class="ck">　</span><span class="grow">Unsplash</span><span class="chip">画像</span></div>
-      <div class="rw"><span class="ck">　</span><span class="grow">Pexels</span><span class="chip">動画</span></div>
-    </div>
-    <div class="ft"><span class="grow" style="color:var(--mu);align-self:center">4 件を選択</span><button class="b">キャンセル</button><button class="b pri">追加する</button></div>
+    <div class="flt" style="padding:0 0 8px"><span class="fl on">すべて</span><span class="fl">音楽</span><span class="fl">効果音</span><span class="fl">画像</span><span class="fl">動画</span></div>
+    <div class="row"><span class="ck on">✓</span><span class="grow">DOVA-SYNDROME</span><span class="tag">音楽</span></div>
+    <div class="row"><span class="ck on">✓</span><span class="grow">甘茶の音楽工房</span><span class="tag">音楽</span></div>
+    <div class="row"><span class="ck"></span><span class="grow">魔王魂</span><span class="tag">音楽</span></div>
+    <div class="row"><span class="ck"></span><span class="grow">YouTube オーディオライブラリ</span><span class="tag">音楽</span></div>
+    <div class="row"><span class="ck on">✓</span><span class="grow">効果音ラボ</span><span class="tag">効果音</span></div>
+    <div class="row"><span class="ck"></span><span class="grow">OtoLogic</span><span class="tag">効果音</span></div>
+    <div class="row"><span class="ck"></span><span class="grow">Freesound</span><span class="tag">効果音</span></div>
+    <div class="row"><span class="ck on">✓</span><span class="grow">いらすとや</span><span class="tag">画像</span></div>
+    <div class="ft"><span class="grow mu" style="align-self:center">4 件を選択</span><button class="btn">キャンセル</button><button class="btn pri">追加する</button></div>
   </div></div>
 </div></section>
 
-<!-- 5. スマホ -->
-<section class="fr" id="f5"><div class="cap">⑤ スマホ（ブラウザ版）<span>一覧 → サイトの情報。サイトは新しいタブで開く</span></div>
-<div style="display:flex;gap:30px">
-<div class="ph">
-  <div class="tb" style="padding-right:12px"><span class="ic"><svg viewBox="0 0 16 16"><path d="M2 4.5h4l1.2 1.4H14V13H2z" fill="#fff"/></svg></span><b>Media Browser</b><span class="grow"></span><span class="av">山</span></div>
-  <div class="seg"><span class="on">自分</span><span>プロジェクト</span></div>
-  <div class="chips"><span class="chip on">すべて</span><span class="chip">音楽</span><span class="chip">効果音</span><span class="chip">画像</span></div>
-  <div class="list">
-    <div class="si"><span class="fv" style="background:#3c6fd1">D</span><span class="t"><b>DOVA-SYNDROME</b><span>音楽・規約 3 件</span></span><span style="color:var(--mu)">›</span></div>
-    <div class="si"><span class="fv" style="background:#d1813c">甘</span><span class="t"><b>甘茶の音楽工房</b><span>音楽・規約 1 件</span></span><span style="color:var(--mu)">›</span></div>
-    <div class="si"><span class="fv" style="background:#c44b6c">効</span><span class="t"><b>効果音ラボ</b><span>効果音・<span style="color:#ffc27a">規約が変わりました</span></span></span><span style="color:var(--mu)">›</span></div>
-    <div class="si"><span class="fv" style="background:#555">い</span><span class="t"><b>いらすとや</b><span>画像</span></span><span style="color:var(--mu)">›</span></div>
+<!-- 5. ブラウザ版 -->
+<section class="fr" id="f5"><div class="cap">⑤ ブラウザ版（yahibostudio.pages.dev/media/）<span>ホームの形は同じ。「開く」でブラウザの新しいタブで開き、ダウンロードしたファイルは「素材を記録」で結びつける</span></div>
+<div class="win lt" style="height:600px">
+  <div class="tabs" style="padding-left:14px"><span class="tab home on">ホーム</span><span class="tab"><svg width="14" height="14" style="fill:none;stroke:currentColor;stroke-width:1.6;flex:none"><use href="#doc"/></svg><span class="nm">規約の写し 12/10</span><span class="x">×</span></span><span class="acct">山</span></div>
+  <div class="body">
+    <div class="nav">
+      <div class="nv"><svg><use href="#star"/></svg>素材サイト<span class="c">6</span></div>
+      <div class="nv"><svg><use href="#dl"/></svg>記録した素材<span class="c">12</span></div>
+      <div class="nv"><svg><use href="#doc"/></svg>規約の写し<span class="c">9</span></div>
+      <div class="nvh">プロジェクト</div>
+      <div class="nv on"><svg><use href="#team"/></svg>商店街ドキュメント</div>
+      <div class="nv"><svg><use href="#team"/></svg>デスクトップの番組</div>
+    </div>
+    <div class="main">
+      <div class="hd"><h2>商店街ドキュメント</h2><span class="mu">プロジェクトの素材サイト</span><span class="grow"></span><button class="btn">素材を記録…</button><button class="btn pri"><svg><use href="#plus"/></svg>サイトを追加</button></div>
+      <table>
+        <tr><th style="width:36%">名前</th><th>種類</th><th>追加した人</th><th>規約の写し</th><th></th></tr>
+        <tr class="sel"><td><span class="fv">D</span>DOVA-SYNDROME</td><td><span class="tag">音楽</span></td><td>佐藤</td><td>2 件・12/10</td><td><button class="btn"><svg><use href="#ext"/></svg>開く</button></td></tr>
+        <tr><td><span class="fv">効</span>効果音ラボ</td><td><span class="tag">効果音</span></td><td>山田</td><td><span class="badge">規約が変わりました</span></td><td><button class="btn"><svg><use href="#ext"/></svg>開く</button></td></tr>
+        <tr><td><span class="fv">P</span>Pixabay</td><td><span class="tag">画像</span></td><td>山田</td><td>1 件・10/05</td><td><button class="btn"><svg><use href="#ext"/></svg>開く</button></td></tr>
+      </table>
+    </div>
+    <div class="rp">
+      <div class="rph">DOVA-SYNDROME</div>
+      <div class="rpb">
+        <div class="fld"><label>クレジットの書き方</label><div class="inp">BGM：{曲名}／{作者}（DOVA-SYNDROME）</div></div>
+        <div class="fld"><label>メモ</label><div class="inp" style="min-height:52px">番組の BGM はここから選ぶ</div></div>
+        <div class="sh">規約の写し<span class="grow"></span><span class="lk" style="font-weight:400">今の規約を保存</span></div>
+        <div><div class="li"><span class="t">2026/12/10 14:02<span>文だけ・佐藤</span></span><span class="lk">開く</span></div><div class="li"><span class="t">2026/12/02 18:30<span>文だけ・山田</span></span><span class="lk">開く</span></div></div>
+        <div class="sh">記録した素材</div>
+        <div><div class="li"><span class="t">asa_no_shotengai.mp3<span>12/10・規約 12/10</span></span></div><div class="li"><span class="t">yuyake_no_bench.mp3<span>12/09・規約 12/02</span></span></div></div>
+      </div>
+    </div>
   </div>
-  <div class="sideft"><button class="b pri" style="flex:1">＋ サイトを追加</button></div>
+</div></section>
+
+<!-- 6. スマホ・ダーク -->
+<section class="fr" id="f6"><div class="cap">⑥ スマホ（ブラウザ版）と、ダークの見た目<span>スマホは下のタブで切り替え。ダークは OS の設定に合わせる</span></div>
+<div style="display:flex;gap:28px;align-items:flex-start">
+<div class="ph lt">
+  <div class="top">素材サイト<span class="grow"></span><span class="lk" style="font-weight:400;font-size:13px">追加</span></div>
+  <div class="it"><span class="fv">D</span><span class="t">DOVA-SYNDROME<span>音楽・規約 3 件</span></span><span class="mu">›</span></div>
+  <div class="it"><span class="fv">甘</span><span class="t">甘茶の音楽工房<span>音楽・規約 1 件</span></span><span class="mu">›</span></div>
+  <div class="it"><span class="fv">効</span><span class="t">効果音ラボ<span class="wn">規約が変わりました</span></span><span class="mu">›</span></div>
+  <div class="it"><span class="fv">い</span><span class="t">いらすとや<span>画像</span></span><span class="mu">›</span></div>
+  <div class="tb"><span class="on">素材サイト</span><span>素材</span><span>規約</span><span>プロジェクト</span></div>
 </div>
-<div class="ph">
-  <div class="tb" style="padding-right:12px"><span class="nb">‹</span><b>DOVA-SYNDROME</b><span class="grow"></span></div>
-  <div style="padding:14px;display:flex;flex-direction:column;gap:12px">
-    <button class="b pri" style="padding:8px">サイトを開く ↗</button>
-    <div class="fld"><label>クレジットの書き方</label><div class="inp">BGM：{曲名}／{作者}（DOVA-SYNDROME）</div></div>
-    <div class="fld"><label>メモ</label><div class="inp">作者ごとに条件が違うことがある</div></div>
-    <div class="sec">規約の写し<span class="grow"></span><button class="b s">保存</button></div>
-    <div><div class="tm"><span class="n">2026/12/10 14:02<span>文＋画面の画像</span></span><button class="b s">見る</button></div>
-    <div class="tm"><span class="n">2026/09/02 10:41<span>3 か所変わった</span></span><button class="b s">違い</button></div></div>
-  </div>
+<div class="win dk" style="width:780px;height:660px">
+  <div class="tabs"><span class="tl"><i></i><i></i><i></i></span>
+    <span class="tab home">ホーム</span><span class="tab on"><span class="fv">D</span><span class="nm">DOVA-SYNDROME</span><span class="x">×</span></span><span class="addt">＋</span><span class="acct">山</span></div>
+  <div class="tbar"><span class="ib"><svg><use href="#back"/></svg></span><span class="ib dim"><svg><use href="#fwd"/></svg></span><span class="ib"><svg><use href="#rel"/></svg></span>
+    <span class="url"><span class="h">dova-s.jp</span>/bgm/</span><button class="btn">規約を保存</button><span class="ib"><svg><use href="#dl"/></svg></span><span class="ib"><svg><use href="#pane"/></svg></span></div>
+  <div class="body"><div class="page" style="filter:brightness(.92)"><div class="pg-h"><b>（素材サイトのページ）</b><span>BGM</span></div>
+    <div class="pg-c"><div class="trk"><div class="tr"><span class="pl">▶</span><span class="n"><b>朝の商店街</b><span>2:31</span></span><span class="dl">ダウンロード</span></div><div class="tr"><span class="pl">▶</span><span class="n"><b>のんびり散歩道</b><span>1:58</span></span><span class="dl">ダウンロード</span></div><div class="tr"><span class="pl">▶</span><span class="n"><b>夕焼けのベンチ</b><span>3:05</span></span><span class="dl">ダウンロード</span></div></div></div></div></div>
 </div>
 </div></section>
 
-<!-- 6. Matsuko Editor：メディアの素材サイト -->
-<section class="fr" id="f6"><div class="cap">⑥ Matsuko Editor のメディア：素材サイトと、記録のある素材<span>「素材サイト」で Media Browser を開く（ブラウザ版は一覧を出す）。記録のある素材には元のサイトの印</span></div>
-<div class="win" style="height:600px">
-  <div class="tb"><span class="ic" style="background:#2d6bd6"><b style="font-size:11px;color:#fff">M</b></span><b>Matsuko Editor</b><span class="mn"><span>ファイル</span><span>編集</span><span>表示</span><span>プロジェクト</span><span>ヘルプ</span></span><span class="grow"></span><span style="color:var(--mu)">商店街ドキュメント</span><span class="av">山</span><span class="wbt"><i>—</i><i>▢</i><i>✕</i></span></div>
+<!-- 7. Matsuko Editor との連携 -->
+<section class="fr" id="f7"><div class="cap">⑦ Matsuko Editor との連携<span>メディアのページの「素材サイト」で Media Browser を開く。右のパネルに素材の元。出力のページでクレジット一覧</span></div>
+<div style="display:flex;gap:24px;align-items:flex-start">
+<div class="win lt" style="width:760px;height:520px">
+  <div class="tabs" style="padding-left:14px"><span class="tab home on">メディア</span><span class="acct">山</span></div>
+  <div class="tbar"><b style="margin:0 8px">メディア</b><span class="grow"></span><button class="btn">読み込む…</button><button class="btn pri"><svg><use href="#star"/></svg>素材サイト</button></div>
   <div class="body">
-    <div class="main">
-      <div class="nav"><b style="margin-right:10px">メディア</b><button class="b">読み込む…</button><button class="b pri">素材サイト</button><span class="grow"></span><span class="chip on">すべて</span><span class="chip">動画</span><span class="chip">音声</span><span class="chip">画像</span><span class="chip">素材サイトから</span></div>
+    <div class="main" style="padding-top:16px">
+      <div class="flt"><span class="fl on">すべて</span><span class="fl">動画</span><span class="fl">音声</span><span class="fl">画像</span><span class="fl">素材サイトから</span></div>
       <div class="mgrid">
         <div class="mi"><div class="pv">▶ 0:42</div><div class="nm"><b>A001_商店街全景.mp4</b><span>動画</span></div></div>
-        <div class="mi"><div class="pv">▶ 1:15</div><div class="nm"><b>A002_八百屋.mp4</b><span>動画</span></div></div>
-        <div class="mi"><div class="pv au">♪ 2:31</div><div class="nm"><b>asa_no_shotengai.mp3</b><span class="mtag">● DOVA-SYNDROME</span></div></div>
-        <div class="mi"><div class="pv au">♪ 0:02</div><div class="nm"><b>door_bell.mp3</b><span class="mtag">● 効果音ラボ</span></div></div>
-        <div class="mi"><div class="pv">▶ 0:20</div><div class="nm"><b>A003_インタビュー.mp4</b><span>動画</span></div></div>
-        <div class="mi"><div class="pv" style="background:#44403a;color:#d8c9a8">画像</div><div class="nm"><b>yasai_illust.png</b><span class="mtag">● いらすとや</span></div></div>
+        <div class="mi"><div class="pv">♪ 2:31</div><div class="nm"><b>asa_no_shotengai.mp3</b><span class="lk">DOVA-SYNDROME</span></div></div>
+        <div class="mi"><div class="pv">♪ 0:02</div><div class="nm"><b>door_bell.mp3</b><span class="lk">効果音ラボ</span></div></div>
       </div>
     </div>
-    <div class="insp" style="width:320px">
-      <h3>素材サイト</h3>
-      <div class="seg" style="margin:0"><span class="on">自分</span><span>プロジェクト</span></div>
-      <div>
-        <div class="si"><span class="fv" style="background:#3c6fd1">D</span><span class="t"><b>DOVA-SYNDROME</b><span>音楽</span></span><button class="b s">開く</button></div>
-        <div class="si"><span class="fv" style="background:#c44b6c">効</span><span class="t"><b>効果音ラボ</b><span>効果音</span></span><button class="b s">開く</button></div>
-        <div class="si"><span class="fv" style="background:#555">い</span><span class="t"><b>いらすとや</b><span>画像</span></span><button class="b s">開く</button></div>
-      </div>
-      <div class="sec">選んだ素材の元</div>
-      <div class="card" style="display:flex;flex-direction:column;gap:6px">
-        <div><b>asa_no_shotengai.mp3</b></div>
-        <div style="color:var(--mu)">DOVA-SYNDROME・2026/12/10 ダウンロード</div>
-        <div style="color:var(--mu)">ページ：dova-s.jp/bgm/play1234.html</div>
-        <div class="inp">BGM：朝の商店街／（作者名）（DOVA-SYNDROME）</div>
-        <div style="display:flex;gap:6px"><button class="b s">規約の写し（12/10）</button><button class="b s">元を変える…</button></div>
-      </div>
-    </div>
+    <div class="rp" style="width:250px"><div class="rph">素材の元</div><div class="rpb">
+      <div><b>asa_no_shotengai.mp3</b><div class="mu">DOVA-SYNDROME・12/10 ダウンロード</div></div>
+      <div class="fld"><label>ページ</label><div class="lk">dova-s.jp/bgm/play1234.html</div></div>
+      <div class="fld"><label>クレジット</label><div class="inp">BGM：朝の商店街／（作者名）（DOVA-SYNDROME）</div></div>
+      <div class="fld"><label>規約の写し</label><div class="lk">2026/12/10 14:02</div></div>
+      <button class="btn" style="align-self:flex-start">元を変える…</button>
+    </div></div>
   </div>
-</div></section>
-
-<!-- 7. クレジット一覧 -->
-<section class="fr" id="f7"><div class="cap">⑦ 出力のページ：クレジット一覧<span>プロジェクトのタイムラインで使った素材だけ。説明欄に貼る文と CSV</span></div>
-<div class="win" style="height:560px">
-  <div class="tb"><span class="ic" style="background:#2d6bd6"><b style="font-size:11px;color:#fff">M</b></span><b>Matsuko Editor</b><span class="grow"></span><span class="av">山</span><span class="wbt"><i>—</i><i>▢</i><i>✕</i></span></div>
-  <div class="body" style="filter:blur(1.2px);opacity:.5"><div class="main"></div></div>
-  <div class="ov" style="top:40px"><div class="dlg" style="width:720px">
-    <h2>クレジット一覧<span class="grow"></span><span class="seg" style="margin:0;width:180px"><span class="on">説明欄の文</span><span>表</span></span></h2>
-    <div class="diff" style="line-height:1.7"><pre>【使用素材】
+</div>
+<div class="win lt" style="width:400px;height:520px">
+  <div class="tabs" style="padding-left:14px"><span class="tab home on">クレジット一覧</span></div>
+  <div class="tbar"><span class="fl on">説明欄の文</span><span class="fl">表</span><span class="grow"></span><button class="btn">コピー</button><button class="btn">CSV</button></div>
+  <div class="main" style="padding:18px 20px">
+    <pre>【使用素材】
 BGM：朝の商店街／（作者名）（DOVA-SYNDROME）
 BGM：夕焼けのベンチ／（作者名）（DOVA-SYNDROME）
 効果音：効果音ラボ
-イラスト：いらすとや</pre></div>
-    <div style="margin-top:10px">
-      <div class="rw" style="color:var(--mu)"><span style="width:200px">素材</span><span style="width:130px">サイト</span><span class="grow">規約の写し</span><span>使った場所</span></div>
-      <div class="rw"><span style="width:200px">asa_no_shotengai.mp3</span><span style="width:130px">DOVA-SYNDROME</span><span class="grow">2026/12/10</span><span>00:00〜02:31</span></div>
-      <div class="rw"><span style="width:200px">door_bell.mp3</span><span style="width:130px">効果音ラボ</span><span class="grow"><span class="chip wn">規約が変わりました</span></span><span>01:12</span></div>
-      <div class="rw"><span style="width:200px">yasai_illust.png</span><span style="width:130px">いらすとや</span><span class="grow" style="color:var(--mu)">なし</span><span>00:48〜00:55</span></div>
+イラスト：いらすとや</pre>
+    <div style="margin-top:18px">
+      <div class="li"><span class="t">door_bell.mp3<span class="wn">規約が変わりました（12/11）</span></span><span class="lk">比べる</span></div>
+      <div class="li"><span class="t">yasai_illust.png<span>規約の写しなし</span></span><span class="lk">保存</span></div>
     </div>
-    <div class="ft"><button class="b">CSV で保存</button><button class="b">文をコピー</button><button class="b pri">閉じる</button></div>
-  </div></div>
+  </div>
+</div>
 </div></section>
 </body>
 </html>
