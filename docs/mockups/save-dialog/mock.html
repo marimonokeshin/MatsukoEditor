@@ -1,0 +1,148 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>保存の画面</title>
+<style>
+:root{--bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--dv:#303030;--bd:#5a5a5a;--tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--ac:#378ef0;--ok:#33ab84;--wn:#f29423;--er:#ec5b62;--sel:#1f3550}
+.light{--bg0:#ffffff;--bg1:#f5f5f5;--bg2:#eeeeee;--bg3:#e6e6e6;--bg4:#d9d9d9;--dv:#e1e1e1;--bd:#b3b3b3;--tx:#2c2c2c;--tx2:#4b4b4b;--mu:#6e6e6e;--ac:#1473e6;--ok:#1f7f5f;--wn:#b45a08;--er:#c9252d;--sel:#dbe9fb}
+*{box-sizing:border-box}body{margin:0;background:#0b0b0b;font:13px 'Noto Sans JP',system-ui,sans-serif;color:var(--tx)}
+.frame{color:var(--tx);position:relative;width:1180px;height:760px;background:var(--bg0);overflow:hidden}
+.app{position:absolute;inset:0;filter:brightness(.55)}
+.tb{height:36px;background:var(--bg2);border-bottom:1px solid var(--dv);display:flex;align-items:center;gap:14px;padding:0 12px;color:var(--tx2);font-size:12px}
+.tb b{color:var(--tx)}.ws{position:absolute;top:36px;left:0;right:0;bottom:0;display:grid;grid-template-columns:260px 1fr 280px;grid-template-rows:1fr 240px;gap:2px;background:var(--bg0)}
+.ws div{background:var(--bg1)}.ws .tl{grid-column:1/4}
+.ov{position:absolute;inset:0;display:grid;place-items:center}
+.dlg{width:880px;height:560px;background:var(--bg1);border:1px solid var(--dv);border-radius:10px;box-shadow:0 24px 60px rgba(0,0,0,.55);display:grid;grid-template-rows:44px 1fr auto;overflow:hidden}
+.hd{display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--dv);background:var(--bg2)}
+.hd h2{font-size:14px;margin:0;font-weight:700;flex:1}
+.ic{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;color:var(--tx2)}
+.ic:hover,.ic.on{background:var(--bg4)}
+.bd{display:grid;grid-template-columns:200px 1fr;min-height:0}
+.sb{background:var(--bg2);border-right:1px solid var(--dv);padding:10px 8px;overflow:auto}
+.sb h4{margin:12px 8px 4px;font-size:11px;color:var(--mu);font-weight:600}
+.sb h4:first-child{margin-top:2px}
+.it{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:6px;color:var(--tx2);white-space:nowrap}
+.it.on{background:var(--sel);color:var(--tx)}
+.it .n{flex:1;overflow:hidden;text-overflow:ellipsis}
+.it small{font-size:10px;color:var(--mu)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}.dot.w{background:var(--wn)}.dot.off{background:transparent;border:1px solid var(--mu)}
+.mn{display:grid;grid-template-rows:42px 1fr;min-width:0}
+.bar{display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--dv)}
+.crumb{display:flex;align-items:center;gap:4px;flex:1;min-width:0;color:var(--tx2)}
+.crumb span{padding:3px 6px;border-radius:4px}.crumb span.cur{color:var(--tx);font-weight:600}
+.crumb i{color:var(--mu);font-style:normal}
+.srch{width:180px;height:28px;border:1px solid var(--bd);border-radius:4px;background:var(--bg0);display:flex;align-items:center;gap:6px;padding:0 8px;color:var(--mu);font-size:12px}
+.seg{display:flex;border:1px solid var(--bd);border-radius:4px;overflow:hidden}.seg span{width:28px;height:26px;display:grid;place-items:center;color:var(--tx2)}.seg span.on{background:var(--bg4);color:var(--tx)}
+.list{overflow:auto}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:var(--bg1);text-align:left;font-weight:500;font-size:11px;color:var(--mu);padding:7px 10px;border-bottom:1px solid var(--dv)}
+td{padding:0 10px;height:36px;border-bottom:1px solid color-mix(in srgb,var(--dv) 60%,transparent);color:var(--tx2);white-space:nowrap}
+tr.sel td{background:var(--sel);color:var(--tx)}
+td.nm{display:flex;align-items:center;gap:10px;color:var(--tx)}
+.th{width:34px;height:22px;border-radius:3px;background:linear-gradient(135deg,#3a6db0,#7a4fb0);flex:none;display:grid;place-items:center;font-size:9px;color:#fff;font-weight:700}
+.th.sw{background:linear-gradient(135deg,#2f8f6f,#3a8fb0)}
+.fd{width:34px;display:grid;place-items:center;flex:none}
+.tag{font-size:10px;padding:1px 6px;border-radius:9px;background:var(--bg4);color:var(--tx2)}
+.tag.ed{background:color-mix(in srgb,var(--wn) 22%,var(--bg1));color:var(--wn)}
+.tag.ok{background:color-mix(in srgb,var(--ok) 22%,var(--bg1));color:var(--ok)}
+.ft{border-top:1px solid var(--dv);background:var(--bg2);padding:12px 14px;display:grid;grid-template-columns:auto 1fr auto;gap:10px 12px;align-items:center}
+.ft label{color:var(--mu);font-size:12px;text-align:right}
+.fld{height:30px;border:1px solid var(--bd);border-radius:4px;background:var(--bg0);display:flex;align-items:center;padding:0 10px;color:var(--tx)}
+.fld.f{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.sel2{height:30px;border:1px solid var(--bd);border-radius:4px;background:var(--bg0);display:flex;align-items:center;justify-content:space-between;padding:0 10px;color:var(--tx2);width:260px}
+.btns{display:flex;gap:8px;justify-content:flex-end;grid-column:1/4;align-items:center}
+.btns .sp{flex:1;color:var(--mu);font-size:12px;display:flex;align-items:center;gap:6px}
+.b{height:32px;padding:0 16px;border-radius:16px;border:2px solid var(--bd);background:none;color:var(--tx);font:inherit;font-weight:600;display:grid;place-items:center}
+.b.p{background:var(--ac);border-color:var(--ac);color:#fff}
+.chk{display:flex;align-items:center;gap:6px;color:var(--tx2);font-size:12px}
+.box{width:14px;height:14px;border:2px solid var(--ac);border-radius:3px;background:var(--ac);display:grid;place-items:center}
+.cap{position:absolute;left:16px;bottom:12px;font-size:12px;color:#fff;background:rgba(0,0,0,.6);padding:4px 10px;border-radius:12px}
+.empty{display:grid;place-items:center;height:100%;color:var(--mu);text-align:center;gap:10px}
+.login{display:flex;flex-direction:column;align-items:center;gap:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,128px);gap:12px;padding:14px}
+.card{border-radius:8px;padding:8px;text-align:center;color:var(--tx2);font-size:12px}
+.card.sel{background:var(--sel);color:var(--tx)}
+.card .big{height:72px;border-radius:6px;background:linear-gradient(135deg,#2f8f6f,#3a8fb0);margin-bottom:6px;display:grid;place-items:center;color:#fff;font-weight:700}
+.card .bigf{height:72px;display:grid;place-items:center;margin-bottom:6px}
+.menu{position:absolute;top:36px;left:58px;width:290px;background:var(--bg2);border:1px solid var(--dv);border-radius:6px;box-shadow:0 12px 30px rgba(0,0,0,.5);padding:4px 0;font-size:13px}
+.menu div{height:30px;display:flex;align-items:center;padding:0 14px;color:var(--tx)}
+.menu div.hl{background:var(--ac);color:#fff}.menu div span{margin-left:auto;color:var(--mu);font-size:11px}.menu div.hl span{color:#dfe}
+.menu hr{border:0;border-top:1px solid var(--dv);margin:4px 0}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:40px;padding:30px 50px;height:100%}
+.cmp h3{color:#fff;margin:0 0 10px;font-size:15px}
+.cmp .menu{position:static;width:100%}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="br" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 9h18" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="6.5" r=".9" fill="currentColor"/><circle cx="9" cy="6.5" r=".9" fill="currentColor"/></symbol>
+<symbol id="od" viewBox="0 0 24 24"><path d="M7 18h11a4 4 0 0 0 .4-7.98A6 6 0 0 0 7.2 9.1 4.5 4.5 0 0 0 7 18z" fill="#2b88d8"/></symbol>
+<symbol id="gd" viewBox="0 0 24 24"><path d="M8.5 3h7l6 10.5-3.5 6H6L2.5 13.5z" fill="none"/><path d="M8.5 3 2.5 13.5 6 19.5l6-10.5z" fill="#1fa463"/><path d="M15.5 3h-7l6 10.5h7z" fill="#ffd04b"/><path d="M6 19.5h12l3.5-6h-12z" fill="#4688f4"/></symbol>
+<symbol id="tm" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5M15 15.2c3 0 5.2 1.3 6 3.8" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="cl" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="st" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+<symbol id="fo" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="#6f9fd8"/></symbol>
+<symbol id="nf" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 10.5v5M9.5 13h5" stroke="currentColor" stroke-width="1.7"/></symbol>
+<symbol id="ls" viewBox="0 0 24 24"><path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="gr" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="4" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="13" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="sr" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="bk" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="fw" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="rf" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-4.9M19 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+</defs></svg>
+<div id="root"></div>
+<script>
+const I=(id,s=16,st='')=>`<svg width="${s}" height="${s}" style="${st}"><use href="#${id}"/></svg>`;
+const app=t=>`<div class="app"><div class="tb"><b>Matsuko Editor</b><span>ファイル</span><span>編集</span><span>表示</span><span style="margin-left:auto">番組_第3回</span></div><div class="ws"><div></div><div></div><div></div><div class="tl"></div></div></div>`;
+function side(o){
+  const it=(ic,n,on,extra='')=>`<div class="it${on?' on':''}">${I(ic)}<span class="n">${n}</span>${extra}</div>`;
+  return `<div class="sb"><h4>よく使う</h4>${it('cl','最近',o.on==='recent')}${it('st','スター付き',0)}
+  <h4>場所</h4>${o.web?it('br','このブラウザ',o.on==='br','<small>12</small>'):it('pc','この PC',o.on==='pc')}
+  ${it('od','OneDrive',o.on==='od',o.odOff?'<span class="dot off" title="ログインしていません"></span>':'<span class="dot" title="ログイン中"></span>')}
+  ${it('gd','Google ドライブ',o.on==='gd',o.gdExp?'<span class="dot w" title="ログインが切れています"></span>':'<span class="dot" title="ログイン中"></span>')}
+  <h4>チームのプロジェクト</h4>${it('tm','番組チーム',o.on==='tm','<small>3</small>')}${it('tm','CM 制作',0)}</div>`;}
+function dlg(o){
+  return `<div class="dlg"><div class="hd"><h2>${o.title}</h2><span class="ic" title="閉じる">${I('x')}</span></div>
+  <div class="bd">${side(o)}<div class="mn"><div class="bar"><span class="ic">${I('bk')}</span><span class="ic" style="opacity:.4">${I('fw')}</span>
+  <div class="crumb">${o.crumb}</div><span class="ic" title="新しいフォルダー">${I('nf')}</span><span class="ic" title="読み込み直す">${I('rf')}</span>
+  <div class="seg"><span class="${o.grid?'':'on'}">${I('ls',15)}</span><span class="${o.grid?'on':''}">${I('gr',15)}</span></div>
+  <div class="srch">${I('sr',14)}検索</div></div><div class="list">${o.body}</div></div></div>
+  <div class="ft">${o.foot}</div></div>`;}
+const tbl=(rows)=>`<table><tr><th style="width:50%">名前</th><th>更新日時</th><th>サイズ</th><th>状態</th></tr>${rows.map(r=>`<tr class="${r.s?'sel':''}"><td class="nm">${r.f?`<span class="fd">${I('fo',22)}</span>`:`<span class="th ${r.sw?'sw':''}">${r.sw?'SW':'M'}</span>`}${r.n}</td><td>${r.d||''}</td><td>${r.z||''}</td><td>${r.t||''}</td></tr>`).join('')}</table>`;
+const frames=[];
+/* 1 */
+frames.push({cap:'① デスクトップ版 Matsuko Editor：名前を付けて保存（OneDrive）',html:`${app()}<div class="ov">${dlg({title:'名前を付けて保存',on:'od',crumb:`<span>OneDrive</span><i>›</i><span class="cur">Matsuko Editor</span>`,
+body:tbl([{f:1,n:'素材',d:'12月10日 18:20'},{f:1,n:'2026 年 春',d:'11月28日 09:12'},{n:'番組_第2回.matsuko',d:'12月11日 21:04',z:'1.2 GB',t:'<span class="tag ok">同期済み</span>'},{n:'番組_第1回.matsuko',d:'12月04日 10:30',z:'980 MB',t:'<span class="tag ok">同期済み</span>'},{n:'CM_15秒.matsuko',d:'11月30日 16:45',z:'240 MB',t:'<span class="tag ed">山田 が編集中</span>'}]),
+foot:`<label>名前</label><div class="fld f">番組_第3回</div><div style="color:var(--mu)">.matsuko</div>
+<label>保存先</label><div style="color:var(--tx2);display:flex;align-items:center;gap:6px">${I('od')}OneDrive › Matsuko Editor</div><span></span>
+<div class="btns"><div class="sp"><span class="chk"><span class="box"><svg width="10" height="10" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" stroke="#fff" stroke-width="3" fill="none"/></svg></span>チームに共有する</span></div><span class="b">キャンセル</span><span class="b p">保存</span></div>`})}</div>`});
+/* 2 */
+frames.push({light:1,cap:'② ブラウザ版 Matsuko Editor：保存（このブラウザ）',html:`${app()}<div class="ov">${dlg({web:1,title:'保存',on:'br',crumb:`<span class="cur">このブラウザ</span>`,
+body:tbl([{n:'番組_第3回',d:'今日 14:02',z:'—',t:'<span class="tag">開いている</span>',s:1},{n:'番組_第2回',d:'12月11日 21:04',z:'—'},{n:'練習用',d:'12月02日 08:15',z:'—'},{n:'サンプル',d:'11月20日 19:40',z:'—'}]),
+foot:`<label>名前</label><div class="fld f">番組_第3回</div><span></span>
+<label>保存先</label><div style="color:var(--tx2);display:flex;align-items:center;gap:6px">${I('br')}このブラウザ</div><span></span>
+<div class="btns"><div class="sp"><span class="b" style="height:28px;font-size:12px">ファイルに書き出す（.matsuko）</span></div><span class="b">キャンセル</span><span class="b p">保存</span></div>`})}</div>`});
+/* 3 */
+frames.push({light:1,cap:'③ ブラウザ版：Google ドライブのログインが切れているとき',html:`${app()}<div class="ov">${dlg({web:1,gdExp:1,title:'名前を付けて保存',on:'gd',crumb:`<span class="cur">Google ドライブ</span>`,
+body:`<div class="empty"><div class="login">${I('gd',44)}<b style="font-size:15px;color:var(--tx)">ログインが切れています</b><span class="b p">再ログイン</span></div></div>`,
+foot:`<label>名前</label><div class="fld">番組_第3回</div><div style="color:var(--mu)">.matsuko</div>
+<div class="btns"><div class="sp"></div><span class="b">キャンセル</span><span class="b p" style="opacity:.45">保存</span></div>`})}</div>`});
+/* 4 */
+frames.push({cap:'④ Scenario Writer：開く（チームのプロジェクト・アイコン表示）',html:`${app().replace('Matsuko Editor','Scenario Writer')}<div class="ov">${dlg({web:1,title:'開く',on:'tm',grid:1,crumb:`<span>チームのプロジェクト</span><i>›</i><span class="cur">番組チーム</span>`,
+body:`<div class="grid">${[['第3回 台本','今日 13:10',1],['第2回 台本','12月11日'],['第1回 台本','12月04日'],['企画会議','11月28日']].map(c=>`<div class="card ${c[2]?'sel':''}"><div class="big">SW</div>${c[0]}<br><small style="color:var(--mu)">${c[1]}</small></div>`).join('')}</div>`,
+foot:`<label>種類</label><div class="sel2">Scenario Writer のプロジェクト <span>▾</span></div><span></span>
+<div class="btns"><div class="sp">${I('tm',14)}メンバー 5 人・管理者：自分</div><span class="b">キャンセル</span><span class="b p">開く</span></div>`})}</div>`});
+/* 5 */
+frames.push({cap:'⑤ 「ファイル」メニューの整理（左：今　右：新しい形）',html:`<div class="cmp"><div><h3>今</h3><div class="menu">${['新規プロジェクト…','開く…','最近使ったプロジェクト','-','サンプルプロジェクトを開く…','-','素材を読み込む…','-','保存','名前を付けて保存…','-','OneDrive に保存','OneDrive に別の名前で保存…','OneDrive から開く…','-','Google ドライブに保存','Google ドライブに別の名前で保存…','Google ドライブから開く…','-','チームに共有…','-','書き出し…'].map(x=>x==='-'?'<hr>':`<div>${x}</div>`).join('')}</div></div>
+<div><h3>新しい形</h3><div class="menu">${[['新規プロジェクト…','Ctrl+N'],['開く…','Ctrl+O'],['最近使ったプロジェクト',''],'-',['保存','Ctrl+S',1],['名前を付けて保存…','Ctrl+Shift+S'],'-',['チームに共有…',''],'-',['素材を読み込む…','Ctrl+I'],['サンプルプロジェクトを開く…',''],'-',['書き出し…','Ctrl+E']].map(x=>x==='-'?'<hr>':`<div class="${x[2]?'hl':''}">${x[0]}<span>${x[1]}</span></div>`).join('')}</div>
+<p style="color:#bbb;font-size:12px;line-height:1.8;margin-top:14px">「保存」は前に保存した場所に上書きします。はじめての保存と「名前を付けて保存…」「開く…」は、保存の画面で場所を選びます。</p></div></div>`});
+/* 6 */
+frames.push({cap:'⑥ スマホの幅（ブラウザ版）',phone:1,light:1,html:``});
+const root=document.getElementById('root');
+frames.forEach((f,i)=>{const d=document.createElement('div');d.className='frame'+(f.light?' light':'');d.id='f'+(i+1);
+ if(f.phone){d.style.width='390px';d.style.height='850px';d.innerHTML=`<div style="display:grid;grid-template-rows:48px auto 1fr auto;height:800px;background:var(--bg1)">
+ <div class="hd" style="height:48px"><span class="ic">${I('bk')}</span><h2>保存</h2><span class="ic">${I('x')}</span></div>
+ <div style="display:flex;gap:6px;padding:10px;overflow:hidden;border-bottom:1px solid var(--dv)">${[['br','このブラウザ',1],['od','OneDrive'],['gd','Google'],['tm','チーム']].map(c=>`<span style="display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;white-space:nowrap;${c[2]?'background:var(--sel);color:var(--tx)':'border:1px solid var(--bd);color:var(--tx2)'}">${I(c[0],15)}${c[1]}</span>`).join('')}</div>
+ <div class="list">${[['番組_第3回','今日 14:02',1],['番組_第2回','12月11日'],['練習用','12月02日'],['サンプル','11月20日']].map(r=>`<div style="display:flex;align-items:center;gap:12px;height:56px;padding:0 14px;border-bottom:1px solid var(--dv);${r[2]?'background:var(--sel)':''}"><span class="th">M</span><div style="flex:1"><div>${r[0]}</div><small style="color:var(--mu)">${r[1]}</small></div></div>`).join('')}</div>
+ <div style="padding:12px;border-top:1px solid var(--dv);background:var(--bg2);display:grid;gap:10px"><div class="fld f">番組_第3回</div><div style="display:flex;gap:8px"><span class="b" style="flex:1">キャンセル</span><span class="b p" style="flex:1">保存</span></div></div></div>`;}
+ else d.innerHTML=f.html;
+ const c=document.createElement('div');c.className='cap';c.textContent=f.cap;d.appendChild(c);root.appendChild(d);});
+</script></body></html>
