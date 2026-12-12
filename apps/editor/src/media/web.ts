@@ -368,7 +368,7 @@ function searchBox(id, ph, val) {
 function startPage(t) {
   const L = st.mine.concat(st.projects.reduce((a, p) => a.concat((st.team[p.id] || []).map((x) => Object.assign({ scope: p.id }, x))), []));
   const seen = {}, tiles = L.filter((s) => (seen[s.url] ? false : (seen[s.url] = 1))).slice(0, 24);
-  return '<div class="start"><div class="stw"><div class="stlogo" aria-hidden="true">B</div>' + searchBox('ntq', 'Web を検索、またはアドレスを入力') +
+  return '<div class="start"><div class="stw"><div class="stlogo" aria-hidden="true"></div>' + searchBox('ntq', 'Web を検索、またはアドレスを入力') +
     (tiles.length ? '<div class="tiles">' + tiles.map((s) => '<button class="tile" data-a="tileGo" data-v="' + h(s.id) + '" data-scope="' + h(s.scope || 'me') + '" title="' + h(s.name) + '">' + fv(s) + '<span>' + h(s.name) + '</span></button>').join('') + '</div>' : '') +
     '</div></div>';
 }
