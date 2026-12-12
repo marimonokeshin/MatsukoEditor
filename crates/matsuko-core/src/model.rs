@@ -20,6 +20,14 @@ fn nd<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(d: D) -> Result<
     Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
 }
 
+/// 形が違っても読み込みを止めない項目（読めなければ None）
+fn soft<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(v).ok())
+}
+
 /// キーフレーム：null の項目は読み飛ばす
 fn kf_nd<'de, D: Deserializer<'de>>(
     d: D,
@@ -257,6 +265,35 @@ pub struct Media {
     /// 表示用の色（ファイルのない見本の素材は、書き出しでこの色の画面になる）
     #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
     pub col: Vec<String>,
+    /// 素材の元（Yahibo Media Browser の素材サイト。apps/editor/src/core/credits.ts と同じ形）
+    #[serde(deserialize_with = "soft", skip_serializing_if = "Option::is_none")]
+    pub cred: Option<Cred>,
+}
+
+/// 素材の元（素材サイトの名前・クレジットの書き方・ダウンロードしたページ・規約の写しの日時など）
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Cred {
+    #[serde(deserialize_with = "nd", skip_serializing_if = "String::is_empty")]
+    pub site: String,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "String::is_empty")]
+    pub sc: String,
+    #[serde(deserialize_with = "nd")]
+    pub name: String,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "String::is_empty")]
+    pub su: String,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "String::is_empty")]
+    pub credit: String,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "String::is_empty")]
+    pub page: String,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "String::is_empty")]
+    pub dl: String,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Option::is_none")]
+    pub at: Option<f64>,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "String::is_empty")]
+    pub tid: String,
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Option::is_none")]
+    pub tat: Option<f64>,
 }
 
 /// クリップの種類
@@ -695,6 +732,19 @@ mod null_tests {
         let p = Project::from_json(r#"{"v":2,"media":[{"id":"m1","n":"a","k":"映像","d":3,"r":"ok","marks":null,"col":null,"inP":null,"outP":null}],"tracks":[{"id":"V1","kind":"v","h":null}],"clips":[{"id":"c1","tr":"V1","type":"title","start":0,"in":0,"out":2,"kf":{"x":null,"y":[{"t":0,"v":1}]},"label":null}]}"#).unwrap();
         assert!(p.media[0].marks.is_empty());
         assert_eq!(p.clips[0].kf.as_ref().unwrap().len(), 1);
+    }
+    #[test]
+    fn media_cred_round_trip_and_bad_shape_is_ignored() {
+        let p = Project::from_json(r#"{"v":2,"media":[{"id":"m1","n":"a","k":"音声","d":3,"r":"free","cred":{"name":"DOVA-SYNDROME","credit":"BGM：DOVA-SYNDROME","at":5,"tat":null}},{"id":"m2","n":"b","k":"音声","d":1,"r":"ok","cred":"x"}],"tracks":[],"clips":[]}"#).unwrap();
+        let c = p.media[0].cred.as_ref().unwrap();
+        assert_eq!(c.name, "DOVA-SYNDROME");
+        assert_eq!(c.at, Some(5.0));
+        assert!(p.media[1].cred.is_none());
+        let j = serde_json::to_string(&p.media[0]).unwrap();
+        assert!(
+            j.contains(r#""cred":{"name":"DOVA-SYNDROME","credit":"BGM：DOVA-SYNDROME","at":5.0}"#),
+            "{j}"
+        );
     }
     #[test]
     fn project_marks_round_trip() {

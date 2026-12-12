@@ -974,3 +974,4 @@ html.phone .phsh b{flex:1;font-size:16px;font-weight:700;color:var(--tx)}
 .odn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .odn b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .odn .mu{font-size:12px}
+a.b{text-decoration:none;display:inline-flex;align-items:center}

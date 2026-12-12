@@ -1,4 +1,5 @@
 import type { Fx } from './fx';
+import type { Cred } from './credits';
 import type { Kf } from './keyframes';
 // プロジェクトの型（保存形式 v2）。Rust 側の crates/matsuko-core/src/model.rs と同じ形。
 // タイムラインの仕様は docs/timeline-spec.md。
@@ -61,6 +62,8 @@ export interface Media {
   /** プロキシが必要（np）、そのまま再生できる（pl） */
   np?: 0 | 1;
   pl?: 0 | 1;
+  /** 素材の元（Yahibo Media Browser の素材サイト。core/credits.ts） */
+  cred?: Cred;
   /** そのほか、画面で表示する項目（解像度・権利者など） */
   [extra: string]: unknown;
 }

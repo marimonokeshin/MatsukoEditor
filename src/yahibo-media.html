@@ -897,7 +897,9 @@ function canEditScope(sc) {
 }
 function ctxOf(t) {
   const s = t.site ? siteIn(t.scope, t.site) : null;
-  return s ? { site: s.id, scope: t.scope, name: s.name, credit: s.credit || "", url: s.url } : null;
+  if (!s) return null;
+  const l = (st.latest[t.scope] || {})[s.id];
+  return { site: s.id, scope: t.scope, name: s.name, credit: s.credit || "", url: s.url, tid: l ? l.id : "", tat: l ? l.at : 0 };
 }
 function sameUrl(a, b) {
   try {

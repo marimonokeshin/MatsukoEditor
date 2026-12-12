@@ -380,7 +380,7 @@ function shots() { return loadJson('ymb.shots'); }
 function shotOf(id) { return shots()[id] || ''; }
 function setShot(id, path) { const o = shots(); o[id] = path; ls('ymb.shots', JSON.stringify(o)); }
 function canEditScope(sc) { if (sc === 'me') return true; const p = st.projects.find((x) => x.id === sc); return !!(p && (p.roles || []).some((r) => EDIT_ROLES.includes(r))); }
-function ctxOf(t) { const s = t.site ? siteIn(t.scope, t.site) : null; return s ? { site: s.id, scope: t.scope, name: s.name, credit: s.credit || '', url: s.url } : null; }
+function ctxOf(t) { const s = t.site ? siteIn(t.scope, t.site) : null; if (!s) return null; const l = (st.latest[t.scope] || {})[s.id]; return { site: s.id, scope: t.scope, name: s.name, credit: s.credit || '', url: s.url, tid: l ? l.id : '', tat: l ? l.at : 0 }; }
 function sameUrl(a, b) { try { const x = new URL(a), y = new URL(b); x.hash = ''; y.hash = ''; return x.href.replace(/\/$/, '') === y.href.replace(/\/$/, ''); } catch (e) { return a === b; } }
 function fmtSize(n) { return !n ? '' : n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB'; }
 async function loadDls() { if (DESK) { try { st.dls = await call('mb_downloads'); } catch (e) { st.dls = []; } } }

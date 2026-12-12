@@ -77,6 +77,9 @@ export interface SysFont {
   name: string;
 }
 
+/** Media Browser のダウンロードの記録（src-tauri/src/mediabrowser.rs の Rec） */
+export interface MbRec { id: string; at: number; name: string; path: string; url: string; page: string; ctx: unknown; state: string; size: number }
+
 export interface Host {
   desktop: true;
   envInfo(): Promise<EnvInfo>;
@@ -281,6 +284,8 @@ export interface Host {
   };
   /** 書き出したファイルを、ダイアログで選んだ場所に保存する。やめたら false */
   saveFile(name: string, ext: string, data: Blob): Promise<boolean>;
+  /** Yahibo Media Browser のダウンロードの記録（同じ PC の、同じアプリのデータ） */
+  mbDownloads(): Promise<MbRec[]>;
   /** OS からのドラッグ：入った・動いた・離れた・落とした */
   onFileDrag(fn: (e: { type: 'over' | 'leave' | 'drop'; paths?: string[]; x?: number; y?: number }) => void): Promise<void>;
 }
@@ -443,6 +448,7 @@ const host: Host = {
     open: () => invoke('log_open'),
     save: () => invoke('log_save'),
   },
+  mbDownloads: () => invoke<MbRec[]>('mb_downloads'),
   async saveFile(name, ext, data) {
     const path = await invoke<string | null>('save_pick', { name, ext });
     if (!path) return false;

@@ -7,6 +7,7 @@ import { A, btn, h, hms, ic, kv, mb, mmss, ph, stl, waveOf } from '../util';
 import { IMP } from '../importWeb';
 import { HOST, jobText, jobsFoot } from '../desktop';
 import { bins as userBins, inBin } from '../bins';
+import { ymd } from '../../core/credits';
 
 /* ================================================================
    各ページ
@@ -61,13 +62,14 @@ R.media=function(){
     ph('権利情報',r?'<span style="font-weight:400">'+stl(r[0],r[1])+'</span>':'')+
     '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">'+kv('状態','<select class="inp" aria-label="権利の状態" data-in="rights" style="height:26px;width:100%">'+[['ok','許可済み'],['wn','要確認'],['free','フリー素材'],['own','自社収録']].map(function(o){return '<option value="'+o[0]+'"'+(m.r===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>')+
       kv('権利者',h(m.ho))+kv('出典',h(m.src))+kv('許諾',h(m.pm))+kv('期限',h(m.ex))+'</div>'+
+    ph('素材の元',m.cred?'<span style="font-weight:400" class="mu">'+h(m.cred.name)+'</span>':'')+'<div style="padding:6px 0;border-bottom:1px solid var(--dv)">'+(m.cred?kv('素材サイト',m.cred.su?'<a href="'+h(m.cred.su)+'" target="_blank" rel="noopener">'+h(m.cred.name)+'</a>':h(m.cred.name))+(m.cred.page?kv('ページ','<a href="'+h(m.cred.page)+'" target="_blank" rel="noopener" title="'+h(m.cred.page)+'" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">'+h(m.cred.page)+'</a>'):'')+kv('クレジット',h(m.cred.credit||'—'))+kv('取得',m.cred.at?h(ymd(m.cred.at)):'—')+kv('規約の写し',m.cred.tat?h(ymd(m.cred.tat)):'—'):'')+'<div class="row" style="gap:8px;padding:6px 12px">'+btn(m.cred?'変更…':'素材サイトを選ぶ…','credPick',m.id)+(m.cred?btn('解除','credOff',m.id):'')+'</div></div>'+
     ph('関連')+'<div style="padding:6px 0">'+kv('台本行',h(m.line))+kv('タイムライン',h(tlText(m)))+'</div></div>';}
   return '<div class="pn l" style="width:240px">'+ph('ビン')+'<div class="scroll">'+bins+'</div></div>'+
   '<div class="pc" data-drop><div class="row" style="height:50px;flex:none;gap:10px;padding:0 12px;border-bottom:1px solid var(--dv)">'+
     '<input class="inp" type="search" placeholder="素材を検索" aria-label="素材を検索" value="'+h(S.mq)+'" data-in="mq" style="width:150px">'+
     '<select class="inp" aria-label="種別で絞り込み" data-in="mtype">'+[['','すべての種別'],['映像','映像'],['音声','音声'],['テイク','テイク'],['画像','画像'],['台本','台本']].map(function(o){return '<option value="'+o[0]+'"'+(S.mtype===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+
     '<select class="inp" aria-label="並び順" data-in="msort">'+[['name','名前順'],['len','長い順'],['code','記号順']].map(function(o){return '<option value="'+o[0]+'"'+(S.msort===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+
-    '<span class="grow"></span><span class="seg">'+btn('リスト','mview','list',S.mview==='list'?'on':'')+btn('サムネイル','mview','thumb',S.mview==='thumb'?'on':'')+'</span>'+btn('＋ 読み込み','imp')+'</div>'+
+    '<span class="grow"></span><span class="seg">'+btn('リスト','mview','list',S.mview==='list'?'on':'')+btn('サムネイル','mview','thumb',S.mview==='thumb'?'on':'')+'</span>'+btn('素材サイト','mbSites')+(HOST?btn('ダウンロードした素材','mbDl'):'')+btn('＋ 読み込み','imp')+'</div>'+
     body+'<div class="row" style="height:44px;flex:none;gap:12px;padding:0 16px;border-top:1px solid var(--dv);background:var(--bg2)">'+foot+'</div></div>'+
   '<div class="pn r" style="width:320px">'+(right||ph('素材の詳細'))+'</div>';
 };

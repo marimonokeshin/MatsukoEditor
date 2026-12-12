@@ -986,6 +986,7 @@ html.phone .phsh b{flex:1;font-size:16px;font-weight:700;color:var(--tx)}
 .odn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .odn b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .odn .mu{font-size:12px}
+a.b{text-decoration:none;display:inline-flex;align-items:center}
 
 </style>
 <div id="app">
@@ -3305,9 +3306,9 @@ function systemFontsState() {
   return sysState;
 }
 function setSystemFonts(v) {
-  const seen = {};
-  for (const f of v) if (f && f.family && !seen[f.family]) seen[f.family] = { family: f.family, name: f.name || f.family };
-  sysFonts = Object.values(seen).sort((a, b) => a.name.localeCompare(b.name, "ja"));
+  const seen2 = {};
+  for (const f of v) if (f && f.family && !seen2[f.family]) seen2[f.family] = { family: f.family, name: f.name || f.family };
+  sysFonts = Object.values(seen2).sort((a, b) => a.name.localeCompare(b.name, "ja"));
   sysState = "ok";
 }
 function canQueryLocalFonts() {
@@ -4061,7 +4062,7 @@ function locked$1(p, c) {
   const t = trackOf(p, c.tr);
   return !t || !!t.lock;
 }
-const busy$1 = (p, tid, a, b) => p.clips.some((c) => c.tr === tid && c.start < b - EPS$1 && cEnd$1(c) > a + EPS$1);
+const busy$2 = (p, tid, a, b) => p.clips.some((c) => c.tr === tid && c.start < b - EPS$1 && cEnd$1(c) > a + EPS$1);
 function clone(c, o) {
   return { ...JSON.parse(JSON.stringify(c)), ...o };
 }
@@ -4116,7 +4117,7 @@ function closeRange$1(p, tid, a, b) {
   if (d <= EPS$1) return;
   for (const tr of p.tracks) {
     if (tr.lock) continue;
-    if (tr.id !== tid && busy$1(p, tr.id, a, b)) continue;
+    if (tr.id !== tid && busy$2(p, tr.id, a, b)) continue;
     for (const c of p.clips) if (c.tr === tr.id && c.start >= b - EPS$1) c.start -= d;
   }
 }
@@ -4156,7 +4157,7 @@ function gapAt$1(p, tid, t) {
 }
 function freeAudio$1(p, a, b) {
   const L = tracksOf(p, "a").filter((t) => !t.lock);
-  return (L.filter((t) => !busy$1(p, t.id, a, b))[0] || L[0])?.id;
+  return (L.filter((t) => !busy$2(p, t.id, a, b))[0] || L[0])?.id;
 }
 const newClip = (x, m, tid, start, a, b, link) => ({ id: x.id("c"), tr: tid, type: "media", m: m.id, start, in: a, out: b, link: link || null });
 function placeMedia$1(x, m, tid, start, a, b, ins) {
@@ -4208,7 +4209,7 @@ function addTrack$1(p, kind) {
 function freeTrackAbove(p, base2, ranges, skip2 = []) {
   const L = tracksOf(p, "v");
   const i0 = base2 ? L.findIndex((t) => t.id === base2) : L.length;
-  const ok2 = (t) => !t.lock && !t.hide && skip2.indexOf(t.id) < 0 && t.id !== base2 && ranges.every((r) => !busy$1(p, t.id, r[0], r[1]));
+  const ok2 = (t) => !t.lock && !t.hide && skip2.indexOf(t.id) < 0 && t.id !== base2 && ranges.every((r) => !busy$2(p, t.id, r[0], r[1]));
   for (let k = (i0 < 0 ? L.length : i0) - 1; k >= 0; k--) if (ok2(L[k])) return L[k];
   return addTrack$1(p, "v");
 }
@@ -4266,7 +4267,7 @@ function addTitle$1(x, st, t, tid) {
   const p = x.p;
   t = Math.max(0, t || 0);
   const d = st === "credit" ? 8 : 4;
-  const free = (tr2) => !tr2.lock && !busy$1(p, tr2.id, t, t + d);
+  const free = (tr2) => !tr2.lock && !busy$2(p, tr2.id, t, t + d);
   const want = tid ? trackOf(p, tid) : null;
   let tr = want && want.kind === "v" && free(want) ? want : tracksOf(p, "v").filter((v) => v.id !== "V1").reverse().filter(free)[0];
   if (!tr) tr = addTrack$1(p, "v");
@@ -5889,7 +5890,7 @@ function webMeters() {
   return out;
 }
 var BUF = {};
-var Q$1 = [], busy = false;
+var Q$1 = [], busy$1 = false;
 function bufOn() {
   return !HOST;
 }
@@ -5907,8 +5908,8 @@ function bufFor(m) {
   return null;
 }
 function pump$1() {
-  if (busy || !Q$1.length) return;
-  busy = true;
+  if (busy$1 || !Q$1.length) return;
+  busy$1 = true;
   var q2 = Q$1.shift(), k = q2[0], m = q2[1];
   decodeNow(q2[2] || m.url).then(function(ab) {
     BUF[k] = { st: "ok", ab };
@@ -5917,7 +5918,7 @@ function pump$1() {
     BUF[k] = { st: "fail" };
     if (q2[4]) q2[4](e);
   }).then(function() {
-    busy = false;
+    busy$1 = false;
     pump$1();
   });
 }
@@ -6455,7 +6456,7 @@ function throttle(fn) {
     }
   };
 }
-var DL$1 = {};
+var DL$2 = {};
 function hex(buf) {
   return Array.prototype.map.call(new Uint8Array(buf), function(b) {
     return ("0" + b.toString(16)).slice(-2);
@@ -6490,7 +6491,7 @@ function install(id) {
   var c = cat(id);
   if (!c) return Promise.reject(new Error("部品が見つかりません"));
   var ac = new AbortController();
-  DL$1[id] = ac;
+  DL$2[id] = ac;
   var srcs = [near() && near() + c.file, c.url].filter(Boolean), prog = throttle(function(i, p) {
     BUS.ai.emit({ id: i, state: "progress", p, data: null });
   });
@@ -6517,10 +6518,10 @@ function install(id) {
     L[id] = c.sha;
     return put("installed", L);
   }).then(function() {
-    delete DL$1[id];
+    delete DL$2[id];
     BUS.ai.emit({ id, state: "done", p: 1, data: null });
   }).catch(function(e) {
-    delete DL$1[id];
+    delete DL$2[id];
     BUS.ai.emit({ id, state: "error", p: 0, data: { message: String(e && e.message || e) } });
   });
   return Promise.resolve();
@@ -6899,7 +6900,7 @@ var WEBAI = HOST || !ok() ? null : {
     },
     install,
     cancel: function(id) {
-      if (DL$1[id]) DL$1[id].abort();
+      if (DL$2[id]) DL$2[id].abort();
       return Promise.resolve();
     },
     remove,
@@ -7215,11 +7216,11 @@ function applyLink(prev, next2, diff, links2, choice = {}, now2 = (/* @__PURE__ 
       l.seen = rowText(to);
     }
   }
-  const seen = /* @__PURE__ */ new Set();
+  const seen2 = /* @__PURE__ */ new Set();
   const links22 = nl.filter((l) => {
     const k = l.clipId + "|" + l.rowId;
-    if (seen.has(k)) return false;
-    seen.add(k);
+    if (seen2.has(k)) return false;
+    seen2.add(k);
     return true;
   });
   return {
@@ -7785,9 +7786,9 @@ function init$E() {
     if (S.page === "script") draw();
   });
 }
-const SITE = "https://yahibostudio.pages.dev";
+const SITE$1 = "https://yahibostudio.pages.dev";
 const SECS = ["plan", "scenes", "rows", "cards", "memos", "cast", "link"];
-function who$1() {
+function who$2() {
   var t = null;
   try {
     t = JSON.parse(localStorage.getItem(HOST ? "yahibo.acct" : "ysw.team") || "null");
@@ -7795,17 +7796,17 @@ function who$1() {
   }
   return t && t.pid && t.tok ? t : null;
 }
-function base() {
-  if (HOST) return SITE;
+function base$1() {
+  if (HOST) return SITE$1;
   return /^https?:$/.test(location.protocol) && /\/editor\//.test(location.pathname) ? location.origin : "";
 }
 function teamOk() {
-  return !!(base() && who$1());
+  return !!(base$1() && who$2());
 }
-function api(path) {
-  var t = who$1();
+function api$1(path) {
+  var t = who$2();
   if (!t) return Promise.reject(new Error("ログインしていません"));
-  return fetch(base() + "/api/" + path, { headers: { "x-pid": t.pid, "x-tok": t.tok }, cache: "no-store" }).then(function(r) {
+  return fetch(base$1() + "/api/" + path, { headers: { "x-pid": t.pid, "x-tok": t.tok }, cache: "no-store" }).then(function(r) {
     return r.json().catch(function() {
       return {};
     }).then(function(j) {
@@ -7814,7 +7815,7 @@ function api(path) {
     });
   });
 }
-function dlg$2(body, btns) {
+function dlg$3(body, btns) {
   var d = document.getElementById("dlg");
   d.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" style="width:520px"><h2 id="dlgT">チームのプロジェクトから取り込む</h2>' + body + '<div class="row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap">' + btns + "</div></div>";
   d.hidden = false;
@@ -7824,17 +7825,17 @@ function dlg$2(body, btns) {
 var LIST = [];
 function teamPick() {
   if (!teamOk()) return toast(HOST ? "Yahibo Studio Portal でログインしてください" : "Yahibo Studio にログインしてください");
-  dlg$2('<p class="mu">読み込んでいます…</p>', btn("閉じる", "dlgNo", "", "sec"));
-  api("projects").then(function(j) {
+  dlg$3('<p class="mu">読み込んでいます…</p>', btn("閉じる", "dlgNo", "", "sec"));
+  api$1("projects").then(function(j) {
     LIST = (j.projects || []).filter(function(p) {
       return p && p.id;
     });
     var cur2 = scriptSettings().team;
-    dlg$2(LIST.length ? '<div class="odl">' + LIST.map(function(p, i) {
+    dlg$3(LIST.length ? '<div class="odl">' + LIST.map(function(p, i) {
       return '<div class="odr"><div class="odn"><b title="' + h(p.name || p.id) + '">' + h(p.name || "無題のプロジェクト") + '</b><span class="mu">' + h((p.roles || []).join("・")) + (p.id === cur2 ? "・紐づけ中" : "") + "</span></div>" + btn("取り込む", "teamGet", String(i), p.id === cur2 ? "pri" : "sec") + "</div>";
     }).join("") + "</div>" : '<p class="mu">チームのプロジェクトがありません</p>', btn("閉じる", "dlgNo", "", LIST.length ? "sec" : "pri"));
   }).catch(function(e) {
-    dlg$2('<p class="t-er">' + h(e.message) + "</p>", btn("閉じる", "dlgNo", "", "pri"));
+    dlg$3('<p class="t-er">' + h(e.message) + "</p>", btn("閉じる", "dlgNo", "", "pri"));
   });
 }
 function teamGet(i) {
@@ -7849,7 +7850,7 @@ function teamGet(i) {
 }
 var VER = {};
 function fetchSnap(id) {
-  return api("p/" + encodeURIComponent(id) + "/sync?since=0").then(function(j) {
+  return api$1("p/" + encodeURIComponent(id) + "/sync?since=0").then(function(j) {
     if (!j.member && !j.guest) throw new Error("このプロジェクトのメンバーではありません");
     var o = { app: "Yahibo Scenario Writer", v: 1 };
     (j.docs || []).forEach(function(d) {
@@ -7886,7 +7887,7 @@ var timer = null;
 function check$1() {
   var st = scriptSettings();
   if (!st.team || !teamOk() || document.hidden || S.page !== "script" || S.scrNotice || !(st.team in VER)) return;
-  api("p/" + encodeURIComponent(st.team) + "/sync?since=" + VER[st.team]).then(function(j) {
+  api$1("p/" + encodeURIComponent(st.team) + "/sync?since=" + VER[st.team]).then(function(j) {
     var ch = (j.docs || []).some(function(d) {
       return /^sections\/(plan|scenes|rows|cards)$/.test(d.path || "");
     });
@@ -7905,6 +7906,383 @@ function teamWatch() {
 function teamBadge() {
   var st = scriptSettings();
   return st.team ? '<span class="chip c-mu" title="チームのプロジェクト">' + h(st.teamName || st.team) + '</span><button class="x" aria-label="チームのプロジェクトの紐づけを解除" title="チームのプロジェクトの紐づけを解除"' + A("teamOff") + ">×</button>" : "";
+}
+function cleanCred(x) {
+  if (!x || typeof x !== "object") return null;
+  const o = x;
+  const s = (k, n = 2e3) => typeof o[k] === "string" ? o[k].slice(0, n) : void 0;
+  const num2 = (k) => typeof o[k] === "number" && isFinite(o[k]) ? o[k] : void 0;
+  const name = s("name", 200);
+  if (!name) return null;
+  const c = { name };
+  const set = (k, v) => {
+    if (v !== void 0 && v !== "") c[k] = v;
+  };
+  set("site", s("site", 80));
+  set("sc", s("sc", 80));
+  set("su", s("su"));
+  set("credit", s("credit", 500));
+  set("page", s("page"));
+  set("dl", s("dl"));
+  set("at", num2("at"));
+  set("tid", s("tid", 80));
+  set("tat", num2("tat"));
+  return c;
+}
+function credFromDownload(rec) {
+  const ctx2 = rec.ctx && typeof rec.ctx === "object" ? rec.ctx : {};
+  let name = typeof ctx2.name === "string" ? ctx2.name : "";
+  if (!name) name = hostOf(rec.page || rec.url || "");
+  return cleanCred({
+    site: ctx2.site,
+    sc: ctx2.scope,
+    name,
+    su: ctx2.url,
+    credit: ctx2.credit,
+    page: rec.page,
+    dl: rec.url,
+    at: rec.at,
+    tid: ctx2.tid,
+    tat: ctx2.tat
+  });
+}
+function hostOf(u) {
+  try {
+    return new URL(u).hostname.replace(/^www\./, "");
+  } catch (e) {
+    return "";
+  }
+}
+function ymd(ms2) {
+  if (!ms2) return "";
+  const d = new Date(ms2), p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function creditRows(media, used) {
+  const rows = [], by = {};
+  media.forEach((m) => {
+    if (!used[m.id]) return;
+    const c = cleanCred(m.cred);
+    if (!c) return;
+    const credit = (c.credit || c.name).trim();
+    const k = (c.site || c.name) + "\n" + credit;
+    let r = by[k];
+    if (!r) {
+      r = by[k] = { credit, site: c.name, su: c.su || "", items: [], tat: 0 };
+      rows.push(r);
+    }
+    if (r.items.indexOf(m.n) < 0) r.items.push(m.n);
+    if (c.tat && c.tat > r.tat) r.tat = c.tat;
+  });
+  return rows;
+}
+function creditText(rows) {
+  return rows.map((r) => r.credit + (r.su && r.credit.indexOf(r.su) < 0 ? "\n" + r.su : "")).join("\n");
+}
+function csvCell(v) {
+  return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+function creditCsv(rows) {
+  const head2 = ["クレジット", "素材サイト", "アドレス", "使った素材", "利用規約の写し"];
+  const body = rows.map((r) => [r.credit, r.site, r.su, r.items.join(" / "), ymd(r.tat)].map(csvCell).join(","));
+  return "\uFEFF" + [head2.join(",")].concat(body).join("\r\n") + "\r\n";
+}
+const SITE = "https://yahibostudio.pages.dev";
+function who$1() {
+  var t = null;
+  try {
+    t = JSON.parse(localStorage.getItem(HOST ? "yahibo.acct" : "ysw.team") || "null");
+  } catch (e) {
+  }
+  return t && t.pid && t.tok ? t : null;
+}
+function base() {
+  if (HOST) return SITE;
+  return /^https?:$/.test(location.protocol) && /\/editor\//.test(location.pathname) ? location.origin : "";
+}
+function api(path) {
+  var t = who$1();
+  return fetch(base() + "/api/" + path, { headers: { "x-pid": t.pid, "x-tok": t.tok }, cache: "no-store" }).then(function(r) {
+    return r.json().catch(function() {
+      return {};
+    }).then(function(j) {
+      if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
+      return j;
+    });
+  });
+}
+function mediaUrl$1() {
+  return HOST ? SITE + "/media/" : base() ? location.origin + "/media/" : SITE + "/media/";
+}
+function clean(s, id) {
+  if (!s || typeof s !== "object" || !s.url || !s.name) return null;
+  return { id: id || s.id, name: String(s.name), url: String(s.url), credit: s.credit ? String(s.credit) : "", terms: s.terms ? String(s.terms) : "" };
+}
+function latestOf(sc) {
+  return api("media/terms?scope=" + encodeURIComponent(sc)).then(function(j) {
+    var o = {};
+    (j.latest || []).forEach(function(r) {
+      o[r.site] = r;
+    });
+    return o;
+  }).catch(function() {
+    return {};
+  });
+}
+function loadGroups() {
+  if (!(base() && who$1())) {
+    var L = [];
+    try {
+      L = JSON.parse(localStorage.getItem("ymb.sites") || "[]");
+    } catch (e) {
+    }
+    return Promise.resolve([{ sc: "me", label: "自分の素材サイト", sites: (Array.isArray(L) ? L : []).map(function(s) {
+      return clean(s);
+    }).filter(Boolean), latest: {} }]);
+  }
+  return Promise.all([api("media/sites"), api("projects").catch(function() {
+    return { projects: [] };
+  })]).then(function(r) {
+    var mine = (r[0].sites || []).map(function(x) {
+      return clean(x.data, x.id);
+    }).filter(Boolean);
+    var ps2 = (r[1].projects || []).filter(function(p) {
+      return p && p.id;
+    });
+    return Promise.all([latestOf("me")].concat(ps2.map(function(p) {
+      return Promise.all([api("p/" + encodeURIComponent(p.id) + "/sync?since=0").catch(function() {
+        return { docs: [] };
+      }), latestOf(p.id)]);
+    }))).then(function(all) {
+      var g2 = [{ sc: "me", label: "自分の素材サイト", sites: mine, latest: all[0] }];
+      ps2.forEach(function(p, i) {
+        var docs = all[i + 1][0].docs || [];
+        var sites = docs.map(function(d) {
+          var m = /^media\/sites\/([A-Za-z0-9_-]+)$/.exec(d.path || "");
+          return m && d.data ? clean(d.data, m[1]) : null;
+        }).filter(Boolean);
+        if (sites.length) g2.push({ sc: p.id, label: p.name || "無題のプロジェクト", sites, latest: all[i + 1][1] });
+      });
+      return g2;
+    });
+  });
+}
+function dlg$2(title, body, btns, w) {
+  var d = document.getElementById("dlg");
+  d.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" style="width:' + (w || 520) + 'px;max-width:calc(100vw - 32px)"><h2 id="dlgT">' + h(title) + "</h2>" + body + '<div class="row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap">' + btns + "</div></div>";
+  d.hidden = false;
+  var b = d.querySelector(".pri");
+  if (b) b.focus();
+}
+function close$2() {
+  document.getElementById("dlg").hidden = true;
+}
+function mbSites() {
+  if (HOST) {
+    S.mbSince = Date.now();
+    HOST.openApp("media").catch(function(e) {
+      toast(String(e));
+    });
+    return;
+  }
+  dlg$2("素材サイト", '<p class="mu">読み込んでいます…</p>', btn("閉じる", "dlgNo", "", "sec"));
+  loadGroups().then(function(g2) {
+    var rows = g2.map(function(x) {
+      return (g2.length > 1 ? '<div class="mu" style="margin:10px 0 4px">' + h(x.label) + "</div>" : "") + (x.sites.length ? '<div class="odl" style="margin-bottom:6px">' + x.sites.map(function(s) {
+        return '<div class="odr"><div class="odn"><b>' + h(s.name) + '</b><span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(s.credit || s.url) + '</span></div><a class="b sec" href="' + h(s.url) + '" target="_blank" rel="noopener">開く</a></div>';
+      }).join("") + "</div>" : '<p class="mu">素材サイトがありません</p>');
+    }).join("");
+    dlg$2("素材サイト", rows, '<a class="b sec" href="' + h(mediaUrl$1()) + '" target="_blank" rel="noopener">Media Browser を開く</a>' + btn("閉じる", "dlgNo", "", "pri"));
+  }).catch(function(e) {
+    dlg$2("素材サイト", '<p class="t-er">' + h(e.message) + "</p>", btn("閉じる", "dlgNo", "", "pri"));
+  });
+}
+var DL$1 = [];
+function seen() {
+  try {
+    return JSON.parse(localStorage.getItem("matsuko.mbSeen") || "{}") || {};
+  } catch (e) {
+    return {};
+  }
+}
+function setSeen(o) {
+  try {
+    localStorage.setItem("matsuko.mbSeen", JSON.stringify(o));
+  } catch (e) {
+  }
+}
+function had() {
+  var o = {};
+  P.media.forEach(function(m) {
+    if (m.path) o[m.path] = 1;
+  });
+  return o;
+}
+function credMap(recs) {
+  var o = {};
+  recs.forEach(function(r) {
+    var c = credFromDownload(r);
+    if (c) o[r.path] = c;
+  });
+  return o;
+}
+function importRecs(recs) {
+  if (!recs.length) return;
+  var cm = credMap(recs);
+  importPaths(recs.map(function(r) {
+    return r.path;
+  }), function(m) {
+    var c = cm[m.path];
+    if (c) {
+      m.cred = c;
+      m.src = c.name;
+      if (m.r === "wn") m.r = "free";
+    }
+  });
+}
+function mbDownloads() {
+  if (!HOST) return;
+  dlg$2("ダウンロードした素材", '<p class="mu">読み込んでいます…</p>', btn("閉じる", "dlgNo", "", "sec"));
+  HOST.mbDownloads().then(function(L) {
+    var have = had();
+    DL$1 = (L || []).filter(function(r) {
+      return r && r.state === "done" && r.path;
+    }).sort(function(a, b) {
+      return b.at - a.at;
+    }).slice(0, 200);
+    dlg$2("ダウンロードした素材", DL$1.length ? '<div class="odl">' + DL$1.map(function(r, i) {
+      var c = credFromDownload(r);
+      return '<div class="odr"><div class="odn"><b title="' + h(r.path) + '">' + h(r.name) + '</b><span class="mu">' + h((c ? c.name : "") + "・" + ymd(r.at)) + "</span></div>" + (have[r.path] ? '<span class="mu">読み込み済み</span>' : btn("読み込む", "mbImp", String(i), "sec")) + "</div>";
+    }).join("") + "</div>" : '<p class="mu">ダウンロードした素材がありません</p>', btn("Media Browser を開く", "mbSites", "", "sec") + btn("閉じる", "dlgNo", "", "pri"));
+  }).catch(function(e) {
+    dlg$2("ダウンロードした素材", '<p class="t-er">' + h(String(e)) + "</p>", btn("閉じる", "dlgNo", "", "pri"));
+  });
+}
+function mbImp(i) {
+  var r = DL$1[+i];
+  if (!r) return;
+  close$2();
+  importRecs([r]);
+}
+var busy = false;
+function mbPoll() {
+  if (!HOST || !HOST.mbDownloads || !S.mbSince || busy) return;
+  busy = true;
+  HOST.mbDownloads().then(function(L) {
+    var s = seen(), have = had(), now2 = Date.now();
+    var fresh = (L || []).filter(function(r) {
+      return r && r.state === "done" && r.path && r.at >= S.mbSince && !s[r.id] && !have[r.path];
+    });
+    if (!fresh.length) return;
+    fresh.forEach(function(r) {
+      s[r.id] = now2;
+    });
+    Object.keys(s).forEach(function(k) {
+      if (now2 - s[k] > 30 * 864e5) delete s[k];
+    });
+    setSeen(s);
+    toast("Media Browser でダウンロードした素材を読み込みます");
+    importRecs(fresh);
+  }).catch(function() {
+  }).then(function() {
+    busy = false;
+  });
+}
+function initMediaLink() {
+  if (!HOST || !HOST.mbDownloads) return;
+  window.addEventListener("focus", mbPoll);
+  setInterval(function() {
+    if (!document.hidden) mbPoll();
+  }, 5e3);
+}
+var PICK$1 = null;
+function credPick(mid) {
+  if (!M(mid)) return;
+  PICK$1 = { mid, flat: [] };
+  dlg$2("素材の元を選ぶ", '<p class="mu">読み込んでいます…</p>', btn("閉じる", "dlgNo", "", "sec"));
+  loadGroups().then(function(g2) {
+    var flat = [];
+    var body = g2.map(function(x) {
+      return (g2.length > 1 ? '<div class="mu" style="margin:10px 0 4px">' + h(x.label) + "</div>" : "") + (x.sites.length ? '<div class="odl" style="margin-bottom:6px">' + x.sites.map(function(s) {
+        var i = flat.push({ s, sc: x.sc, l: x.latest[s.id] }) - 1;
+        return '<div class="odr"><div class="odn"><b>' + h(s.name) + '</b><span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(s.credit || s.url) + "</span></div>" + btn("選ぶ", "credSet", String(i), "sec") + "</div>";
+      }).join("") + "</div>" : '<p class="mu">素材サイトがありません</p>');
+    }).join("");
+    PICK$1.flat = flat;
+    dlg$2("素材の元を選ぶ", body, '<a class="b sec" href="' + h(mediaUrl$1()) + '" target="_blank" rel="noopener">Media Browser を開く</a>' + btn("閉じる", "dlgNo", "", "pri"));
+  }).catch(function(e) {
+    dlg$2("素材の元を選ぶ", '<p class="t-er">' + h(e.message) + "</p>", btn("閉じる", "dlgNo", "", "pri"));
+  });
+}
+function credSet(i) {
+  var x = PICK$1 && PICK$1.flat[+i], m = PICK$1 && M(PICK$1.mid);
+  close$2();
+  if (!x || !m) return;
+  var old = cleanCred(m.cred) || {};
+  mark();
+  m.cred = cleanCred({ site: x.s.id, sc: x.sc, name: x.s.name, su: x.s.url, credit: x.s.credit, page: old.page, dl: old.dl, at: old.at || Date.now(), tid: x.l ? x.l.id : "", tat: x.l ? x.l.at : 0 });
+  m.src = x.s.name;
+  if (m.r === "wn") m.r = "free";
+  changed();
+  toast("素材の元を「" + x.s.name + "」にしました");
+}
+function credOff(mid) {
+  var m = M(mid);
+  if (!m || !m.cred) return;
+  mark();
+  delete m.cred;
+  changed();
+}
+function usedMap() {
+  var u = {};
+  P.media.forEach(function(m) {
+    if (isUsed(m)) u[m.id] = 1;
+  });
+  return u;
+}
+function creditCount() {
+  return creditRows(P.media, usedMap()).length;
+}
+function credits() {
+  var rows = creditRows(P.media, usedMap());
+  var txt = creditText(rows);
+  var table2 = rows.length ? '<div class="odl">' + rows.map(function(r) {
+    return '<div class="odr"><div class="odn"><b>' + h(r.credit) + '</b><span class="mu">' + h(r.items.join("、")) + '</span></div><span class="mu" style="white-space:nowrap">' + (r.tat ? "規約の写し " + h(ymd(r.tat)) : "規約の写しなし") + "</span></div>";
+  }).join("") + '</div><label class="mu" for="crTxt" style="display:block;margin:4px 0">説明欄に貼る文</label><textarea id="crTxt" class="inp" readonly style="width:100%;height:120px;resize:vertical;margin-bottom:14px">' + h(txt) + "</textarea>" : '<p class="mu">素材の元が記録された素材を、タイムラインで使っていません</p>';
+  dlg$2("クレジット一覧", table2, (rows.length ? btn("文をコピー", "creditCopy", "", "sec") + btn("CSV を保存", "creditCsv", "", "sec") : "") + btn("閉じる", "dlgNo", "", "pri"), 600);
+}
+function creditCopy() {
+  var t = creditText(creditRows(P.media, usedMap()));
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function() {
+    toast("クレジットをコピーしました");
+  }, function() {
+    var a = document.getElementById("crTxt");
+    if (a) {
+      a.select();
+      document.execCommand("copy");
+      toast("クレジットをコピーしました");
+    }
+  });
+}
+function creditSave() {
+  var csv = creditCsv(creditRows(P.media, usedMap())), name = ((P.name || "プロジェクト") + "_クレジット.csv").replace(/[\\/:*?"<>|]/g, "_");
+  if (HOST) {
+    HOST.saveFile(name.replace(/\.csv$/, ""), "csv", new Blob([csv], { type: "text/csv" })).then(function(ok2) {
+      if (ok2) toast("CSV を保存しました");
+    }).catch(function(e) {
+      toast(String(e));
+    });
+    return;
+  }
+  var u = URL.createObjectURL(new Blob([csv], { type: "text/csv" })), a = document.createElement("a");
+  a.href = u;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function() {
+    URL.revokeObjectURL(u);
+  }, 1e3);
 }
 function charCenters(c, W2, H) {
   var cv = document.createElement("canvas");
@@ -11679,11 +12057,11 @@ function analyzeMedia(m) {
   });
 }
 function gather() {
-  var ms2 = [], seen = {};
+  var ms2 = [], seen2 = {};
   audioClips().forEach(function(c) {
     var m = M(c.m);
-    if (!seen[m.id]) {
-      seen[m.id] = 1;
+    if (!seen2[m.id]) {
+      seen2[m.id] = 1;
       ms2.push(m);
     }
   });
@@ -12049,11 +12427,11 @@ var AM;
 function supported(list2) {
   if (HOST) return list2;
   if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return [];
-  var seen = {}, o = [];
+  var seen2 = {}, o = [];
   list2.forEach(function(x) {
     try {
-      if (!seen[x[0]] && MediaRecorder.isTypeSupported(x[1])) {
-        seen[x[0]] = 1;
+      if (!seen2[x[0]] && MediaRecorder.isTypeSupported(x[1])) {
+        seen2[x[0]] = 1;
         o.push(x);
       }
     } catch (e) {
@@ -13072,13 +13450,13 @@ function init$y() {
         return '<option value="' + b.id + '"' + (m.bin === b.id ? " selected" : "") + ">" + h(b.name) + "</option>";
       }).join("") + "</select>") + (m.size ? kv("サイズ", mb(m.size)) : "") + (m.px !== -1 || m.file ? kv("プロキシ", px) : "") + "</div>" + ph("権利情報", r ? '<span style="font-weight:400">' + stl(r[0], r[1]) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + kv("状態", '<select class="inp" aria-label="権利の状態" data-in="rights" style="height:26px;width:100%">' + [["ok", "許可済み"], ["wn", "要確認"], ["free", "フリー素材"], ["own", "自社収録"]].map(function(o) {
         return '<option value="' + o[0] + '"' + (m.r === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
-      }).join("") + "</select>") + kv("権利者", h(m.ho)) + kv("出典", h(m.src)) + kv("許諾", h(m.pm)) + kv("期限", h(m.ex)) + "</div>" + ph("関連") + '<div style="padding:6px 0">' + kv("台本行", h(m.line)) + kv("タイムライン", h(tlText(m))) + "</div></div>";
+      }).join("") + "</select>") + kv("権利者", h(m.ho)) + kv("出典", h(m.src)) + kv("許諾", h(m.pm)) + kv("期限", h(m.ex)) + "</div>" + ph("素材の元", m.cred ? '<span style="font-weight:400" class="mu">' + h(m.cred.name) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + (m.cred ? kv("素材サイト", m.cred.su ? '<a href="' + h(m.cred.su) + '" target="_blank" rel="noopener">' + h(m.cred.name) + "</a>" : h(m.cred.name)) + (m.cred.page ? kv("ページ", '<a href="' + h(m.cred.page) + '" target="_blank" rel="noopener" title="' + h(m.cred.page) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">' + h(m.cred.page) + "</a>") : "") + kv("クレジット", h(m.cred.credit || "—")) + kv("取得", m.cred.at ? h(ymd(m.cred.at)) : "—") + kv("規約の写し", m.cred.tat ? h(ymd(m.cred.tat)) : "—") : "") + '<div class="row" style="gap:8px;padding:6px 12px">' + btn(m.cred ? "変更…" : "素材サイトを選ぶ…", "credPick", m.id) + (m.cred ? btn("解除", "credOff", m.id) : "") + "</div></div>" + ph("関連") + '<div style="padding:6px 0">' + kv("台本行", h(m.line)) + kv("タイムライン", h(tlText(m))) + "</div></div>";
     }
     return '<div class="pn l" style="width:240px">' + ph("ビン") + '<div class="scroll">' + bins$1 + '</div></div><div class="pc" data-drop><div class="row" style="height:50px;flex:none;gap:10px;padding:0 12px;border-bottom:1px solid var(--dv)"><input class="inp" type="search" placeholder="素材を検索" aria-label="素材を検索" value="' + h(S.mq) + '" data-in="mq" style="width:150px"><select class="inp" aria-label="種別で絞り込み" data-in="mtype">' + [["", "すべての種別"], ["映像", "映像"], ["音声", "音声"], ["テイク", "テイク"], ["画像", "画像"], ["台本", "台本"]].map(function(o) {
       return '<option value="' + o[0] + '"' + (S.mtype === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
     }).join("") + '</select><select class="inp" aria-label="並び順" data-in="msort">' + [["name", "名前順"], ["len", "長い順"], ["code", "記号順"]].map(function(o) {
       return '<option value="' + o[0] + '"' + (S.msort === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
-    }).join("") + '</select><span class="grow"></span><span class="seg">' + btn("リスト", "mview", "list", S.mview === "list" ? "on" : "") + btn("サムネイル", "mview", "thumb", S.mview === "thumb" ? "on" : "") + "</span>" + btn("＋ 読み込み", "imp") + "</div>" + body + '<div class="row" style="height:44px;flex:none;gap:12px;padding:0 16px;border-top:1px solid var(--dv);background:var(--bg2)">' + foot + '</div></div><div class="pn r" style="width:320px">' + (right || ph("素材の詳細")) + "</div>";
+    }).join("") + '</select><span class="grow"></span><span class="seg">' + btn("リスト", "mview", "list", S.mview === "list" ? "on" : "") + btn("サムネイル", "mview", "thumb", S.mview === "thumb" ? "on" : "") + "</span>" + btn("素材サイト", "mbSites") + (HOST ? btn("ダウンロードした素材", "mbDl") : "") + btn("＋ 読み込み", "imp") + "</div>" + body + '<div class="row" style="height:44px;flex:none;gap:12px;padding:0 16px;border-top:1px solid var(--dv);background:var(--bg2)">' + foot + '</div></div><div class="pn r" style="width:320px">' + (right || ph("素材の詳細")) + "</div>";
   };
 }
 function lufsOf(label) {
@@ -13104,6 +13482,8 @@ function checks() {
   o.push(wn.length ? ["wn", "権利情報", "要確認の素材 " + wn.length + "件（" + wn.map(function(m) {
     return m.n;
   }).join("、") + "）", "確認する", "chk"] : ["ok", "権利情報", "要確認の素材はありません"]);
+  var cn = creditCount();
+  if (cn) o.push(["ok", "クレジット", "素材サイト " + cn + "件", "クレジット一覧", "credits"]);
   var smp = P.clips.filter(function(c) {
     var m = c.m && M(c.m);
     return m && !m.url;
@@ -16812,6 +17192,33 @@ function init$q() {
     teamPick: function() {
       teamPick();
     },
+    mbSites: function() {
+      mbSites();
+    },
+    mbDl: function() {
+      mbDownloads();
+    },
+    mbImp: function(v) {
+      mbImp(v);
+    },
+    credPick: function(v) {
+      credPick(v);
+    },
+    credSet: function(v) {
+      credSet(v);
+    },
+    credOff: function(v) {
+      credOff(v);
+    },
+    credits: function() {
+      credits();
+    },
+    creditCopy: function() {
+      creditCopy();
+    },
+    creditCsv: function() {
+      creditSave();
+    },
     teamGet: function(v) {
       teamGet(v);
     },
@@ -16937,7 +17344,7 @@ function init$q() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.38.1（ブラウザ版）"], ["更新日時", "2026/12/12 11:57"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.38.1（ブラウザ版）"], ["更新日時", "2026/12/12 14:42"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -19693,7 +20100,7 @@ function adopt(id) {
 }
 function narrationTrack(a, b) {
   var arm = T(armTrack());
-  if (arm && !arm.lock && !busy$1(P, arm.id, a, b)) return arm.id;
+  if (arm && !arm.lock && !busy$2(P, arm.id, a, b)) return arm.id;
   var L = P.tracks.filter(function(t) {
     return t.kind === "a" && !t.lock;
   });
@@ -19701,7 +20108,7 @@ function narrationTrack(a, b) {
     return /^(NA|ナレーション)/.test(t.name || "");
   });
   var free = na.concat(L).filter(function(t) {
-    return !busy$1(P, t.id, a, b);
+    return !busy$2(P, t.id, a, b);
   })[0];
   return free ? free.id : addTrack("a").id;
 }
@@ -21300,7 +21707,7 @@ function queueJobs(m, force) {
     toast(String(e));
   });
 }
-function importPaths(paths) {
+function importPaths(paths, each) {
   if (!paths || !paths.length) return;
   var have = {};
   P.media.forEach(function(m) {
@@ -21362,6 +21769,7 @@ function importPaths(paths) {
         m.outP = m.d;
         if (!i.hasAudio) m.noAudio = 1;
       }
+      if (each) each(m);
       m.url = mediaUrl(m);
       P.media.push(m);
       added.push(m);
@@ -27076,7 +27484,7 @@ function onUp$2() {
     return;
   }
   if (d.k === "lane") {
-    var had = !!atl().sel;
+    var had2 = !!atl().sel;
     atl().sel = null;
     atl().gainPop = false;
     var same = d.id ? S.sel.length === 1 && S.sel[0] === d.id : !S.sel.length;
@@ -27087,7 +27495,7 @@ function onUp$2() {
       S.audRt = "tr";
     } else S.sel = [];
     setProg(d.at);
-    if (had || !same || S.mxSel !== d.tid) draw();
+    if (had2 || !same || S.mxSel !== d.tid) draw();
   }
 }
 function onWheel$1(e) {
@@ -30256,4 +30664,5 @@ init$o(function() {
   draw();
 });
 init$5();
+initMediaLink();
 </script>

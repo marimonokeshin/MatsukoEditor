@@ -8,6 +8,7 @@ import { A, btn, h, ibtn, mb, mmss, ph, playBtn, sel, tc } from '../util';
 import { E, audible } from '../engine';
 import { AM, VM, X, defFile, num, presetX, supported, xBits, xFmt } from '../exporter';
 import { R } from './media';
+import { creditCount } from '../mediaLink';
 import { xRange } from './edit';
 import { toast } from '../menus';
 import { HOST } from '../desktop';
@@ -23,6 +24,7 @@ export function checks(){var o=[],d=progDur(),used={};P.clips.forEach(function(c
   if(S.x&&S.x.range==='イン点〜アウト点'){var rr=xRange();o.push(P.pin!=null||P.pout!=null?['ok','範囲',tc(rr[0])+' 〜 '+tc(rr[1])+'（'+mmss(rr[1]-rr[0])+'）']:['wn','範囲','イン点・アウト点が設定されていません。編集ページで I・O キーを押して設定してください']);}
   var wn=Object.keys(used).map(M).filter(function(m){return m&&m.r==='wn';});
   o.push(wn.length?['wn','権利情報','要確認の素材 '+wn.length+'件（'+wn.map(function(m){return m.n;}).join('、')+'）','確認する','chk']:['ok','権利情報','要確認の素材はありません']);
+  var cn=creditCount();if(cn)o.push(['ok','クレジット','素材サイト '+cn+'件','クレジット一覧','credits']);
   var smp=P.clips.filter(function(c){var m=c.m&&M(c.m);return m&&!m.url;}).length;
   o.push(smp?['wn','サンプル素材','サンプルクリップ '+smp+'件は、映像は色の画面、音声は無音で書き出されます']:['ok','素材ファイル','すべて読み込んだファイルを使います']);
   var hid=P.tracks.filter(function(t){return t.kind==='v'?t.hide&&P.clips.some(function(c){return c.tr===t.id;}):!audible(t)&&P.clips.some(function(c){return c.tr===t.id;});});

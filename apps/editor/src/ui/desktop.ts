@@ -55,7 +55,7 @@ export function queueJobs(m,force){if(!HOST||!m.file||m.missing||!m.path||!HOST.
   if(!r.thumb&&!r.peaks&&!r.proxy)return;JOBS[m.id]=JOBS[m.id]||{};['thumb','peaks','proxy'].forEach(function(k){if(r[k])JOBS[m.id][k]=0;});
   HOST.media.process([r]).catch(function(e){delete JOBS[m.id];toast(String(e));});}
 /* ファイルのパスから読み込む（ダイアログ・ドロップ） */
-export function importPaths(paths){if(!paths||!paths.length)return;var have={};P.media.forEach(function(m){if(m.path)have[m.path]=m;});
+export function importPaths(paths,each){if(!paths||!paths.length)return;var have={};P.media.forEach(function(m){if(m.path)have[m.path]=m;});
   var dup=paths.filter(function(p){return have[p];});paths=paths.filter(function(p){return !have[p];});
   if(!paths.length){S.media=have[dup[0]].id;draw();return toast('すでに読み込んである素材です');}
   IMP.total+=paths.length;IMP.cur=paths[0].split(/[\\/]/).pop();draw();
@@ -64,7 +64,7 @@ export function importPaths(paths){if(!paths||!paths.length)return;var have={};P
       var m={id:uid('m'),n:x.file.replace(/\.[^.]+$/,''),k:k,d:k==='画像'?0:i.duration,c:nextCode(k),r:'wn',sr:'—',f:x.file,path:x.path,size:x.size,res:i.res,np:i.needsProxy?1:0,pl:i.playable?1:0,px:i.needsProxy?0:-1,
         ho:'—',src:'読み込んだファイル',pm:'未入力',ex:'—',line:'—',rate:'未確認',file:1,col:['#3a4a5a','#2a3644'],added:hm()};
       if(k==='映像'){m.inP=0;m.outP=m.d;if(!i.hasAudio)m.noAudio=1;}
-      m.url=mediaUrl(m);P.media.push(m);added.push(m);});
+      if(each)each(m);m.url=mediaUrl(m);P.media.push(m);added.push(m);});
     IMP.total=IMP.done=0;
     if(bad.length)toast(bad.length+'件は読み込めませんでした：'+bad.slice(0,2).join('、'));
     if(added.length){S.media=added[0].id;S.bin='all';if(!bad.length)toast(added.length+'件を読み込みました。サムネイルと波形はバックグラウンドで作成します');saveP();draw();added.forEach(function(m){queueJobs(m);});}else draw();
