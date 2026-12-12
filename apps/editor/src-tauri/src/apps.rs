@@ -356,8 +356,7 @@ fn open_media(app: &AppHandle) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     let b = b
         .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(16.0, 15.0));
+        .hidden_title(true);
     #[cfg(not(target_os = "macos"))]
     let b = b.decorations(false);
     let b = match icon(Kind::Media) {
