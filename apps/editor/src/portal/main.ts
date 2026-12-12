@@ -3,16 +3,19 @@
 // 形は Creative Cloud 風（docs/mockups/suite-design/portal.html）。アプリはデスクトップ版と Web 版に分ける
 import '@fontsource-variable/noto-sans-jp';
 import './portal.css';
+// ログイン・アカウントの見た目は Web 版と同じ（web.css）
+import './web.css';
 // タイトルバーと上の帯を一体にする
 import '../titlebar.js';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { scenarioProjects, type Recent } from './recent';
-import { h, when, thumb, ICON, logo } from './view';
+import { h, when, thumb, ICON, logo, deskCode } from './view';
+import { provBtns, provName, type Prov } from './welcome';
 
 export { h, when, thumb };
 
-type Page = 'home' | 'apps' | 'projects' | 'update';
+type Page = 'home' | 'apps' | 'projects' | 'update' | 'account';
 interface Avail { version: string; notes?: string | null; date?: string | null }
 const st = {
   page: 'home' as Page,
@@ -22,7 +25,136 @@ const st = {
   upd: { enabled: false, state: 'idle' as 'idle' | 'checking' | 'none' | 'found' | 'error' | 'installing', found: null as Avail | null, err: '', p: 0, ask: false },
   recent: [] as Recent[],
   cloud: null as CloudList | null,
+  /* Yahibo アカウント：ログインはブラウザーでして、受け渡しのコードで受け取る（サイトの /api/desk） */
+  srv: 'checking' as 'checking' | 'none' | 'ok',
+  cfg: {} as { ok?: boolean; clientId?: string; googleId?: string },
+  dlg: '' as '' | 'login' | 'wait',
+  code: '',
+  prov: '' as Prov | '',
+  err: '',
+  msg: '',
+  um: false,
+  busy: false,
+  acct: null as Account | null,
 };
+
+/* ---- Yahibo アカウント ---- */
+const SITE = 'https://yahibostudio.pages.dev/';
+const API = SITE + 'api/';
+const AKEY = 'yahibo.acct';
+interface Id { pid: string; tok: string; name?: string; email?: string; prov?: string }
+interface Account { pid: string; name: string; email: string; idents: { prov: string; email: string }[]; cloud: Record<string, { email: string }> }
+const CLOUD_NAME: Record<string, string> = { onedrive: 'OneDrive', gdrive: 'Google ドライブ', dropbox: 'Dropbox' };
+function me(): Id | null {
+  try { const v = JSON.parse(localStorage.getItem(AKEY) || 'null') as Id | null; return v && v.pid && v.tok ? v : null; } catch { return null; }
+}
+function setMe(v: Id | null): void { try { if (v) localStorage.setItem(AKEY, JSON.stringify(v)); else localStorage.removeItem(AKEY); } catch { /* 保存できない */ } }
+async function api<T>(path: string, body?: unknown): Promise<T> {
+  const id = me();
+  const hd: Record<string, string> = id ? { 'x-pid': id.pid, 'x-tok': id.tok } : {};
+  if (body) hd['content-type'] = 'application/json';
+  const r = await fetch(API + path, { method: body ? 'POST' : 'GET', headers: hd, cache: 'no-store', body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error((j as { error?: string }).error || 'HTTP ' + r.status), { status: r.status });
+  return j as T;
+}
+function rnd(n: number): string {
+  const c = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(n);
+  crypto.getRandomValues(a);
+  let x = '';
+  for (let i = 0; i < n; i++) x += c[a[i] % c.length];
+  return x;
+}
+const provs = (): Prov[] => (st.srv === 'ok' ? ([st.cfg.clientId ? 'ms' : '', st.cfg.googleId ? 'google' : ''].filter(Boolean) as Prov[]) : []);
+const openSite = (path: string) => invoke('app_open_web', { url: SITE + path }).catch((x) => alert(String(x)));
+
+/* ブラウザーでログインしてもらい、受け渡しのコードでログインを受け取るまで待つ（10 分まで） */
+let POLL = 0;
+function desktopLogin(p: Prov): void {
+  st.code = rnd(40); st.prov = p; st.dlg = 'wait'; st.err = ''; render();
+  openSite('app/?desk=' + st.code + '&prov=' + p);
+  const code = st.code, end = Date.now() + 600000;
+  clearTimeout(POLL);
+  const tick = () => {
+    if (st.dlg !== 'wait' || st.code !== code) return;
+    if (Date.now() > end) { st.dlg = 'login'; st.err = '時間が過ぎました。もう一度ログインしてください'; render(); return; }
+    api<{ wait?: boolean; pid?: string; tok?: string; name?: string; email?: string; prov?: string }>('desk?c=' + code).then((j) => {
+      if (st.dlg !== 'wait' || st.code !== code) return;
+      if (j.wait || !j.pid || !j.tok) { POLL = window.setTimeout(tick, 2000); return; }
+      setMe({ pid: j.pid, tok: j.tok, name: j.name, email: j.email, prov: j.prov });
+      st.dlg = ''; st.code = ''; render(); loadAcct();
+    }, (x: Error) => {
+      if (st.dlg !== 'wait' || st.code !== code) return;
+      if ((x as Error & { status?: number }).status === 410) { st.dlg = 'login'; st.err = x.message; render(); return; }
+      POLL = window.setTimeout(tick, 4000);
+    });
+  };
+  POLL = window.setTimeout(tick, 2000);
+}
+async function loadAcct(): Promise<void> {
+  if (!me() || st.srv !== 'ok') return;
+  try { setAcct((await api<{ account: Account }>('account')).account); } catch (x) {
+    /* ほかの端末でログアウトした・ログインが消えた */
+    if ((x as Error & { status?: number }).status === 401) { setMe(null); st.acct = null; if (st.page === 'account') st.page = 'home'; } else st.msg = (x as Error).message;
+  }
+  render();
+}
+function setAcct(a: Account): void {
+  st.acct = a;
+  const id = me();
+  if (id && (a.name !== id.name || a.email !== id.email)) setMe({ ...id, name: a.name || id.name, email: a.email || id.email });
+}
+
+function account(): string {
+  const id = me();
+  if (id) {
+    const nm = id.name || id.email || 'アカウント';
+    return '<span class="umw"><button class="uav" data-a="umenu" title="' + h(nm) + '" aria-label="アカウント：' + h(nm) + '" aria-haspopup="menu" aria-expanded="' + (st.um ? 'true' : 'false') + '">' + h(nm.slice(0, 1).toUpperCase()) + '</button>' +
+      (st.um ? '<div class="um" role="menu"><div class="um-hd"><span class="uav big" aria-hidden="true">' + h(nm.slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(nm) + '</b><span>' + h(id.email || '') + '</span></div></div>' +
+        '<button role="menuitem" data-go="account">アカウント</button><button role="menuitem" data-a="logout">ログアウト</button></div>' : '') + '</span>';
+  }
+  if (!provs().length) return '';
+  return '<button class="b" data-a="login">ログイン</button>';
+}
+
+function accountPage(): string {
+  const id = me();
+  if (!id) return '<h1>アカウント</h1><div class="empty">ログインしていません</div>';
+  const a = st.acct;
+  if (!a) return '<h1>アカウント</h1><div class="empty">' + (st.msg ? h(st.msg) : '読み込み中…') + '</div>';
+  const has = (p: string) => a.idents.some((i) => i.prov === p);
+  const ids = a.idents.map((i) => '<div class="arow"><b>' + h(provName(i.prov)) + '</b><span class="grow mu">' + h(i.email) + '</span>' +
+    (a.idents.some((x) => x.prov !== i.prov) ? '<button class="b" data-a="unlink" data-v="' + h(i.prov) + '">解除</button>' : '') + '</div>').join('');
+  const add = provs().filter((p) => !has(p));
+  const cl = Object.keys(a.cloud || {}).filter((k) => CLOUD_NAME[k]);
+  return '<h1>アカウント</h1>' + (st.msg ? '<p class="amsg" role="status">' + h(st.msg) + '</p>' : '') +
+    '<div class="sec"><h2>Yahibo アカウント</h2></div><form class="acard" data-f="name"><label class="fl">表示名<input id="an" required maxlength="80" value="' + h(a.name || id.name || '') + '"></label>' +
+    '<div class="arow"><span class="grow mu">' + h(a.email) + '</span><button class="b pri"' + (st.busy ? ' disabled' : '') + '>保存</button></div></form>' +
+    '<div class="sec"><h2>ログインの方法</h2></div><div class="acard">' + ids + (add.length ? '<div class="aadd">' + provBtns(add, 'link', ' を追加') + '</div>' : '') + '</div>' +
+    '<div class="sec"><h2>クラウド</h2></div><div class="acard">' + (cl.length ? cl.map((k) => '<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + h(a.cloud[k].email || '') + '</span><button class="b" data-a="uncloud" data-v="' + k + '">解除</button></div>').join('') : '<div class="mu">まだありません</div>') + '</div>' +
+    '<div class="sec"><span class="acts"><button class="b" data-a="logout">ログアウト</button></span></div>';
+}
+
+/* ログインの画面（Web 版の web.ts と同じ形） */
+function loginDlg(): string {
+  if (!st.dlg) return '';
+  const card = (inner: string) => '<div class="ov lgn-ov"><div class="lgn" role="dialog" aria-modal="true" aria-labelledby="dlgT">' +
+    '<button type="button" class="lgn-x" data-a="lcancel" title="閉じる" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
+    '<div class="lgn-hd">' + logo('lgn-lg') + '<span>Yahibo Studio</span></div>' + inner + '</div></div>';
+  if (st.dlg === 'wait') {
+    return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub" role="status">ブラウザーでログインしています…</p>' +
+      '<div class="lgn-code"><span>確認コード</span><b>' + h(deskCode(st.code)) + '</b></div>' +
+      '<p class="er" role="alert">' + h(st.err) + '</p>' +
+      '<button type="button" class="b lgn-go" data-a="reopen">ブラウザーをもう一度開く</button>' +
+      '<div class="lgn-ft"><button type="button" class="lk" data-a="lcancel">キャンセル</button></div>');
+  }
+  const ps = provs();
+  return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub">Yahibo アカウントでログイン</p>' +
+    '<div class="lgn-or"><span>アカウントを選ぶ</span></div>' +
+    '<div class="lgn-btns">' + (ps.length ? provBtns(ps, 'auth', ' でログイン') : '<div class="empty">' + (st.srv === 'checking' ? '読み込み中…' : 'サーバーにつながりません') + '</div>') + '</div>' +
+    '<p class="er" role="alert">' + h(st.err) + '</p>' +
+    '<div class="lgn-ft"><button type="button" class="lk" data-a="help">ログインのヘルプ</button>　<button type="button" class="lk" data-a="signup">アカウントを作成</button></div>');
+}
 
 /** クラウドの同期フォルダーのプロジェクトファイル（src-tauri/src/cloud.rs の cloud_projects） */
 interface CloudProject { name: string; path: string; mt: number | null; size: number; locked_by: { user: string; host: string } | null; conflicts: number }
@@ -37,8 +169,8 @@ const DESK: App[] = [
 ];
 /** Web 版（ブラウザーで開くもの。アドレスは src-tauri/src/apps.rs の WEB_APPS と同じ） */
 const WEB: App[] = [
-  { id: 'editor-web', name: 'Matsuko Editor', sub: '動画編集（Web 版）', mark: 'M', cls: 'me', url: 'https://matsuko-editor.pages.dev/' },
-  { id: 'scenario-web', name: 'Scenario Writer', sub: 'チームで共有（Web 版）', mark: 'S', cls: 'sw', url: 'https://yahibo-scenario-writer.pages.dev/' },
+  { id: 'editor-web', name: 'Matsuko Editor', sub: '動画編集（Web 版）', mark: 'M', cls: 'me', url: 'https://yahibostudio.pages.dev/editor/' },
+  { id: 'scenario-web', name: 'Scenario Writer', sub: 'チームで共有（Web 版）', mark: 'S', cls: 'sw', url: 'https://yahibostudio.pages.dev/scenario/' },
 ];
 
 const hit = (s: string) => !st.q || s.toLowerCase().includes(st.q.toLowerCase());
@@ -146,13 +278,13 @@ function render(): void {
   const had = document.activeElement?.id === 'q';
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + t +
     (id === 'update' && found() ? '<span class="n" aria-label="新しい版があります">1</span>' : '') + '</button>';
-  const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'projects' ? projects() : update();
+  const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'projects' ? projects() : st.page === 'account' ? accountPage() : update();
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + 'Yahibo Studio Portal</div><label class="srch">' + ICON.search +
-    '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver">版 ' + h(st.ver) + '</div></header>' +
-    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + nav('update', '更新') +
+    '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc"><span>版 ' + h(st.ver) + '</span>' + account() + '</div></header>' +
+    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + nav('update', '更新') + (me() ? nav('account', 'アカウント') : '') +
     '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +
-    '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask();
+    '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask() + loginDlg();
   (window as unknown as { MTB?: { init(e: Element | null): void } }).MTB?.init(app.querySelector('header.top'));
   if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
@@ -179,6 +311,8 @@ function loadRecent(): void {
 
 document.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
+  /* アカウントのメニューは、外を押したら閉じる */
+  if (st.um && !t.closest('.um') && !t.closest('[data-a="umenu"]')) { st.um = false; render(); if (!t.closest('[data-go],[data-a]')) return; }
   const o = t.closest('[data-open]') as HTMLElement | null;
   if (o) { invoke('app_open', { name: o.dataset.open }).catch((x) => alert(String(x))); return; }
   const w = t.closest('[data-web]') as HTMLElement | null;
@@ -186,7 +320,7 @@ document.addEventListener('click', (e) => {
   const f = t.closest('[data-only]') as HTMLElement | null;
   if (f) { st.only = (f.dataset.only || '') as typeof st.only; render(); return; }
   const g = t.closest('[data-go]') as HTMLElement | null;
-  if (g) { st.page = g.dataset.go as Page; render(); return; }
+  if (g) { st.page = g.dataset.go as Page; st.um = false; st.msg = ''; render(); if (st.page === 'account') loadAcct(); return; }
   const k = t.closest('[data-pkg]') as HTMLElement | null;
   if (k) {
     const x = st.cloud?.projects[+(k.dataset.pkg || 0)];
@@ -201,7 +335,27 @@ document.addEventListener('click', (e) => {
     else invoke('app_open', { name: 'scenario' }).catch((y) => alert(String(y)));
     return;
   }
-  const a = (t.closest('[data-a]') as HTMLElement | null)?.dataset.a;
+  const ab = t.closest('[data-a]') as HTMLElement | null;
+  const a = ab?.dataset.a, v = ab?.dataset.v || '';
+  if (a === 'umenu') { st.um = !st.um; render(); return; }
+  if (a === 'login') { st.dlg = 'login'; st.err = ''; render(); return; }
+  if (a === 'lcancel') { st.dlg = ''; st.code = ''; clearTimeout(POLL); render(); return; }
+  if (a === 'auth') { desktopLogin(v as Prov); return; }
+  if (a === 'reopen') { if (st.code) openSite('app/?desk=' + st.code + '&prov=' + st.prov); return; }
+  if (a === 'help') { openSite('guide/portal/#login'); return; }
+  if (a === 'signup') { const p = provs()[0]; if (p) desktopLogin(p); return; }
+  if (a === 'link') { openSite('app/?acct=1'); return; }
+  if (a === 'unlink' || a === 'uncloud') {
+    st.msg = '';
+    const p = a === 'unlink' ? api<{ account: Account }>('account/unlink', { prov: v }) : api<{ account: Account }>('account', { cloud: { [v]: null } });
+    p.then((j) => { setAcct(j.account); render(); }, (x: Error) => { st.msg = x.message; render(); });
+    return;
+  }
+  if (a === 'logout') {
+    st.um = false;
+    api('logout', {}).catch(() => null).then(() => { setMe(null); st.acct = null; if (st.page === 'account') st.page = 'home'; render(); });
+    return;
+  }
   if (a === 'check') check();
   else if (a === 'install') { st.upd.ask = true; render(); (document.querySelector('[data-a="go"]') as HTMLElement | null)?.focus(); }
   else if (a === 'cancel') { st.upd.ask = false; render(); }
@@ -210,11 +364,25 @@ document.addEventListener('click', (e) => {
     invoke('update_install').catch((x) => { st.upd.state = 'error'; st.upd.err = String(x); render(); });
   }
 });
+document.addEventListener('submit', (e) => {
+  const f = (e.target as HTMLElement).closest('form[data-f="name"]');
+  if (!f) return;
+  e.preventDefault();
+  const name = (document.getElementById('an') as HTMLInputElement).value.trim();
+  if (!name) return;
+  st.busy = true; st.msg = ''; render();
+  api<{ account: Account }>('account', { name }).then((j) => { setAcct(j.account); st.busy = false; st.msg = '保存しました'; render(); }, (x: Error) => { st.busy = false; st.msg = x.message; render(); });
+});
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   if (t.id === 'q') { st.q = t.value; render(); }
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.upd.ask) { st.upd.ask = false; render(); } });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (st.upd.ask) { st.upd.ask = false; render(); }
+  else if (st.um) { st.um = false; render(); }
+  else if (st.dlg) { st.dlg = ''; st.code = ''; clearTimeout(POLL); render(); }
+});
 
 listen<{ p: number; done?: boolean }>('update-progress', (e) => { if (st.upd.state === 'installing') { st.upd.p = e.payload.p; render(); } }).catch(() => {});
 /* ほかの窓（Scenario Writer）が保存したら、一覧を取り直す */
@@ -224,4 +392,5 @@ addEventListener('focus', () => { loadRecent(); loadCloud(); });
 Promise.all([invoke<{ enabled: boolean; current: string }>('update_info').catch(() => null)]).then(([info]) => {
   if (info) { st.ver = info.current; st.upd.enabled = info.enabled; }
   render(); loadRecent(); loadCloud(); check();
+  fetch(API + 'ping', { cache: 'no-store' }).then((r) => r.json().then((j) => { st.cfg = j; st.srv = r.ok && j.ok ? 'ok' : 'none'; }), () => { st.srv = 'none'; }).then(() => { render(); loadAcct(); });
 });

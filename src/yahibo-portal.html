@@ -234,6 +234,8 @@ button.who{border:0;background:none;cursor:pointer;font:inherit;color:inherit;pa
 .lgn .er:empty{display:none}
 .lgn-ft{margin-top:10px;font-size:13px}.lgn-ft a,.lgn-ft .lk{color:var(--ac);text-decoration:underline;background:none;border:0;padding:0;font:inherit;cursor:pointer}
 .lgn-who{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--dv);border-radius:12px;background:var(--bg1)}
+.lgn-code{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1px dashed var(--bd);border-radius:12px;margin-top:10px}
+.lgn-code span{color:var(--tx2);font-size:13px}.lgn-code b{font-size:22px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 .lgn-who b{display:block;font-size:14px}.lgn-who span{font-size:12.5px;color:var(--tx2);overflow-wrap:anywhere}
 .lgn-av{flex:none;width:40px;height:40px;border-radius:50%;background:var(--ac);color:#fff!important;display:grid;place-items:center;font-weight:700;font-size:17px!important}
 .lgn-fl{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--tx2);margin-top:6px}
@@ -291,6 +293,10 @@ const ICON = {
   link: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-1 1"/><path d="M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1-1"/></svg>',
   search: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg>'
 };
+function deskCode(c) {
+  const x = c.slice(0, 6).toUpperCase();
+  return x.slice(0, 3) + "-" + x.slice(3);
+}
 function thumbBg(p, fallback) {
   return p.thumb && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.thumb) ? "url(" + p.thumb + ") center/cover no-repeat" : fallback;
 }
@@ -413,6 +419,7 @@ const st = {
   list: [],
   loading: false,
   dlg: "",
+  desk: "",
   ret: "",
   su: null,
   acct: null,
@@ -567,6 +574,11 @@ function dialog() {
     const ps = provs();
     return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub">Yahibo アカウントでログイン</p><div class="lgn-or"><span>アカウントを選ぶ</span></div><div class="lgn-btns">' + (ps.length ? provBtns(ps, "auth", " でログイン") : '<div class="empty">' + (st.srv === "checking" ? "読み込み中…" : "ログインの設定がありません") + "</div>") + '</div><p class="er" role="alert">' + h(st.err) + '</p><div class="lgn-ft"><a href="' + h(GUIDE + "portal/#login") + '" target="_blank" rel="noopener">ログインのヘルプ</a></div>');
   }
+  if (st.dlg === "desk") {
+    const id2 = me(), nm = id2.name || id2.email || "アカウント";
+    if (st.desk === "done") return card('<h2 id="dlgT">ログインしました</h2><p class="lgn-sub">デスクトップ版の Yahibo Studio Portal</p><div class="lgn-who"><span class="lgn-av" aria-hidden="true">' + h(nm.slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(nm) + "</b><span>" + h(id2.email || "") + '</span></div></div><button type="button" class="b pri lgn-go" data-a="cancel">閉じる</button>');
+    return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub">デスクトップ版の Yahibo Studio Portal</p><div class="lgn-who"><span class="lgn-av" aria-hidden="true">' + h(nm.slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(nm) + "</b><span>" + h(id2.email || "") + '</span></div></div><div class="lgn-code"><span>確認コード</span><b>' + h(deskCode(deskGet())) + '</b></div><p class="er" role="alert">' + h(st.err) + '</p><button type="button" class="b pri lgn-go" data-a="desk-ok"' + (st.busy ? " disabled" : "") + '>ログインする</button><div class="lgn-ft"><button type="button" class="lk" data-a="desk-other">別のアカウントでログイン</button>　<button type="button" class="lk" data-a="cancel">キャンセル</button></div>');
+  }
   if (st.dlg === "signup" && st.su) {
     const s = st.su;
     return card('<h2 id="dlgT">アカウントを作成</h2><p class="lgn-sub">Yahibo アカウント</p><div class="lgn-who"><span class="lgn-av" aria-hidden="true">' + h((s.name || s.email || "?").slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(s.name || s.email) + "</b><span>" + h(provName(s.prov)) + "：" + h(s.email) + '</span></div></div><label class="lgn-fl"><span>表示名</span><input id="f1" required maxlength="80" value="' + h(s.name) + '"></label><p class="er" role="alert">' + h(st.err) + '</p><button class="b pri lgn-go"' + (st.busy ? " disabled" : "") + '>作成</button><div class="lgn-ft"><button type="button" class="lk" data-a="cancel">キャンセル</button></div>', "signup");
@@ -643,6 +655,21 @@ async function load() {
   st.loading = false;
   render();
 }
+const DESK_RE = /^[A-Za-z0-9]{32,64}$/;
+function deskGet() {
+  try {
+    return sessionStorage.getItem("ysw.desk") || "";
+  } catch {
+    return "";
+  }
+}
+function deskSet(c) {
+  try {
+    if (c) sessionStorage.setItem("ysw.desk", c);
+    else sessionStorage.removeItem("ysw.desk");
+  } catch {
+  }
+}
 function fromQuery() {
   const q = new URLSearchParams(location.search);
   const ss = (k) => {
@@ -680,7 +707,32 @@ function fromQuery() {
       st.err = err;
     }
   }
-  if (q.get("login") || q.get("signup") || q.get("acct")) history.replaceState(null, "", location.pathname);
+  const dk = q.get("desk") || "";
+  if (DESK_RE.test(dk)) {
+    deskSet(dk);
+    st.wl = "";
+    const p = q.get("prov");
+    if (p === "ms" || p === "google") st.ret = p;
+  }
+  if (q.get("login") || q.get("signup") || q.get("acct") || q.get("desk")) history.replaceState(null, "", location.pathname);
+}
+function deskStart() {
+  if (!deskGet() || st.dlg === "signup") return;
+  if (me().ms) {
+    st.dlg = "desk";
+    st.desk = "ask";
+    st.err = "";
+    render();
+    return;
+  }
+  const p = st.ret === "ms" || st.ret === "google" ? st.ret : "";
+  st.ret = "";
+  if (p && provs().includes(p)) {
+    goAuth(p, location.pathname);
+    return;
+  }
+  st.dlg = "login";
+  render();
 }
 const goAuth = (prov, ret, link = false) => {
   location.href = SW + "?login=1&prov=" + encodeURIComponent(prov) + (link ? "&link=1" : "") + "&ret=" + encodeURIComponent(ret);
@@ -700,6 +752,7 @@ async function start() {
   if (st.srv === "ok") {
     load();
     loadAcct();
+    deskStart();
   }
 }
 function openDlg(k) {
@@ -743,7 +796,35 @@ document.addEventListener("click", (e) => {
   }
   if (a === "new" || a === "join") openDlg(a);
   else if (a === "cancel") {
+    if (st.dlg === "desk" || st.dlg === "login" && deskGet()) {
+      deskSet("");
+      st.desk = "";
+    }
     st.dlg = "";
+    render();
+  } else if (a === "desk-ok") {
+    const c = deskGet();
+    if (!c) {
+      st.dlg = "";
+      render();
+      return;
+    }
+    st.busy = true;
+    st.err = "";
+    render();
+    api("desk", { code: c, prov: me().prov || "" }).then(() => {
+      deskSet("");
+      st.busy = false;
+      st.desk = "done";
+      render();
+    }, (x) => {
+      st.busy = false;
+      st.err = x.message;
+      render();
+    });
+  } else if (a === "desk-other") {
+    st.dlg = "login";
+    st.err = "";
     render();
   } else if (a === "install" && INST) {
     const ev = INST;
@@ -813,6 +894,7 @@ document.addEventListener("submit", (e) => {
       st.acct = j.account;
       render();
       load();
+      deskStart();
     }, (x) => {
       st.busy = false;
       st.err = x.message;

@@ -5,7 +5,7 @@
 // - プロジェクト：サーバーの Scenario Writer のプロジェクト。作る・招待コードで参加・開く
 import './portal.css';
 import './web.css';
-import { h, when, thumb, ICON, logo } from './view';
+import { h, when, thumb, ICON, logo, deskCode } from './view';
 import { sortProjects, filterProjects, thumbBg, folderLink, folderService, type WebProject } from './webdata';
 import { parseLib, sorted as sortedLib } from '../core/webLib';
 import { welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, provBtns, provName, type WStep, type Prov } from './welcome';
@@ -32,7 +32,8 @@ const st = {
   cfg: {} as Cfg,
   list: [] as WebProject[],
   loading: false,
-  dlg: '' as '' | 'new' | 'join' | 'folder' | 'login' | 'signup',
+  dlg: '' as '' | 'new' | 'join' | 'folder' | 'login' | 'signup' | 'desk',
+  desk: '' as '' | 'ask' | 'done',
   ret: '',
   su: null as Signup | null,
   acct: null as Account | null,
@@ -207,6 +208,19 @@ function dialog(): string {
       '<p class="er" role="alert">' + h(st.err) + '</p>' +
       '<div class="lgn-ft"><a href="' + h(GUIDE + 'portal/#login') + '" target="_blank" rel="noopener">ログインのヘルプ</a></div>');
   }
+  /* デスクトップ版の Portal にログインを渡す（?desk=コード。main.ts の desktopLogin） */
+  if (st.dlg === 'desk') {
+    const id = me(), nm = id.name || id.email || 'アカウント';
+    if (st.desk === 'done') return card('<h2 id="dlgT">ログインしました</h2><p class="lgn-sub">デスクトップ版の Yahibo Studio Portal</p>' +
+      '<div class="lgn-who"><span class="lgn-av" aria-hidden="true">' + h(nm.slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(nm) + '</b><span>' + h(id.email || '') + '</span></div></div>' +
+      '<button type="button" class="b pri lgn-go" data-a="cancel">閉じる</button>');
+    return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub">デスクトップ版の Yahibo Studio Portal</p>' +
+      '<div class="lgn-who"><span class="lgn-av" aria-hidden="true">' + h(nm.slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(nm) + '</b><span>' + h(id.email || '') + '</span></div></div>' +
+      '<div class="lgn-code"><span>確認コード</span><b>' + h(deskCode(deskGet())) + '</b></div>' +
+      '<p class="er" role="alert">' + h(st.err) + '</p>' +
+      '<button type="button" class="b pri lgn-go" data-a="desk-ok"' + (st.busy ? ' disabled' : '') + '>ログインする</button>' +
+      '<div class="lgn-ft"><button type="button" class="lk" data-a="desk-other">別のアカウントでログイン</button>　<button type="button" class="lk" data-a="cancel">キャンセル</button></div>');
+  }
   if (st.dlg === 'signup' && st.su) {
     const s = st.su;
     return card('<h2 id="dlgT">アカウントを作成</h2><p class="lgn-sub">Yahibo アカウント</p>' +
@@ -274,6 +288,11 @@ async function load(): Promise<void> {
   render();
 }
 
+/* デスクトップ版へのログインの受け渡しのコード（ログインで別のページに行って戻っても残すため sessionStorage に置く） */
+const DESK_RE = /^[A-Za-z0-9]{32,64}$/;
+function deskGet(): string { try { return sessionStorage.getItem('ysw.desk') || ''; } catch { return ''; } }
+function deskSet(c: string): void { try { if (c) sessionStorage.setItem('ysw.desk', c); else sessionStorage.removeItem('ysw.desk'); } catch { /* 保存できない */ } }
+
 /* ログインの戻り：?login=1&ret=（ログインの画面）、?signup=1（アカウントの作成）、?acct=1（アカウントのページ） */
 function fromQuery(): void {
   const q = new URLSearchParams(location.search);
@@ -286,7 +305,18 @@ function fromQuery(): void {
   }
   if (q.get('acct') === '1') { st.page = 'account'; const l = ss('ysw.linked'); if (l) st.msg = provName(l) + ' を追加しました'; }
   if (err) { if (st.page === 'account') st.msg = err; else { st.dlg = st.dlg || 'login'; st.err = err; } }
-  if (q.get('login') || q.get('signup') || q.get('acct')) history.replaceState(null, '', location.pathname);
+  const dk = q.get('desk') || '';
+  if (DESK_RE.test(dk)) { deskSet(dk); st.wl = ''; const p = q.get('prov'); if (p === 'ms' || p === 'google') st.ret = p; }
+  if (q.get('login') || q.get('signup') || q.get('acct') || q.get('desk')) history.replaceState(null, '', location.pathname);
+}
+/* デスクトップ版から開かれたとき：ログインしていれば確かめる画面、まだならログイン（選ばれた方法があれば、そのまま進む） */
+function deskStart(): void {
+  if (!deskGet() || st.dlg === 'signup') return;
+  if (me().ms) { st.dlg = 'desk'; st.desk = 'ask'; st.err = ''; render(); return; }
+  const p = st.ret === 'ms' || st.ret === 'google' ? st.ret : '';
+  st.ret = '';
+  if (p && provs().includes(p as Prov)) { goAuth(p, location.pathname); return; }
+  st.dlg = 'login'; render();
 }
 const goAuth = (prov: string, ret: string, link = false) => {
   location.href = SW + '?login=1&prov=' + encodeURIComponent(prov) + (link ? '&link=1' : '') + '&ret=' + encodeURIComponent(ret);
@@ -302,7 +332,7 @@ async function start(): Promise<void> {
     st.srv = r.ok && st.cfg.ok ? 'ok' : 'none';
   } catch { st.srv = 'none'; }
   render();
-  if (st.srv === 'ok') { load(); loadAcct(); }
+  if (st.srv === 'ok') { load(); loadAcct(); deskStart(); }
 }
 
 function openDlg(k: 'new' | 'join' | 'folder'): void {
@@ -322,7 +352,14 @@ document.addEventListener('click', (e) => {
   const a = ab?.dataset.a, v = ab?.dataset.v || '';
   if (a === 'umenu') { st.um = !st.um; render(); return; }
   if (a === 'new' || a === 'join') openDlg(a);
-  else if (a === 'cancel') { st.dlg = ''; render(); }
+  else if (a === 'cancel') { if (st.dlg === 'desk' || (st.dlg === 'login' && deskGet())) { deskSet(''); st.desk = ''; } st.dlg = ''; render(); }
+  else if (a === 'desk-ok') {
+    const c = deskGet();
+    if (!c) { st.dlg = ''; render(); return; }
+    st.busy = true; st.err = ''; render();
+    api('desk', { code: c, prov: me().prov || '' }).then(() => { deskSet(''); st.busy = false; st.desk = 'done'; render(); }, (x: Error) => { st.busy = false; st.err = x.message; render(); });
+  }
+  else if (a === 'desk-other') { st.dlg = 'login'; st.err = ''; render(); }
   else if (a === 'install' && INST) { const ev = INST; INST = null; render(); ev.prompt().catch(() => null); }
   else if (a === 'wl-open') wlGo('intro');
   else if (a === 'wl-close') wlClose();
@@ -356,7 +393,7 @@ document.addEventListener('submit', (e) => {
       try { localStorage.setItem('ysw.team', JSON.stringify({ pid: j.pid, tok: j.tok, name: j.name, email: j.email, ms: true, prov: j.prov })); } catch { /* 保存できない */ }
       st.su = null; st.busy = false; st.dlg = '';
       if (s.ret) { location.href = s.ret; return; }
-      st.acct = j.account; render(); load();
+      st.acct = j.account; render(); load(); deskStart();
     }, (x: Error) => { st.busy = false; st.err = x.message; render(); });
     return;
   }

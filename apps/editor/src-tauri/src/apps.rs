@@ -194,22 +194,44 @@ fn exe_of(kind: Kind) -> Option<PathBuf> {
         let o = d.join(format!("{}.exe", kind.old_title()?));
         return o.is_file().then_some(o);
     }
-    // Matsuko Editor：インストール先の exe のうち、ほかの 2 つとアンインストーラーでないもの
-    std::fs::read_dir(&d)
+    editor_exe_in(&d)
+}
+
+/// Matsuko Editor の exe：まず「Matsuko Editor.exe」。なければ、インストール先の exe のうち、
+/// ほかの 2 つ・アンインストーラー・いっしょに入れているプログラム（ffmpeg など）でないもの
+fn editor_exe_in(d: &std::path::Path) -> Option<PathBuf> {
+    let p = d.join(format!("{}.exe", Kind::Editor.title()));
+    if p.is_file() {
+        return Some(p);
+    }
+    const OTHER: [&str; 6] = [
+        "scenario writer.exe",
+        "yahibo studio portal.exe",
+        "yahibo portal.exe",
+        "ffmpeg.exe",
+        "ffprobe.exe",
+        "matsuko-whisper.exe",
+    ];
+    let mut xs: Vec<PathBuf> = std::fs::read_dir(d)
         .ok()?
         .flatten()
         .map(|e| e.path())
-        .find(|p| {
+        .filter(|p| {
             let n = p
                 .file_name()
                 .map(|n| n.to_string_lossy().to_lowercase())
                 .unwrap_or_default();
-            n.ends_with(".exe")
+            p.is_file()
+                && n.ends_with(".exe")
                 && !n.starts_with("uninstall")
-                && n != "scenario writer.exe"
-                && n != "yahibo studio portal.exe"
-                && n != "yahibo portal.exe"
+                && !n.starts_with("ffmpeg")
+                && !n.starts_with("ffprobe")
+                && !n.starts_with("matsuko-whisper")
+                && !OTHER.contains(&n.as_str())
         })
+        .collect();
+    xs.sort();
+    xs.into_iter().next()
 }
 
 /// 別々のアプリを起動する（動いていれば、そちらが自分の窓を前に出す）
@@ -415,14 +437,24 @@ pub fn app_take_project() -> Option<String> {
 
 /// Web 版のアプリ（Yahibo Studio Portal の「Web 版」に出すもの）。ここにあるアドレスだけを開く
 pub const WEB_APPS: [&str; 2] = [
-    "https://matsuko-editor.pages.dev/",
-    "https://yahibo-scenario-writer.pages.dev/",
+    "https://yahibostudio.pages.dev/editor/",
+    "https://yahibostudio.pages.dev/scenario/",
 ];
+/// Yahibo Studio のサイト（ログイン・アカウントのページなど）
+pub const SITE: &str = "https://yahibostudio.pages.dev/";
+
+/// ブラウザーで開いてよいアドレス：Web 版のアプリと、Yahibo Studio のサイト（前のアドレスも）
+fn web_ok(url: &str) -> bool {
+    WEB_APPS.contains(&url)
+        || url == "https://matsuko-editor.pages.dev/"
+        || url == "https://yahibo-scenario-writer.pages.dev/"
+        || (url.starts_with(SITE) && !url.contains(['"', '\'', ' ', '\\', '\n', '\r']))
+}
 
 /// Portal から：Web 版のアプリを、いつものブラウザーで開く
 #[tauri::command]
 pub fn app_open_web(url: String) -> Result<(), String> {
-    if !WEB_APPS.contains(&url.as_str()) {
+    if !web_ok(&url) {
         return Err("開けないアドレスです".into());
     }
     let r = if cfg!(target_os = "windows") {
@@ -576,6 +608,42 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Portal から Matsuko Editor を開くとき、ffmpeg などを起動しないこと
+    #[test]
+    fn editor_exe_skips_sidecars() {
+        let d = std::env::temp_dir().join(format!("matsuko-exe-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        for n in [
+            "ffmpeg.exe",
+            "ffprobe.exe",
+            "matsuko-whisper.exe",
+            "Scenario Writer.exe",
+            "Yahibo Studio Portal.exe",
+            "uninstall.exe",
+        ] {
+            std::fs::write(d.join(n), b"").unwrap();
+        }
+        assert_eq!(editor_exe_in(&d), None);
+        // 前の名前の exe（productName と違うとき）でも見つける
+        std::fs::write(d.join("matsuko-editor.exe"), b"").unwrap();
+        assert_eq!(editor_exe_in(&d), Some(d.join("matsuko-editor.exe")));
+        std::fs::write(d.join("Matsuko Editor.exe"), b"").unwrap();
+        assert_eq!(editor_exe_in(&d), Some(d.join("Matsuko Editor.exe")));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn web_urls() {
+        assert!(web_ok("https://yahibostudio.pages.dev/editor/"));
+        assert!(web_ok(
+            "https://yahibostudio.pages.dev/app/?desk=abc&prov=ms"
+        ));
+        assert!(web_ok("https://matsuko-editor.pages.dev/"));
+        assert!(!web_ok("https://example.com/"));
+        assert!(!web_ok("https://yahibostudio.pages.dev.example.com/"));
+        assert!(!web_ok("https://yahibostudio.pages.dev/a b"));
+    }
     /// 起動したときに Tauri が窓を作らないこと（どの OS の設定でも）。
     /// 作ると、OS の枠つきの Matsuko Editor が、Portal・Scenario Writer と一緒に出てしまう
     #[test]

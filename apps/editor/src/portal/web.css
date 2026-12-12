@@ -116,6 +116,8 @@ button.who{border:0;background:none;cursor:pointer;font:inherit;color:inherit;pa
 .lgn .er:empty{display:none}
 .lgn-ft{margin-top:10px;font-size:13px}.lgn-ft a,.lgn-ft .lk{color:var(--ac);text-decoration:underline;background:none;border:0;padding:0;font:inherit;cursor:pointer}
 .lgn-who{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--dv);border-radius:12px;background:var(--bg1)}
+.lgn-code{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1px dashed var(--bd);border-radius:12px;margin-top:10px}
+.lgn-code span{color:var(--tx2);font-size:13px}.lgn-code b{font-size:22px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 .lgn-who b{display:block;font-size:14px}.lgn-who span{font-size:12.5px;color:var(--tx2);overflow-wrap:anywhere}
 .lgn-av{flex:none;width:40px;height:40px;border-radius:50%;background:var(--ac);color:#fff!important;display:grid;place-items:center;font-weight:700;font-size:17px!important}
 .lgn-fl{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--tx2);margin-top:6px}

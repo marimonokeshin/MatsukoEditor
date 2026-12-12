@@ -44,3 +44,6 @@ export const ICON: Record<string, string> = {
   search: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg>',
 };
 
+
+/** デスクトップ版へのログインの確認コード：受け渡しのコードの先頭 6 文字（デスクトップ版とブラウザーで同じものを出す） */
+export function deskCode(c: string): string { const x = c.slice(0, 6).toUpperCase(); return x.slice(0, 3) + '-' + x.slice(3); }
