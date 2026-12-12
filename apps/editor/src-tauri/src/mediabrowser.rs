@@ -328,6 +328,71 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+fn tab_ctx(tab: &str) -> Value {
+    CTX.lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|m| m.get(tab).cloned())
+        .unwrap_or(Value::Null)
+}
+
+/// 保存する場所：保存の場所に、同じ名前があれば「名前 (2)」。設定で「サイト名_素材名_日付」にそろえる
+fn dest_for(app: &AppHandle, dir: &Path, ctx: &Value, name: String) -> PathBuf {
+    let conf = read_conf(app);
+    let mut name = name;
+    if conf.rename {
+        if let Some(site) = ctx.get("name").and_then(|v| v.as_str()) {
+            name = auto_name(site, &name, now_ms(), conf.tz);
+        }
+    }
+    unique(dir, &name)
+}
+
+/// Windows：右クリックの「名前を付けて保存」などで出る保存の窓を出さず、保存の場所へ直接保存する
+/// （そのあとのダウンロードは、いつもの on_download で記録する）
+#[cfg(windows)]
+fn hook_save_as(app: &AppHandle, v: &tauri::Webview, tab: String) {
+    let app = app.clone();
+    let _ = v.with_webview(move |pw| unsafe {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_25, COREWEBVIEW2_SAVE_AS_KIND_DEFAULT,
+        };
+        use webview2_com::SaveAsUIShowingEventHandler;
+        use windows::core::{Interface, HSTRING, PWSTR};
+        let Ok(core) = pw.controller().CoreWebView2() else {
+            return;
+        };
+        let Ok(w25) = core.cast::<ICoreWebView2_25>() else {
+            return;
+        };
+        let mut token = 0i64;
+        let _ = w25.add_SaveAsUIShowing(
+            &SaveAsUIShowingEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut p = PWSTR::null();
+                args.SaveAsFilePath(&mut p)?;
+                let cur = webview2_com::take_pwstr(p);
+                let name = Path::new(&cur)
+                    .file_name()
+                    .map(|n| clean_name(&n.to_string_lossy()))
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| "download".into());
+                let dir = save_dir(&app);
+                if std::fs::create_dir_all(&dir).is_err() {
+                    return Ok(());
+                }
+                let to = dest_for(&app, &dir, &tab_ctx(&tab), name);
+                args.SetSaveAsFilePath(&HSTRING::from(to.as_os_str()))?;
+                args.SetAllowReplace(false)?;
+                args.SetKind(COREWEBVIEW2_SAVE_AS_KIND_DEFAULT)?;
+                args.SetSuppressDefaultDialog(true)?;
+                Ok(())
+            })),
+            &mut token,
+        );
+    });
+}
+
 pub(crate) fn on_download(app: &AppHandle, tab: &str, page: String, ev: DownloadEvent<'_>) -> bool {
     match ev {
         DownloadEvent::Requested { url, destination } => {
@@ -340,20 +405,8 @@ pub(crate) fn on_download(app: &AppHandle, tab: &str, page: String, ev: Download
                 );
                 return false;
             }
-            let ctx0 = CTX
-                .lock()
-                .unwrap()
-                .as_ref()
-                .and_then(|m| m.get(tab).cloned())
-                .unwrap_or(Value::Null);
-            let mut name = file_name(destination, &url);
-            let conf = read_conf(app);
-            if conf.rename {
-                if let Some(site) = ctx0.get("name").and_then(|v| v.as_str()) {
-                    name = auto_name(site, &name, now_ms(), conf.tz);
-                }
-            }
-            let path = unique(&dir, &name);
+            let ctx0 = tab_ctx(tab);
+            let path = dest_for(app, &dir, &ctx0, file_name(destination, &url));
             *destination = path.clone();
             let ctx = ctx0;
             let rec = Rec {
@@ -606,6 +659,8 @@ pub async fn mb_tab_open(
         gtkhost::place(&_v, x, y, w, h);
         gtkhost::downloads(&_v, app.clone(), id);
     }
+    #[cfg(windows)]
+    hook_save_as(&app, &_v, id);
     Ok(())
 }
 
