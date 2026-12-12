@@ -653,7 +653,7 @@ function b64u(buf) {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 const redir = () => location.origin + "/auth/";
-const gredir = () => location.origin + "/scenario/";
+const gredir = redir;
 function q(v) {
   return "'" + String(v).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
 }
