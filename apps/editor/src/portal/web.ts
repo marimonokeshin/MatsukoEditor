@@ -80,6 +80,7 @@ interface App { name: string; sub: string; mark: string; cls: string; url: strin
 const WEB: App[] = [
   { name: 'Scenario Writer', sub: '企画書・構成・絵コンテ・台本', mark: 'S', cls: 'sw', url: SW, web: true },
   { name: 'Matsuko Editor', sub: '動画編集', mark: 'M', cls: 'me', url: EDITOR, web: true },
+  { name: 'Media Browser', sub: '素材サイトと利用規約', mark: 'B', cls: 'mb', url: new URL('../media/', location.href).href, web: true },
 ];
 const DESK: App[] = [
   { name: 'Matsuko Editor', sub: 'Windows・Mac・Linux（Scenario Writer・Yahibo Studio Portal つき）', mark: 'M', cls: 'me', url: DOWNLOAD, web: false },

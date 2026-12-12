@@ -1,0 +1,271 @@
+// @ts-nocheck
+// Yahibo Media Browser の Web 版（docs/media-browser-plan.md の MB1）。サイトの /media/ に置く。
+// - 素材サイトの登録・編集・削除、おすすめからの追加、種類での絞り込み
+// - 自分の一覧：ログインしているときはサーバー（/api/media/sites）、していないときはこのブラウザの中（localStorage の ymb.sites）
+// - チームのプロジェクトの一覧：/api/p/<id>/ の media/sites/<サイトの ID>（書けるのは管理者・企画担当。サーバーでも確かめる）
+// - ログインは、同じサイトの Portal と同じ（localStorage の ysw.team）
+import './media.css';
+import { KINDS, RECOMMENDED, cleanSite, filterSites, hasSite, hostOf, kindLabel, mark, newSiteId, siteData } from '../core/mediaSites';
+
+const API = new URL('../api/', location.href).href;
+const PORTAL = new URL('../app/', location.href).href;
+const LKEY = 'ymb.sites';
+const EDIT_ROLES = ['管理者', '企画担当'];
+
+const st = {
+  view: 'mine', // mine・プロジェクトの ID
+  kind: 'all',
+  q: '',
+  sel: '',
+  dlg: '', // add・edit・rec・del・menu
+  form: null,
+  rec: {},
+  mine: [],
+  projects: [],
+  team: {}, // プロジェクトの ID → サイトの一覧
+  acct: null,
+  loading: true,
+  err: '',
+  busy: false,
+};
+
+function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+function me() { let t = null; try { t = JSON.parse(ls('ysw.team') || 'null'); } catch (e) { } return t && t.pid && t.tok ? t : null; }
+function logged() { const t = me(); return !!(t && /^(ms|ya)_/.test(t.pid)); }
+async function api(path, body) {
+  const t = me();
+  const o = { method: body ? 'POST' : 'GET', headers: t ? { 'x-pid': t.pid, 'x-tok': t.tok } : {}, cache: 'no-store' };
+  if (body) { o.headers['content-type'] = 'application/json'; o.body = JSON.stringify(body); }
+  const r = await fetch(API + path, o);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+  return j;
+}
+function toast(m) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = m; t.className = 'on'; clearTimeout(toast.h); toast.h = setTimeout(() => { t.className = ''; }, 2600);
+}
+
+/* ---------- データ ---------- */
+function localSites() { let L = []; try { L = JSON.parse(ls(LKEY) || '[]'); } catch (e) { } return (Array.isArray(L) ? L : []).map((s) => cleanSite(s, s && s.id)).filter((s) => s && s.id); }
+async function loadMine() {
+  if (!logged()) { st.mine = localSites(); return; }
+  const j = await api('media/sites');
+  st.mine = (j.sites || []).map((x) => cleanSite(x.data, x.id)).filter(Boolean);
+}
+async function loadProjects() {
+  if (!logged()) { st.projects = []; return; }
+  const j = await api('projects');
+  st.projects = (j.projects || []).filter((p) => p && p.id);
+}
+async function loadTeam(id) {
+  const j = await api('p/' + encodeURIComponent(id) + '/sync?since=0');
+  st.team[id] = (j.docs || []).map((d) => { const m = /^media\/sites\/([A-Za-z0-9_-]+)$/.exec(d.path || ''); return m && d.data ? cleanSite(d.data, m[1]) : null; }).filter(Boolean);
+}
+async function loadAcct() {
+  if (!logged()) { st.acct = null; return; }
+  try { const j = await api('account'); st.acct = j.account || null; } catch (e) { st.acct = null; }
+}
+function list() { return st.view === 'mine' ? st.mine : st.team[st.view] || []; }
+function proj() { return st.projects.find((p) => p.id === st.view) || null; }
+function canEdit() { if (st.view === 'mine') return true; const p = proj(); return !!(p && (p.roles || []).some((r) => EDIT_ROLES.includes(r))); }
+async function saveSite(s) {
+  if (st.view === 'mine') {
+    if (logged()) await api('media/sites', { id: s.id, data: siteData(s) });
+    const L = st.mine.filter((x) => x.id !== s.id).concat([s]); st.mine = L;
+    if (!logged()) ls(LKEY, JSON.stringify(L));
+    return;
+  }
+  const t = me();
+  if (!s.by && t) { s.by = t.pid; s.byName = (st.acct && st.acct.name) || t.name || ''; }
+  await api('p/' + encodeURIComponent(st.view) + '/write', { op: 'set', path: 'media/sites/' + s.id, data: siteData(s) });
+  st.team[st.view] = list().filter((x) => x.id !== s.id).concat([s]);
+}
+async function delSite(id) {
+  if (st.view === 'mine') {
+    if (logged()) await api('media/sites/delete', { id });
+    st.mine = st.mine.filter((x) => x.id !== id);
+    if (!logged()) ls(LKEY, JSON.stringify(st.mine));
+    return;
+  }
+  await api('p/' + encodeURIComponent(st.view) + '/write', { op: 'delete', path: 'media/sites/' + id });
+  st.team[st.view] = list().filter((x) => x.id !== id);
+}
+
+/* ---------- 画面 ---------- */
+const I = {
+  star: '<path d="m10 3 2.1 4.4 4.8.6-3.5 3.3.9 4.7L10 13.7 5.7 16l.9-4.7L3.1 8l4.8-.6z"/>',
+  team: '<circle cx="7.5" cy="7" r="2.5"/><circle cx="13.5" cy="8" r="2"/><path d="M3 16c.5-2.8 2.3-4 4.5-4s4 1.2 4.5 4M12 12.2c2 0 3.5 1 4 3.3"/>',
+  plus: '<path d="M10 4v12M4 10h12"/>',
+  ext: '<path d="M11 4h5v5M16 4l-7 7M14 12v4H4V6h4"/>',
+  x: '<path d="m5 5 10 10M15 5 5 15"/>',
+  pane: '<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M12 4v12"/>',
+  srch: '<circle cx="9" cy="9" r="5"/><path d="m13 13 4 4"/>',
+  back: '<path d="M12.5 4.5 7 10l5.5 5.5"/>',
+};
+const svg = (k) => '<svg viewBox="0 0 20 20" aria-hidden="true">' + I[k] + '</svg>';
+const ib = (a, v, k, name, cls) => '<button class="ib' + (cls ? ' ' + cls : '') + '" data-a="' + a + '"' + (v != null ? ' data-v="' + h(v) + '"' : '') + ' title="' + name + '" aria-label="' + name + '">' + svg(k) + '</button>';
+const btn = (a, v, label, cls) => '<button class="btn' + (cls ? ' ' + cls : '') + '" data-a="' + a + '"' + (v != null ? ' data-v="' + h(v) + '"' : '') + '>' + label + '</button>';
+const fv = (s) => '<span class="fv" aria-hidden="true">' + h(mark(s.name)) + '</span>';
+const openLink = (url, label, cls) => '<a class="btn' + (cls ? ' ' + cls : '') + '" href="' + h(url) + '" target="_blank" rel="noopener noreferrer">' + svg('ext') + label + '</a>';
+
+function tabs() {
+  const t = me(), name = (st.acct && st.acct.name) || (t && t.name) || '';
+  const acct = logged()
+    ? '<button class="acct" data-a="menu" title="' + h(name || 'アカウント') + '" aria-label="' + h(name || 'アカウント') + '">' + h(mark(name || 'Y')) + '</button>'
+    : '<a class="btn sm" href="' + PORTAL + '?login=1&amp;ret=' + encodeURIComponent('/media/') + '">ログイン</a>';
+  return '<header class="tabs"><span class="logo" aria-hidden="true"></span><span class="tab on">ホーム</span><span class="grow"></span>' + acct + '</header>';
+}
+function nav() {
+  const n = (v, icon, label, c) => '<button class="nv' + (st.view === v ? ' on' : '') + '" data-a="view" data-v="' + h(v) + '">' + svg(icon) + '<span class="nl">' + h(label) + '</span>' + (c != null ? '<span class="c">' + c + '</span>' : '') + '</button>';
+  let s = n('mine', 'star', '素材サイト', st.mine.length);
+  if (logged()) {
+    s += '<div class="nvh">プロジェクト</div>';
+    s += st.projects.length ? st.projects.map((p) => n(p.id, 'team', p.name || '無題のプロジェクト', st.team[p.id] ? st.team[p.id].length : null)).join('') : '<div class="nve">なし</div>';
+  }
+  return '<nav class="nav" aria-label="一覧">' + s + '</nav>';
+}
+function table() {
+  const L = filterSites(list(), st.kind, st.q), team = st.view !== 'mine', ed = canEdit();
+  if (!list().length) return '<div class="empty"><b>素材サイトがありません</b>' + (ed ? '<div class="row">' + btn('rec', null, 'おすすめから追加') + btn('add', null, svg('plus') + 'サイトを追加', 'pri') + '</div>' : '') + '</div>';
+  if (!L.length) return '<div class="empty">該当するサイトはありません</div>';
+  return '<table class="tbl"><thead><tr><th class="c-nm">名前</th><th class="c-k">種類</th>' + (team ? '<th class="c-by">追加した人</th>' : '') + '<th class="c-op"></th></tr></thead><tbody>' +
+    L.map((s) => '<tr class="' + (st.sel === s.id ? 'sel' : '') + '" data-a="sel" data-v="' + h(s.id) + '"><td class="c-nm">' + fv(s) + '<span class="nmw"><b>' + h(s.name) + '</b><span class="mu">' + h(hostOf(s.url)) + '</span></span></td>' +
+      '<td class="c-k">' + s.kinds.map((k) => '<span class="tag">' + kindLabel(k) + '</span>').join('') + '</td>' +
+      (team ? '<td class="c-by">' + h(s.byName || '') + '</td>' : '') +
+      '<td class="c-op">' + openLink(s.url, '開く') + '</td></tr>').join('') + '</tbody></table>';
+}
+function main() {
+  const p = proj(), ed = canEdit();
+  const title = st.view === 'mine' ? '素材サイト' : (p && p.name) || 'プロジェクト';
+  const flt = '<div class="flt" role="group" aria-label="種類で絞り込む">' + [{ id: 'all', label: 'すべて' }].concat(KINDS).map((k) => '<button class="fl' + (st.kind === k.id ? ' on' : '') + '" data-a="kind" data-v="' + k.id + '">' + k.label + '</button>').join('') +
+    '<span class="grow"></span><label class="srch">' + svg('srch') + '<input data-in="q" type="search" placeholder="検索" aria-label="検索" value="' + h(st.q) + '"></label></div>';
+  return '<main class="main"><div class="hd"><h1>' + h(title) + '</h1>' + (st.view !== 'mine' ? '<span class="mu">プロジェクトの素材サイト</span>' : '') + '<span class="grow"></span>' +
+    (ed ? btn('rec', null, 'おすすめから追加', 'hide-s') + btn('add', null, svg('plus') + '<span>サイトを追加</span>', 'pri') : '') + '</div>' +
+    flt + (st.err ? '<p class="er">' + h(st.err) + '</p>' : '') + (st.loading ? '<div class="empty">読み込んでいます…</div>' : table()) + '</main>';
+}
+function panel() {
+  const s = list().find((x) => x.id === st.sel);
+  if (!s) return '';
+  const ed = canEdit();
+  return '<aside class="rp" aria-label="サイトの情報"><div class="rph">' + ib('sel', '', 'back', '戻る', 'only-s') + '<b>' + h(s.name) + '</b><span class="grow"></span>' + ib('sel', '', 'x', '閉じる', 'hide-s') + '</div><div class="rpb">' +
+    '<div class="row">' + openLink(s.url, 'サイトを開く', 'pri') + (s.terms ? openLink(s.terms, '規約のページ') : '') + '</div>' +
+    '<div class="fld"><label>アドレス</label><div class="val">' + h(s.url) + '</div></div>' +
+    (s.kinds.length ? '<div class="fld"><label>種類</label><div>' + s.kinds.map((k) => '<span class="tag">' + kindLabel(k) + '</span>').join('') + '</div></div>' : '') +
+    (s.credit ? '<div class="fld"><label>クレジットの書き方</label><div class="val">' + h(s.credit) + '</div></div>' : '') +
+    (s.memo ? '<div class="fld"><label>メモ</label><div class="val pre">' + h(s.memo) + '</div></div>' : '') +
+    (s.byName ? '<div class="fld"><label>追加した人</label><div class="val">' + h(s.byName) + '</div></div>' : '') +
+    (ed ? '<div class="row">' + btn('edit', s.id, '編集') + btn('del', s.id, '削除', 'dng') + '</div>' : '') +
+    '</div></aside>';
+}
+
+/* ---------- ダイアログ ---------- */
+function sheet(title, body, foot) { return '<div class="shade" data-a="shade"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt">' + title + '</h2>' + body + '<div class="ft">' + foot + '</div></div></div>'; }
+function dlg() {
+  if (st.dlg === 'add' || st.dlg === 'edit') {
+    const f = st.form;
+    const kinds = KINDS.map((k) => '<label class="ck"><input type="checkbox" data-in="fk" value="' + k.id + '"' + (f.kinds.includes(k.id) ? ' checked' : '') + '>' + k.label + '</label>').join('');
+    return sheet(st.dlg === 'add' ? 'サイトを追加' : 'サイトを編集',
+      '<form id="sf" class="form" autocomplete="off">' +
+      '<label class="fld"><span>アドレス</span><input data-in="f" name="url" value="' + h(f.url) + '" placeholder="https://" required></label>' +
+      '<label class="fld"><span>名前</span><input data-in="f" name="name" value="' + h(f.name) + '" maxlength="80"></label>' +
+      '<label class="fld"><span>利用規約のページ</span><input data-in="f" name="terms" value="' + h(f.terms || '') + '" placeholder="https://"></label>' +
+      '<div class="fld"><span>種類</span><div class="cks">' + kinds + '</div></div>' +
+      '<label class="fld"><span>クレジットの書き方</span><input data-in="f" name="credit" value="' + h(f.credit || '') + '" maxlength="300"></label>' +
+      '<label class="fld"><span>メモ</span><textarea data-in="f" name="memo" rows="3" maxlength="2000">' + h(f.memo || '') + '</textarea></label>' +
+      (st.err ? '<p class="er">' + h(st.err) + '</p>' : '') + '</form>',
+      btn('close', null, 'キャンセル') + '<button class="btn pri" type="submit" form="sf"' + (st.busy ? ' disabled' : '') + '>' + (st.dlg === 'add' ? '追加' : '保存') + '</button>');
+  }
+  if (st.dlg === 'rec') {
+    const L = list(), n = Object.keys(st.rec).filter((k) => st.rec[k]).length;
+    return sheet('おすすめの素材サイト', '<div class="recl">' + RECOMMENDED.map((r, i) => {
+      const had = hasSite(L, r.url);
+      return '<label class="rrow' + (had ? ' had' : '') + '"><input type="checkbox" data-in="rec" value="' + i + '"' + (had ? ' disabled checked' : st.rec[i] ? ' checked' : '') + '><span class="fv" aria-hidden="true">' + h(mark(r.name)) + '</span><span class="grow"><b>' + h(r.name) + '</b><span class="mu">' + h(hostOf(r.url)) + '</span></span>' + r.kinds.map((k) => '<span class="tag">' + kindLabel(k) + '</span>').join('') + (had ? '<span class="mu">追加済み</span>' : '') + '</label>';
+    }).join('') + '</div>' + (st.err ? '<p class="er">' + h(st.err) + '</p>' : ''),
+    '<span class="grow mu">' + (n ? n + ' 件を選択' : '') + '</span>' + btn('close', null, 'キャンセル') + '<button class="btn pri" data-a="recOk"' + (!n || st.busy ? ' disabled' : '') + '>追加</button>');
+  }
+  if (st.dlg === 'del') {
+    const s = list().find((x) => x.id === st.sel);
+    return sheet('サイトを削除', '<p>「' + h(s ? s.name : '') + '」を' + (st.view === 'mine' ? '自分の一覧' : 'プロジェクトの一覧') + 'から削除します。</p>' + (st.err ? '<p class="er">' + h(st.err) + '</p>' : ''),
+      btn('close', null, 'キャンセル') + '<button class="btn dngp" data-a="delOk"' + (st.busy ? ' disabled' : '') + '>削除する</button>');
+  }
+  if (st.dlg === 'menu') {
+    const t = me(), a = st.acct || {};
+    return '<div class="shade clear" data-a="shade"><div class="menu" role="menu"><div class="mh"><b>' + h(a.name || (t && t.name) || '') + '</b><span class="mu">' + h(a.email || (t && t.email) || '') + '</span></div>' +
+      '<a role="menuitem" href="' + PORTAL + '">Yahibo Studio Portal</a><a role="menuitem" href="' + PORTAL + '?acct=1">アカウント</a></div></div>';
+  }
+  return '';
+}
+
+function draw() {
+  const a = document.activeElement, keep = a && a.dataset && a.dataset.in === 'q' ? a.selectionStart : null;
+  document.getElementById('app').innerHTML = tabs() + '<div class="body' + (st.sel ? ' has-sel' : '') + '">' + nav() + main() + panel() + '</div>' + dlg();
+  if (keep != null) { const q = document.querySelector('[data-in="q"]'); if (q) { q.focus(); q.setSelectionRange(keep, keep); } }
+  const f = document.querySelector('.sheet input:not([type=checkbox]),.sheet button.pri:not([disabled])'); if (f && st.dlg && st.dlg !== 'menu' && !document.querySelector('.sheet :focus')) f.focus();
+}
+
+/* ---------- 操作 ---------- */
+function blank() { return { url: '', name: '', terms: '', kinds: st.kind !== 'all' ? [st.kind] : [], credit: '', memo: '' }; }
+async function run(fn) {
+  st.busy = true; st.err = ''; draw();
+  try { await fn(); st.dlg = ''; } catch (e) { st.err = e && e.message || String(e); }
+  st.busy = false; draw();
+}
+const ACT = {
+  view: async (v) => {
+    st.view = v; st.sel = ''; st.err = '';
+    if (v !== 'mine' && !st.team[v]) { st.loading = true; draw(); try { await loadTeam(v); } catch (e) { st.err = e.message; st.team[v] = []; } st.loading = false; }
+    draw();
+  },
+  kind: (v) => { st.kind = v; draw(); },
+  sel: (v) => { st.sel = v || ''; draw(); },
+  add: () => { st.form = blank(); st.err = ''; st.dlg = 'add'; draw(); },
+  edit: (v) => { const s = list().find((x) => x.id === v); if (!s) return; st.form = Object.assign({}, s, { kinds: s.kinds.slice() }); st.err = ''; st.dlg = 'edit'; draw(); },
+  del: (v) => { st.sel = v; st.err = ''; st.dlg = 'del'; draw(); },
+  rec: () => { st.rec = {}; st.err = ''; st.dlg = 'rec'; draw(); },
+  menu: () => { st.dlg = 'menu'; draw(); },
+  close: () => { st.dlg = ''; st.err = ''; draw(); },
+  shade: (v, e) => { if (e.target.classList.contains('shade')) ACT.close(); },
+  delOk: () => run(async () => { await delSite(st.sel); st.sel = ''; toast('削除しました'); }),
+  recOk: () => run(async () => {
+    const now = Date.now(), L = list();
+    const picks = Object.keys(st.rec).filter((k) => st.rec[k]).map((k) => RECOMMENDED[+k]).filter((r) => r && !hasSite(L, r.url));
+    for (let i = 0; i < picks.length; i++) await saveSite(cleanSite(Object.assign({}, picks[i], { created: now + i }), newSiteId()));
+    toast(picks.length + ' 件を追加しました');
+  }),
+};
+async function submit() {
+  const f = st.form, isNew = st.dlg === 'add';
+  const s = cleanSite(Object.assign({}, f, { created: isNew ? Date.now() : f.created }), isNew ? newSiteId() : f.id);
+  if (!s) { st.err = 'アドレスが正しくありません'; draw(); return; }
+  if (isNew && hasSite(list(), s.url)) { st.err = 'このサイトはもう登録してあります'; draw(); return; }
+  await run(async () => { await saveSite(s); st.sel = s.id; toast(isNew ? '追加しました' : '保存しました'); });
+}
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a]');
+  if (!el || el.disabled) return;
+  if (el.tagName === 'TR' && e.target.closest('a,button')) return;
+  const fn = ACT[el.dataset.a];
+  if (fn) { if (el.tagName === 'BUTTON') e.preventDefault(); fn(el.dataset.v, e); }
+});
+document.addEventListener('input', (e) => {
+  const el = e.target, k = el.dataset && el.dataset.in;
+  if (k === 'q') { st.q = el.value; draw(); }
+  else if (k === 'f') st.form[el.name] = el.value;
+  else if (k === 'fk') { const L = st.form.kinds.filter((x) => x !== el.value); if (el.checked) L.push(el.value); st.form.kinds = L; }
+  else if (k === 'rec') { st.rec[el.value] = el.checked; draw(); }
+});
+document.addEventListener('submit', (e) => { if (e.target.id === 'sf') { e.preventDefault(); submit(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.dlg) ACT.close(); });
+
+(async function start() {
+  draw();
+  try { await Promise.all([loadMine(), loadProjects(), loadAcct()]); } catch (e) { st.err = e.message; }
+  st.loading = false;
+  /* はじめて開いたとき（自分の一覧が空）は、おすすめを出す */
+  if (!st.mine.length && !ls('ymb.seen')) { ls('ymb.seen', '1'); st.rec = {}; st.dlg = 'rec'; }
+  draw();
+})();

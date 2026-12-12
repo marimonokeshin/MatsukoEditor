@@ -220,6 +220,7 @@ const DESK: App[] = [
 const WEB: App[] = [
   { id: 'editor-web', name: 'Matsuko Editor', sub: '動画編集（Web 版）', mark: 'M', cls: 'me', url: 'https://yahibostudio.pages.dev/editor/' },
   { id: 'scenario-web', name: 'Scenario Writer', sub: 'チームで共有（Web 版）', mark: 'S', cls: 'sw', url: 'https://yahibostudio.pages.dev/scenario/' },
+  { id: 'media-web', name: 'Media Browser', sub: '素材サイト（Web 版）', mark: 'B', cls: 'mb', url: 'https://yahibostudio.pages.dev/media/' },
 ];
 
 const hit = (s: string) => !st.q || s.toLowerCase().includes(st.q.toLowerCase());
