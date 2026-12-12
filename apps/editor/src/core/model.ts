@@ -111,7 +111,8 @@ export interface Bus {
   vol?: number;
   pan?: number;
   mute?: boolean;
-  fx?: Fx[];
+  fx?: Fx[];  /** オートメーション（音量・パン。トラックと同じ形） */
+  au?: Auto;
 }
 
 export type ClipType = 'media' | 'title' | 'adj' | 'trans';

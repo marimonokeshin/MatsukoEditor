@@ -116,6 +116,17 @@ function mixerPart() {
   return '<div class="atl-mxb"><button class="atl-mxt"' + A('atlMix') + ' aria-expanded="' + open + '">' + ic(open ? 'chevD' : 'chevR', 14) + '<b>ミキサー</b></button>' + (open ? '' : '<span class="mu atl-mxsum">' + sum + '</span>') + '</div>' +
     (open ? '<div class="atl-mx" data-atlmx style="height:' + H + 'px"><div class="atl-mxrs" data-atlmxrs role="separator" aria-orientation="horizontal" aria-label="ミキサーの高さ" title="ドラッグで高さを変える"></div><div class="mxwrap">' + strips() + '</div></div>' : '');
 }
+/* バスの行：音量・パンのオートメーションを出しているときだけ、トラックの下に出す（線だけ。クリップは置かない） */
+export function busRows() { return S.auto === 'vol' || S.auto === 'pan' ? (P.buses || []) : []; }
+function busOf(id) { return (P.buses || []).filter(function (b) { return b.id === id; })[0] || null; }
+function busRow(b) {
+  var H = trH(b), v = stripVal(b, 'vol', S.t.edit), sel = S.mxSel === b.id;
+  return '<div class="atl-row atl-bus" data-atlbusrow="' + h(b.id) + '" style="height:' + (H + 1) + 'px"><div class="atl-hd' + (b.mute ? ' off' : '') + (sel ? ' atl-cur' : '') + '">' +
+    '<div class="atl-hn"><button class="atl-nm"' + A('mxSel', b.id) + ' title="' + h(b.id + (b.name ? ' ' + b.name : '')) + '"><b>' + h(b.id) + '</b><span>' + h(b.name || 'バス') + '</span></button></div>' +
+    '<span class="mu atl-bv">' + dbText(v) + ' dB</span></div><div class="atl-ln atl-bln' + (b.mute ? ' off' : '') + '" data-atlbl="' + h(b.id) + '"></div></div>';
+}
+function paintBus(b, el) { var a = atl(); if (!G.W || !a) return; el.innerHTML = autoLane(b, G.W, trH(b)); }
+
 /** オーディオページの真ん中（タイムラインの表示のとき） */
 export function audioTl() {
   atl();
@@ -127,7 +138,7 @@ export function audioTl() {
     '<div class="atl-v" data-atlv>' +
     '<div class="atl-row atl-rul"><div class="atl-hd atl-c0"></div><div class="atl-ln" data-atlrul></div></div>' +
     '<div class="atl-row atl-vid"><div class="atl-hd atl-c0"><b>V</b><span>映像</span></div><div class="atl-ln" data-atlvid></div></div>' +
-    '<div class="atl-trs" data-atltrs>' + (rows || '<div class="mu" style="padding:16px">音声トラックがありません</div>') + '</div>' +
+    '<div class="atl-trs" data-atltrs>' + (rows || '<div class="mu" style="padding:16px">音声トラックがありません</div>') + busRows().map(busRow).join('') + '</div>' +
     '<div class="atl-hs" data-atlhs><i></i></div>' +
     '<div class="atl-ph" data-atlph></div></div>' + mixerPart() + selBar() + '</div>';
 }
@@ -155,6 +166,7 @@ export function paintAtl() {
   G.W = W; clampView(W);
   paintRuler(); paintVideo();
   aTracks().forEach(function (tr) { var el = v.querySelector('[data-atlln="' + tr.id + '"]'); if (el) paintLane(tr, el); });
+  busRows().forEach(function (b) { var el = v.querySelector('[data-atlbl="' + b.id + '"]'); if (el) paintBus(b, el); });
   paintHead(); paintSel();
   /* 横のスクロールバー */
   var a = atl(), hs = v.querySelector('[data-atlhs]');
@@ -164,7 +176,9 @@ export function paintAtl() {
 export function onHScroll(el) { if (G.quiet) return; var a = atl(); a.t0 = el.scrollLeft / a.pps; if (!G.raf) G.raf = requestAnimationFrame(function () { G.raf = 0; var q = G.quiet; paintAtlNoBar(); G.quiet = q; }); }
 function paintAtlNoBar() {
   var v = document.querySelector('[data-atlv]'); if (!v) return; var W = laneW(); if (W < 20) return; G.W = W; clampView(W);
-  paintRuler(); paintVideo(); aTracks().forEach(function (tr) { var el = v.querySelector('[data-atlln="' + tr.id + '"]'); if (el) paintLane(tr, el); }); paintHead(); paintSel();
+  paintRuler(); paintVideo(); aTracks().forEach(function (tr) { var el = v.querySelector('[data-atlln="' + tr.id + '"]'); if (el) paintLane(tr, el); });
+  busRows().forEach(function (b) { var el = v.querySelector('[data-atlbl="' + b.id + '"]'); if (el) paintBus(b, el); });
+  paintHead(); paintSel();
 }
 
 function paintRuler() {
@@ -333,7 +347,8 @@ function autoLane(tr, W, H) {
     pts = '0,' + autoY(l[0].v, p, H).toFixed(1) + ' ' + l.map(function (k) { return xOf(k.t).toFixed(1) + ',' + autoY(k.v, p, H).toFixed(1); }).join(' ') + ' ' + W + ',' + autoY(l[l.length - 1].v, p, H).toFixed(1);
     dots = l.map(function (k, i) { var x = xOf(k.t); if (x < -6 || x > W + 6) return ''; var on = S.apSel && S.apSel.tr === tr.id && S.apSel.p === p && S.apSel.i === i; return '<span class="apt' + (on ? ' on' : '') + '" data-apt="' + h(tr.id) + '|' + i + '" style="left:' + x.toFixed(1) + 'px;top:' + autoY(k.v, p, H).toFixed(1) + 'px" title="' + timeText(k.t) + '　' + vt(k.v) + '"></span>'; }).join('');
   } else { var y = autoY(plug ? plugAutoBase(p) : tr[p] || 0, p, H).toFixed(1); pts = '0,' + y + ' ' + W + ',' + y; }
-  return '<div class="alane' + (audible(tr) ? '' : ' off') + '" data-alane="' + h(tr.id) + '" style="top:0;height:' + H + 'px;width:' + W + 'px"><svg width="' + W + '" height="' + H + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="#f0a43b" stroke-width="2"' + (l ? '' : ' stroke-dasharray="5 4" opacity=".7"') + '/></svg>' + dots + '</div>';
+  var on2 = tr.kind === 'a' ? audible(tr) : !tr.mute;
+  return '<div class="alane' + (on2 ? '' : ' off') + '" data-alane="' + h(tr.id) + '" style="top:0;height:' + H + 'px;width:' + W + 'px"><svg width="' + W + '" height="' + H + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="#f0a43b" stroke-width="2"' + (l ? '' : ' stroke-dasharray="5 4" opacity=".7"') + '/></svg>' + dots + '</div>';
 }
 /** マウスの位置 → タイムラインの秒（画面の縮小を考える） */
 export function tAt(e) {
@@ -343,7 +358,7 @@ export function tAt(e) {
 }
 /** マウスの位置 → レーンの中の y（px）と、レーンの高さ */
 export function yAt(e, id) {
-  var el = document.querySelector('[data-atlln="' + id + '"]'); if (!el) return { y: 0, h: 1 };
+  var el = document.querySelector('[data-atlln="' + id + '"],[data-atlbl="' + id + '"]'); if (!el) return { y: 0, h: 1 };
   var r = el.getBoundingClientRect(), k = el.clientHeight / Math.max(1, r.height);
   return { y: (e.clientY - r.top) * k, h: el.clientHeight };
 }
@@ -354,7 +369,10 @@ export function trackAtY(y) {
   return rows[rows.length - 1].dataset.atlrow;
 }
 /** 1 つの音声トラックのレーンだけ描き直す */
-export function paintTrack(id) { var tr = T(id), el = document.querySelector('[data-atlln="' + id + '"]'); if (tr && el && G.W) { paintLane(tr, el); paintSel(); } }
+export function paintTrack(id) {
+  var tr = T(id), el = document.querySelector('[data-atlln="' + id + '"]'); if (tr && el && G.W) { paintLane(tr, el); paintSel(); return; }
+  var b = busOf(id), be = document.querySelector('[data-atlbl="' + id + '"]'); if (b && be) paintBus(b, be);
+}
 
 /* ---------------- 選択範囲 ---------------- */
 /** 選択範囲の表示（レーン・映像の帯・目盛り・下の帯の数字）だけを描き直す */

@@ -354,11 +354,11 @@ function onDown(e) {
   if (kn) { var id2 = kn.dataset.knob, s2 = stripOf(id2); S.mxSel = id2; MD = { k: 'knob', id: id2, y0: e.clientY, v0: nowVal(s2, 'pan'), moved: false }; if (e.detail === 2) { shiftProp(s2, 'pan', 0); moveKnob(id2, 0); MD.moved = true; } return; }
   var p = S.auto;
   if (ap) {
-    var q = ap.dataset.apt.split('|'), tr = T(q[0]), i = +q[1];
+    var q = ap.dataset.apt.split('|'), tr = stripOf(q[0]), i = +q[1];
     if (e.detail === 2) { delAuto(tr, p, i); S.apSel = null; MD = { k: 'apt', moved: true }; paintTrack(q[0]); return; }
     S.apSel = { tr: q[0], p: p, i: i }; MD = { k: 'apt', tr: q[0], x0: e.clientX, y0: e.clientY, moved: false }; paintTrack(q[0]); return;
   }
-  var t2 = T(al.dataset.alane); if (!t2) return;
+  var t2 = stripOf(al.dataset.alane); if (!t2) return;
   var t = S.snap ? snapT(tAt(e)) : Math.max(0, tAt(e));
   setAuto(t2, p, t, autoValAt(yAt(e, t2.id), p));
   var L = autoList(t2, p), idx = L.findIndex(function (k) { return Math.abs(k.t - Math.round(t * 1000) / 1000) < 0.004; });
@@ -371,7 +371,7 @@ function onMove(e) {
   if (MD.k === 'knob') { var s2 = stripOf(MD.id), v = MD.v0 - (e.clientY - MD.y0) / SCALE * (e.shiftKey ? 0.2 : 1); if (!MD.moved && Math.abs(e.clientY - MD.y0) < 2) return; MD.moved = true; shiftProp(s2, 'pan', Math.max(-100, Math.min(100, Math.round(v)))); moveKnob(MD.id, nowVal(s2, 'pan')); return; }
   if (MD.k === 'apt' && S.apSel) {
     if (!MD.moved && Math.abs(e.clientX - MD.x0) + Math.abs(e.clientY - MD.y0) < 2) return; MD.moved = true;
-    var tr = T(S.apSel.tr), p = S.apSel.p, L = autoList(tr, p); if (!L || !L[S.apSel.i]) return;
+    var tr = stripOf(S.apSel.tr), p = S.apSel.p, L = autoList(tr, p); if (!L || !L[S.apSel.i]) return;
     var i = S.apSel.i, t0 = tAt(e);
     var t = S.snap ? snapT(t0) : Math.max(0, t0), a = i > 0 ? L[i - 1].t + 0.01 : 0, b = i < L.length - 1 ? L[i + 1].t - 0.01 : 1e9;
     L[i].t = Math.round(Math.max(a, Math.min(b, t)) * 1000) / 1000;
@@ -391,7 +391,7 @@ function onUp() {
 function onKey(e) {
   if (S.page !== 'audio' || !S.apSel || (e.key !== 'Delete' && e.key !== 'Backspace')) return;
   var ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
-  var tr = T(S.apSel.tr); if (!tr) return;
+  var tr = stripOf(S.apSel.tr); if (!tr) return;
   e.preventDefault(); e.stopImmediatePropagation();
   mark(); delAuto(tr, S.apSel.p, S.apSel.i); S.apSel = null; changed();
 }
@@ -538,6 +538,6 @@ export function init() {
     bmute: function (id) { var b = stripOf(id); if (!b) return; mark(); b.mute = !b.mute; if (!b.mute) delete b.mute; changed(); },
     sendAdd: function (id) { var t = T(id); if (!t || !buses().length) return; mark(); t.sends = t.sends || []; var used = t.sends.map(function (x) { return x.b; }), b = buses().filter(function (x) { return used.indexOf(x.id) < 0 && x.id !== t.out; })[0] || buses()[0]; t.sends.push({ b: b.id, v: 0 }); S.mxSel = id; changed(); },
     sendDel: function (v) { var q = v.split('|'), t = T(q[0]); if (!t || !t.sends) return; mark(); t.sends.splice(+q[1], 1); if (!t.sends.length) delete t.sends; changed(); },
-    auClear: function (v) { var q = v.split('|'), t = T(q[0]); if (!t || !t.au) return; mark(); delete t.au[q[1]]; if (!t.au.vol && !t.au.pan) delete t.au; S.apSel = null; changed(); },
+    auClear: function (v) { var q = v.split('|'), t = stripOf(q[0]); if (!t || !t.au) return; mark(); delete t.au[q[1]]; if (!t.au.vol && !t.au.pan) delete t.au; S.apSel = null; changed(); },
   });
 }

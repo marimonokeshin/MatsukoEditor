@@ -402,13 +402,18 @@ impl Mix {
         let buses: Vec<Strip> = p
             .buses
             .iter()
-            .map(|b| Strip {
-                id: b.id.clone(),
-                vol: b.vol.unwrap_or(0.0),
-                pan: b.pan.unwrap_or(0.0),
-                mute: b.mute,
-                fx: specs(&b.fx),
-                ..Default::default()
+            .map(|b| {
+                let au = b.au.clone().unwrap_or_default();
+                Strip {
+                    id: b.id.clone(),
+                    vol: b.vol.unwrap_or(0.0),
+                    pan: b.pan.unwrap_or(0.0),
+                    au_vol: au.vol,
+                    au_pan: au.pan,
+                    mute: b.mute,
+                    fx: specs(&b.fx),
+                    ..Default::default()
+                }
             })
             .collect();
         let bus = |id: &str| buses.iter().position(|b| b.id == id);
@@ -1042,6 +1047,42 @@ mod tests {
         p.buses.clear();
         let (l, _) = at(&render(&p, ones(3.0), 2.0), 1.0);
         assert!((l - 2.0).abs() < 1e-4, "{l}");
+    }
+
+    /// バスのオートメーション：バスの音量の線どおりに、バスへ出したトラックの音が変わる
+    #[test]
+    fn bus_automation() {
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 0.0, 4.0));
+        p.buses.push(Bus {
+            id: "B1".into(),
+            vol: Some(0.0),
+            au: Some(Auto {
+                vol: vec![
+                    Kf {
+                        t: 1.0,
+                        v: 0.0,
+                        e: None,
+                    },
+                    Kf {
+                        t: 3.0,
+                        v: -12.0,
+                        e: None,
+                    },
+                ],
+                pan: vec![],
+            }),
+            ..Default::default()
+        });
+        p.tracks[1].out = Some("B1".into());
+        let out = render(&p, ones(5.0), 4.0);
+        assert!((at(&out, 0.5).0 - 1.0).abs() < 1e-3);
+        assert!(
+            (at(&out, 2.0).0 - db_gain(-6.0)).abs() < 2e-3,
+            "{}",
+            at(&out, 2.0).0
+        );
+        assert!((at(&out, 3.5).0 - db_gain(-12.0)).abs() < 1e-3);
     }
 
     #[test]

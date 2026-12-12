@@ -832,6 +832,7 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-nm{flex:1;min-width:0;display:flex;gap:6px;align-items:baseline;background:none;border:0;color:var(--tx);padding:0;text-align:left;cursor:pointer;overflow:hidden;white-space:nowrap}
 .atl-nm b{font-size:12px}.atl-nm span{color:var(--mu);font-size:11px;overflow:hidden;text-overflow:ellipsis}
 .atl-hd.off .atl-nm{opacity:.55}
+.atl-bus .atl-hd{background:var(--bg2)}.atl-bus .atl-bv{font-size:11px}.atl-bln{background:#1a1a1a}
 .atl-hbt{display:flex;gap:1px;flex:none}
 .atl-sl{display:grid;grid-template-columns:26px 1fr 46px;align-items:center;gap:4px;font-size:10px;color:var(--mu)}
 .atl-sl b{font-weight:400;text-align:right;color:var(--tx2);white-space:nowrap}

@@ -116,7 +116,7 @@ export function mixAt(t, smooth) {
   if (G.mfx) { var mj = JSON.stringify(fxSpecs((P.master || {}).fx, I)); if (mj !== G.msig) { G.msig = mj; G.mfx.set(fxSpecs((P.master || {}).fx, I)); } }
   P.tracks.forEach(function (tr) { var s = G.tracks[tr.id]; if (!s) return; setLR(s, stripGains(tr, t), smooth);
     (tr.sends || []).forEach(function (x, i) { var g = s.sends.filter(function (n) { return n._b === x.b; })[0]; if (g) g.gain.value = dbGain(x.v); }); });
-  (P.buses || []).forEach(function (b) { var s = G.buses[b.id]; if (!s) return; var p = panGains(b.pan), v = b.mute ? 0 : dbGain(b.vol); setLR(s, [v * p[0], v * p[1]], smooth); });
+  (P.buses || []).forEach(function (b) { var s = G.buses[b.id]; if (!s) return; setLR(s, b.mute ? [0, 0] : stripGains(b, t), smooth); });
   var mv = dbGain(P.master && P.master.vol);
   if (E.master.gain.value !== mv) { try { E.master.gain.setTargetAtTime(mv, E.ctx.currentTime, 0.02); } catch (e) { E.master.gain.value = mv; } }
 }

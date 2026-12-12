@@ -844,6 +844,7 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-nm{flex:1;min-width:0;display:flex;gap:6px;align-items:baseline;background:none;border:0;color:var(--tx);padding:0;text-align:left;cursor:pointer;overflow:hidden;white-space:nowrap}
 .atl-nm b{font-size:12px}.atl-nm span{color:var(--mu);font-size:11px;overflow:hidden;text-overflow:ellipsis}
 .atl-hd.off .atl-nm{opacity:.55}
+.atl-bus .atl-hd{background:var(--bg2)}.atl-bus .atl-bv{font-size:11px}.atl-bln{background:#1a1a1a}
 .atl-hbt{display:flex;gap:1px;flex:none}
 .atl-sl{display:grid;grid-template-columns:26px 1fr 46px;align-items:center;gap:4px;font-size:10px;color:var(--mu)}
 .atl-sl b{font-weight:400;text-align:right;color:var(--tx2);white-space:nowrap}
@@ -5787,8 +5788,7 @@ function mixAt(t, smooth2) {
   (P.buses || []).forEach(function(b) {
     var s = G$2.buses[b.id];
     if (!s) return;
-    var p = panGains(b.pan), v = b.mute ? 0 : dbGain(b.vol);
-    setLR(s, [v * p[0], v * p[1]], smooth2);
+    setLR(s, b.mute ? [0, 0] : stripGains(b, t), smooth2);
   });
   var mv = dbGain(P.master && P.master.vol);
   if (E.master.gain.value !== mv) {
@@ -15898,7 +15898,7 @@ function init$q() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.36.0（ブラウザ版）"], ["更新日時", "2026/12/12 09:14"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.36.0（ブラウザ版）"], ["更新日時", "2026/12/12 09:18"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -23884,13 +23884,30 @@ function mixerPart() {
   }).join("　") + "　マスター " + dbText(stripVal(P.master || {}, "vol", S.t.edit));
   return '<div class="atl-mxb"><button class="atl-mxt"' + A("atlMix") + ' aria-expanded="' + open2 + '">' + ic(open2 ? "chevD" : "chevR", 14) + "<b>ミキサー</b></button>" + (open2 ? "" : '<span class="mu atl-mxsum">' + sum + "</span>") + "</div>" + (open2 ? '<div class="atl-mx" data-atlmx style="height:' + H + 'px"><div class="atl-mxrs" data-atlmxrs role="separator" aria-orientation="horizontal" aria-label="ミキサーの高さ" title="ドラッグで高さを変える"></div><div class="mxwrap">' + strips() + "</div></div>" : "");
 }
+function busRows() {
+  return S.auto === "vol" || S.auto === "pan" ? P.buses || [] : [];
+}
+function busOf(id) {
+  return (P.buses || []).filter(function(b) {
+    return b.id === id;
+  })[0] || null;
+}
+function busRow(b) {
+  var H = trH(b), v = stripVal(b, "vol", S.t.edit), sel3 = S.mxSel === b.id;
+  return '<div class="atl-row atl-bus" data-atlbusrow="' + h(b.id) + '" style="height:' + (H + 1) + 'px"><div class="atl-hd' + (b.mute ? " off" : "") + (sel3 ? " atl-cur" : "") + '"><div class="atl-hn"><button class="atl-nm"' + A("mxSel", b.id) + ' title="' + h(b.id + (b.name ? " " + b.name : "")) + '"><b>' + h(b.id) + "</b><span>" + h(b.name || "バス") + '</span></button></div><span class="mu atl-bv">' + dbText(v) + ' dB</span></div><div class="atl-ln atl-bln' + (b.mute ? " off" : "") + '" data-atlbl="' + h(b.id) + '"></div></div>';
+}
+function paintBus(b, el) {
+  var a = atl();
+  if (!G$1.W || !a) return;
+  el.innerHTML = autoLane(b, G$1.W, trH(b));
+}
 function audioTl() {
   atl();
   setTimeout(paintAtl, 0);
   var rows = aTracks$2().map(function(tr) {
     return '<div class="atl-row" data-atlrow="' + h(tr.id) + '" style="height:' + (trH(tr) + 1) + 'px">' + header(tr) + '<div class="atl-ln' + (tr.lock ? " lk" : "") + (audible(tr) ? "" : " off") + '" data-atlln="' + h(tr.id) + '"></div></div>';
   }).join("");
-  return '<div class="atl" data-atl data-tool="' + (atl().tool || "sel") + '">' + toolbar() + '<div class="atl-v" data-atlv><div class="atl-row atl-rul"><div class="atl-hd atl-c0"></div><div class="atl-ln" data-atlrul></div></div><div class="atl-row atl-vid"><div class="atl-hd atl-c0"><b>V</b><span>映像</span></div><div class="atl-ln" data-atlvid></div></div><div class="atl-trs" data-atltrs>' + (rows || '<div class="mu" style="padding:16px">音声トラックがありません</div>') + '</div><div class="atl-hs" data-atlhs><i></i></div><div class="atl-ph" data-atlph></div></div>' + mixerPart() + selBar() + "</div>";
+  return '<div class="atl" data-atl data-tool="' + (atl().tool || "sel") + '">' + toolbar() + '<div class="atl-v" data-atlv><div class="atl-row atl-rul"><div class="atl-hd atl-c0"></div><div class="atl-ln" data-atlrul></div></div><div class="atl-row atl-vid"><div class="atl-hd atl-c0"><b>V</b><span>映像</span></div><div class="atl-ln" data-atlvid></div></div><div class="atl-trs" data-atltrs>' + (rows || '<div class="mu" style="padding:16px">音声トラックがありません</div>') + busRows().map(busRow).join("") + '</div><div class="atl-hs" data-atlhs><i></i></div><div class="atl-ph" data-atlph></div></div>' + mixerPart() + selBar() + "</div>";
 }
 var G$1 = { W: 0, raf: 0, quiet: false };
 function laneW() {
@@ -23936,6 +23953,10 @@ function paintAtl() {
     var el = v.querySelector('[data-atlln="' + tr.id + '"]');
     if (el) paintLane(tr, el);
   });
+  busRows().forEach(function(b) {
+    var el = v.querySelector('[data-atlbl="' + b.id + '"]');
+    if (el) paintBus(b, el);
+  });
   paintHead();
   paintSel();
   var a = atl(), hs = v.querySelector("[data-atlhs]");
@@ -23971,6 +23992,10 @@ function paintAtlNoBar() {
   aTracks$2().forEach(function(tr) {
     var el = v.querySelector('[data-atlln="' + tr.id + '"]');
     if (el) paintLane(tr, el);
+  });
+  busRows().forEach(function(b) {
+    var el = v.querySelector('[data-atlbl="' + b.id + '"]');
+    if (el) paintBus(b, el);
   });
   paintHead();
   paintSel();
@@ -24247,7 +24272,8 @@ function autoLane(tr, W2, H) {
     var y = autoY(plug ? plugAutoBase(p) : tr[p] || 0, p, H).toFixed(1);
     pts = "0," + y + " " + W2 + "," + y;
   }
-  return '<div class="alane' + (audible(tr) ? "" : " off") + '" data-alane="' + h(tr.id) + '" style="top:0;height:' + H + "px;width:" + W2 + 'px"><svg width="' + W2 + '" height="' + H + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="#f0a43b" stroke-width="2"' + (l ? "" : ' stroke-dasharray="5 4" opacity=".7"') + "/></svg>" + dots + "</div>";
+  var on2 = tr.kind === "a" ? audible(tr) : !tr.mute;
+  return '<div class="alane' + (on2 ? "" : " off") + '" data-alane="' + h(tr.id) + '" style="top:0;height:' + H + "px;width:" + W2 + 'px"><svg width="' + W2 + '" height="' + H + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="#f0a43b" stroke-width="2"' + (l ? "" : ' stroke-dasharray="5 4" opacity=".7"') + "/></svg>" + dots + "</div>";
 }
 function tAt(e) {
   var el = document.querySelector("[data-atlrul]");
@@ -24256,7 +24282,7 @@ function tAt(e) {
   return a.t0 + (e.clientX - r.left) * k / a.pps;
 }
 function yAt(e, id) {
-  var el = document.querySelector('[data-atlln="' + id + '"]');
+  var el = document.querySelector('[data-atlln="' + id + '"],[data-atlbl="' + id + '"]');
   if (!el) return { y: 0, h: 1 };
   var r = el.getBoundingClientRect(), k = el.clientHeight / Math.max(1, r.height);
   return { y: (e.clientY - r.top) * k, h: el.clientHeight };
@@ -24275,7 +24301,10 @@ function paintTrack(id) {
   if (tr && el && G$1.W) {
     paintLane(tr, el);
     paintSel();
+    return;
   }
+  var b = busOf(id), be = document.querySelector('[data-atlbl="' + id + '"]');
+  if (b && be) paintBus(b, be);
 }
 function paintSel() {
   var a = atl(), s = a.sel, W2 = G$1.W || laneW();
@@ -27587,7 +27616,7 @@ function onDown$1(e) {
   }
   var p = S.auto;
   if (ap) {
-    var q2 = ap.dataset.apt.split("|"), tr = T(q2[0]), i = +q2[1];
+    var q2 = ap.dataset.apt.split("|"), tr = stripOf(q2[0]), i = +q2[1];
     if (e.detail === 2) {
       delAuto(tr, p, i);
       S.apSel = null;
@@ -27600,7 +27629,7 @@ function onDown$1(e) {
     paintTrack(q2[0]);
     return;
   }
-  var t2 = T(al.dataset.alane);
+  var t2 = stripOf(al.dataset.alane);
   if (!t2) return;
   var t = S.snap ? snapT(tAt(e)) : Math.max(0, tAt(e));
   setAuto(t2, p, t, autoValAt(yAt(e, t2.id), p));
@@ -27632,7 +27661,7 @@ function onMove$1(e) {
   if (MD.k === "apt" && S.apSel) {
     if (!MD.moved && Math.abs(e.clientX - MD.x0) + Math.abs(e.clientY - MD.y0) < 2) return;
     MD.moved = true;
-    var tr = T(S.apSel.tr), p = S.apSel.p, L = autoList(tr, p);
+    var tr = stripOf(S.apSel.tr), p = S.apSel.p, L = autoList(tr, p);
     if (!L || !L[S.apSel.i]) return;
     var i = S.apSel.i, t0 = tAt(e);
     var t = S.snap ? snapT(t0) : Math.max(0, t0), a = i > 0 ? L[i - 1].t + 0.01 : 0, b = i < L.length - 1 ? L[i + 1].t - 0.01 : 1e9;
@@ -27657,7 +27686,7 @@ function onKey(e) {
   if (S.page !== "audio" || !S.apSel || e.key !== "Delete" && e.key !== "Backspace") return;
   var ae = document.activeElement;
   if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
-  var tr = T(S.apSel.tr);
+  var tr = stripOf(S.apSel.tr);
   if (!tr) return;
   e.preventDefault();
   e.stopImmediatePropagation();
@@ -28069,7 +28098,7 @@ function init$8() {
       changed();
     },
     auClear: function(v) {
-      var q2 = v.split("|"), t = T(q2[0]);
+      var q2 = v.split("|"), t = stripOf(q2[0]);
       if (!t || !t.au) return;
       mark();
       delete t.au[q2[1]];

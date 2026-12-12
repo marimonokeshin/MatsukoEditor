@@ -94,6 +94,9 @@ pub struct Bus {
     /// エフェクト（上から順にかける。docs/audio-plan.md の段階 3）
     #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
     pub fx: Vec<Fx>,
+    /// オートメーション（音量・パン。トラックと同じ形）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub au: Option<Auto>,
 }
 
 /// マスター
