@@ -2,7 +2,8 @@
 Type=Application
 Name=Scenario Writer
 Comment=企画書・構成・絵コンテ・台本
-Exec=matsuko-editor --app=scenario
+Exec=matsuko-editor --app=scenario %f
+MimeType=application/vnd.yahibo.swdx;
 Icon=matsuko-scenario
 Terminal=false
 Categories=Office;

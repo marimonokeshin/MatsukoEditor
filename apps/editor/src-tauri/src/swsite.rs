@@ -72,6 +72,84 @@ pub fn local_url() -> Url {
     Url::parse(s).expect("local url")
 }
 
+/// この PC の Scenario Writer（scenario.html）のアドレス。?local=1 を付けないので、「この PC」を選んだことにはしない
+pub fn app_url() -> Url {
+    let s = if cfg!(windows) {
+        "http://tauri.localhost/scenario.html"
+    } else {
+        "tauri://localhost/scenario.html"
+    };
+    Url::parse(s).expect("app url")
+}
+
+/* ---------- プロジェクトファイル（.swdx）：ダブルクリック・「このアプリで開く」 ---------- */
+
+/// 開くように頼まれた .swdx（画面の準備ができてから sw_take_file で受け取る）
+static PENDING_FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Scenario Writer のプロジェクトファイルか（拡張子 .swdx）
+pub fn is_swdx(p: &std::path::Path) -> bool {
+    p.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("swdx"))
+}
+
+/// 引数の中の .swdx（あるファイル）
+pub fn swdx_arg<S: AsRef<str>>(args: &[S]) -> Option<PathBuf> {
+    args.iter()
+        .map(|a| PathBuf::from(a.as_ref()))
+        .find(|p| is_swdx(p) && p.is_file())
+}
+
+pub fn set_pending_file(p: PathBuf) {
+    *PENDING_FILE.lock().unwrap() = Some(p);
+}
+
+/// .swdx を Scenario Writer で開く：窓がもうあれば、この PC の画面に移る（画面が読み込まれたら受け取る）
+pub fn open_file(app: &AppHandle, p: PathBuf) {
+    // Windows で別々のアプリのとき：Scenario Writer のプログラムに渡す
+    if crate::apps::separate() && crate::apps::current() != crate::apps::Kind::Scenario {
+        if let Err(e) = crate::apps::launch(
+            crate::apps::Kind::Scenario,
+            &[p.to_string_lossy().to_string()],
+        ) {
+            log::error!("Scenario Writer を開けませんでした：{e}");
+        }
+        return;
+    }
+    set_pending_file(p);
+    if let Some(w) = app.get_webview_window("scenario") {
+        let _ = w.navigate(app_url());
+    }
+    if let Err(e) = crate::apps::open(app, crate::apps::Kind::Scenario) {
+        log::error!("Scenario Writer を開けませんでした：{e}");
+    }
+}
+
+#[derive(serde::Serialize)]
+pub struct SwFile {
+    name: String,
+    json: String,
+}
+
+/// 画面から：開くように頼まれた .swdx の中身（project.json）を受け取る（1 回だけ）
+#[tauri::command]
+pub fn sw_take_file() -> Result<Option<SwFile>, String> {
+    let Some(p) = PENDING_FILE.lock().unwrap().take() else {
+        return Ok(None);
+    };
+    let b = std::fs::read(&p).map_err(|e| format!("読み込めませんでした：{e}"))?;
+    let json = if b.starts_with(b"PK") {
+        crate::script::swdx_json(&b)?
+    } else {
+        String::from_utf8(b).map_err(|_| "読み込めませんでした".to_string())?
+    };
+    let name = p
+        .file_stem()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    Ok(Some(SwFile { name, json }))
+}
+
 /* ---------- ログインの共有（Portal とサイトの画面） ---------- */
 
 /// アプリどうしで共有するログイン（Windows で別々のプログラムでも同じ場所）
@@ -312,6 +390,26 @@ pub fn builder(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn swdx_files() {
+        assert!(is_swdx(std::path::Path::new("a/第3回.swdx")));
+        assert!(is_swdx(std::path::Path::new("B.SWDX")));
+        assert!(!is_swdx(std::path::Path::new("b.swdx.zip")));
+        assert!(!is_swdx(std::path::Path::new("c.matsuko")));
+        let d = std::env::temp_dir().join(format!("swdx-test-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("台本.swdx");
+        std::fs::write(&f, b"{}").unwrap();
+        let s = f.to_string_lossy().to_string();
+        assert_eq!(swdx_arg(&["--app=scenario", s.as_str()]), Some(f.clone()));
+        assert_eq!(swdx_arg(&["--app=scenario", "nai.swdx"]), None);
+        set_pending_file(f.clone());
+        let got = sw_take_file().unwrap().unwrap();
+        assert_eq!((got.name.as_str(), got.json.as_str()), ("台本", "{}"));
+        assert!(sw_take_file().unwrap().is_none());
+        std::fs::remove_dir_all(&d).ok();
+    }
 
     #[test]
     fn urls() {

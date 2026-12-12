@@ -178,6 +178,7 @@ pub fn run() {
             apps::app_open_web,
             apps::app_open_scenario,
             swsite::acct_get,
+            swsite::sw_take_file,
             swsite::acct_set,
             gdapi::gd_path,
             gdapi::gd_upload,
@@ -289,6 +290,13 @@ pub fn run() {
                 .find(|p| package::is_package(p))
             {
                 package::request_open(app, p);
+            }
+            if let Some(p) = urls
+                .iter()
+                .filter_map(|u| u.to_file_path().ok())
+                .find(|p| swsite::is_swdx(p))
+            {
+                swsite::open_file(app, p);
             }
         }
         if let RunEvent::Exit = e {

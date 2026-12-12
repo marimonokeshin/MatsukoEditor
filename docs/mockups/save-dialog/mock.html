@@ -37,7 +37,7 @@ td{padding:0 10px;height:36px;border-bottom:1px solid color-mix(in srgb,var(--dv
 tr.sel td{background:var(--sel);color:var(--tx)}
 td.nm{display:flex;align-items:center;gap:10px;color:var(--tx)}
 .th{width:34px;height:22px;border-radius:3px;background:linear-gradient(135deg,#3a6db0,#7a4fb0);flex:none;display:grid;place-items:center;font-size:9px;color:#fff;font-weight:700}
-.th.sw{background:linear-gradient(135deg,#2f8f6f,#3a8fb0)}
+.doc{width:30px;height:30px;flex:none}.th.sw{background:linear-gradient(135deg,#2f8f6f,#3a8fb0)}
 .fd{width:34px;display:grid;place-items:center;flex:none}
 .tag{font-size:10px;padding:1px 6px;border-radius:9px;background:var(--bg4);color:var(--tx2)}
 .tag.ed{background:color-mix(in srgb,var(--wn) 22%,var(--bg1));color:var(--wn)}
@@ -97,7 +97,7 @@ function side(o){
   return `<div class="sb"><h4>よく使う</h4>${it('cl','最近',o.on==='recent')}${it('st','スター付き',0)}
   <h4>場所</h4>${o.web?it('br','このブラウザ',o.on==='br','<small>12</small>'):it('pc','この PC',o.on==='pc')}
   ${it('od','OneDrive',o.on==='od',o.odOff?'<span class="dot off" title="ログインしていません"></span>':'<span class="dot" title="ログイン中"></span>')}
-  ${it('gd','Google ドライブ',o.on==='gd',o.gdExp?'<span class="dot w" title="ログインが切れています"></span>':'<span class="dot" title="ログイン中"></span>')}
+  ${it('gd','Google ドライブ',o.on==='gd',o.gdExp?'<span class="dot w" title="接続が解除されています"></span>':'<span class="dot" title="ログイン中"></span>')}
   <h4>チームのプロジェクト</h4>${it('tm','番組チーム',o.on==='tm','<small>3</small>')}${it('tm','CM 制作',0)}</div>`;}
 function dlg(o){
   return `<div class="dlg"><div class="hd"><h2>${o.title}</h2><span class="ic" title="閉じる">${I('x')}</span></div>
@@ -106,7 +106,7 @@ function dlg(o){
   <div class="seg"><span class="${o.grid?'':'on'}">${I('ls',15)}</span><span class="${o.grid?'on':''}">${I('gr',15)}</span></div>
   <div class="srch">${I('sr',14)}検索</div></div><div class="list">${o.body}</div></div></div>
   <div class="ft">${o.foot}</div></div>`;}
-const tbl=(rows)=>`<table><tr><th style="width:50%">名前</th><th>更新日時</th><th>サイズ</th><th>状態</th></tr>${rows.map(r=>`<tr class="${r.s?'sel':''}"><td class="nm">${r.f?`<span class="fd">${I('fo',22)}</span>`:`<span class="th ${r.sw?'sw':''}">${r.sw?'SW':'M'}</span>`}${r.n}</td><td>${r.d||''}</td><td>${r.z||''}</td><td>${r.t||''}</td></tr>`).join('')}</table>`;
+const tbl=(rows)=>`<table><tr><th style="width:50%">名前</th><th>更新日時</th><th>サイズ</th><th>状態</th></tr>${rows.map(r=>`<tr class="${r.s?'sel':''}"><td class="nm">${r.f?`<span class="fd">${I('fo',22)}</span>`:`<img class="doc" src="${r.sw?'doc-scenario.png':'doc-matsuko.png'}" alt="">`}${r.n}</td><td>${r.d||''}</td><td>${r.z||''}</td><td>${r.t||''}</td></tr>`).join('')}</table>`;
 const frames=[];
 /* 1 */
 frames.push({cap:'① デスクトップ版 Matsuko Editor：名前を付けて保存（OneDrive）',html:`${app()}<div class="ov">${dlg({title:'名前を付けて保存',on:'od',crumb:`<span>OneDrive</span><i>›</i><span class="cur">Matsuko Editor</span>`,
@@ -121,13 +121,13 @@ foot:`<label>名前</label><div class="fld f">番組_第3回</div><span></span>
 <label>保存先</label><div style="color:var(--tx2);display:flex;align-items:center;gap:6px">${I('br')}このブラウザ</div><span></span>
 <div class="btns"><div class="sp"><span class="b" style="height:28px;font-size:12px">ファイルに書き出す（.matsuko）</span></div><span class="b">キャンセル</span><span class="b p">保存</span></div>`})}</div>`});
 /* 3 */
-frames.push({light:1,cap:'③ ブラウザ版：Google ドライブのログインが切れているとき',html:`${app()}<div class="ov">${dlg({web:1,gdExp:1,title:'名前を付けて保存',on:'gd',crumb:`<span class="cur">Google ドライブ</span>`,
-body:`<div class="empty"><div class="login">${I('gd',44)}<b style="font-size:15px;color:var(--tx)">ログインが切れています</b><span class="b p">再ログイン</span></div></div>`,
+frames.push({light:1,cap:'③ ブラウザ版：Google ドライブの接続が解除されているとき',html:`${app()}<div class="ov">${dlg({web:1,gdExp:1,title:'名前を付けて保存',on:'gd',crumb:`<span class="cur">Google ドライブ</span>`,
+body:`<div class="empty"><div class="login">${I('gd',44)}<b style="font-size:15px;color:var(--tx)">接続が解除されています</b><span class="b p">再ログイン</span></div></div>`,
 foot:`<label>名前</label><div class="fld">番組_第3回</div><div style="color:var(--mu)">.matsuko</div>
 <div class="btns"><div class="sp"></div><span class="b">キャンセル</span><span class="b p" style="opacity:.45">保存</span></div>`})}</div>`});
 /* 4 */
 frames.push({cap:'④ Scenario Writer：開く（チームのプロジェクト・アイコン表示）',html:`${app().replace('Matsuko Editor','Scenario Writer')}<div class="ov">${dlg({web:1,title:'開く',on:'tm',grid:1,crumb:`<span>チームのプロジェクト</span><i>›</i><span class="cur">番組チーム</span>`,
-body:`<div class="grid">${[['第3回 台本','今日 13:10',1],['第2回 台本','12月11日'],['第1回 台本','12月04日'],['企画会議','11月28日']].map(c=>`<div class="card ${c[2]?'sel':''}"><div class="big">SW</div>${c[0]}<br><small style="color:var(--mu)">${c[1]}</small></div>`).join('')}</div>`,
+body:`<div class="grid">${[['第3回 台本','今日 13:10',1],['第2回 台本','12月11日'],['第1回 台本','12月04日'],['企画会議','11月28日']].map(c=>`<div class="card ${c[2]?'sel':''}"><div class="bigf"><img src="doc-scenario.png" width="64" height="64" alt=""></div>${c[0]}<br><small style="color:var(--mu)">${c[1]}</small></div>`).join('')}</div>`,
 foot:`<label>種類</label><div class="sel2">Scenario Writer のプロジェクト <span>▾</span></div><span></span>
 <div class="btns"><div class="sp">${I('tm',14)}メンバー 5 人・管理者：自分</div><span class="b">キャンセル</span><span class="b p">開く</span></div>`})}</div>`});
 /* 5 */
@@ -141,7 +141,7 @@ frames.forEach((f,i)=>{const d=document.createElement('div');d.className='frame'
  if(f.phone){d.style.width='390px';d.style.height='850px';d.innerHTML=`<div style="display:grid;grid-template-rows:48px auto 1fr auto;height:800px;background:var(--bg1)">
  <div class="hd" style="height:48px"><span class="ic">${I('bk')}</span><h2>保存</h2><span class="ic">${I('x')}</span></div>
  <div style="display:flex;gap:6px;padding:10px;overflow:hidden;border-bottom:1px solid var(--dv)">${[['br','このブラウザ',1],['od','OneDrive'],['gd','Google'],['tm','チーム']].map(c=>`<span style="display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;white-space:nowrap;${c[2]?'background:var(--sel);color:var(--tx)':'border:1px solid var(--bd);color:var(--tx2)'}">${I(c[0],15)}${c[1]}</span>`).join('')}</div>
- <div class="list">${[['番組_第3回','今日 14:02',1],['番組_第2回','12月11日'],['練習用','12月02日'],['サンプル','11月20日']].map(r=>`<div style="display:flex;align-items:center;gap:12px;height:56px;padding:0 14px;border-bottom:1px solid var(--dv);${r[2]?'background:var(--sel)':''}"><span class="th">M</span><div style="flex:1"><div>${r[0]}</div><small style="color:var(--mu)">${r[1]}</small></div></div>`).join('')}</div>
+ <div class="list">${[['番組_第3回','今日 14:02',1],['番組_第2回','12月11日'],['練習用','12月02日'],['サンプル','11月20日']].map(r=>`<div style="display:flex;align-items:center;gap:12px;height:56px;padding:0 14px;border-bottom:1px solid var(--dv);${r[2]?'background:var(--sel)':''}"><img class="doc" src="doc-matsuko.png" alt=""><div style="flex:1"><div>${r[0]}</div><small style="color:var(--mu)">${r[1]}</small></div></div>`).join('')}</div>
  <div style="padding:12px;border-top:1px solid var(--dv);background:var(--bg2);display:grid;gap:10px"><div class="fld f">番組_第3回</div><div style="display:flex;gap:8px"><span class="b" style="flex:1">キャンセル</span><span class="b p" style="flex:1">保存</span></div></div></div>`;}
  else d.innerHTML=f.html;
  const c=document.createElement('div');c.className='cap';c.textContent=f.cap;d.appendChild(c);root.appendChild(d);});

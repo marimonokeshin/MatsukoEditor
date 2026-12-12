@@ -64,14 +64,30 @@
   try { if (localStorage.getItem('ysw.openLocal')) { localStorage.removeItem('ysw.openLocal'); mode('local'); } } catch (e) {}
   if (/[?&]local=1/.test(location.search)) { mode('local'); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
   function toSite() { location.replace(SITE + 'scenario/'); }
-  var ready = new Promise(function (res) {
-    if (!T || mode() !== 'site' || navigator.onLine === false) return res();
+  /* ダブルクリック・「このアプリで開く」で渡されたプロジェクトファイル（.swdx）。あるときは、この PC の画面で開く */
+  var FILE = T ? T.invoke('sw_take_file').catch(function (e) { return { err: String(e) }; }) : Promise.resolve(null);
+  var ready = FILE.then(function (f) { return new Promise(function (res) {
+    if (f || !T || mode() !== 'site' || navigator.onLine === false) return res();
     var done = false, t = setTimeout(function () { if (!done) { done = true; res(); } }, 4000);
     fetch(SITE + 'api/ping', { cache: 'no-store' }).then(function (r) {
       if (done) return; done = true; clearTimeout(t);
       if (r.ok) toSite(); else res();
     }, function () { if (!done) { done = true; clearTimeout(t); res(); } });
-  });
+  }); });
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  /* 画面ができたら、今のプロジェクトと置き換えてよいかを聞いてから開く（「プロジェクトファイルを開く…」と同じ処理） */
+  function openFile(f) {
+    if (typeof dlg !== 'function' || typeof apply !== 'function' || typeof S === 'undefined') return setTimeout(function () { openFile(f); }, 200);
+    if (f.err) { toast('読み込めませんでした'); return; }
+    dlg('<p>「' + esc(f.name) + '」を開きます。今のプロジェクトは置き換わります。</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="b" id="c0">キャンセル</button><button class="b pri" id="c1">開く</button></div>');
+    document.getElementById('c0').onclick = close0;
+    document.getElementById('c1').onclick = function () {
+      close0();
+      var o; try { o = JSON.parse(f.json); } catch (e) { o = null; }
+      if (o && apply(o)) { S.view = 'plan'; render(); flip(); store(); toast('プロジェクトを開きました'); } else toast('読み込めませんでした');
+    };
+  }
+  FILE.then(function (f) { if (!f) return; var go = function () { setTimeout(function () { openFile(f); }, 300); }; if (document.readyState === 'complete') go(); else window.addEventListener('load', go); });
   window.claude = { use: function (n) { return ready.then(function () { return C[n] ? C[n]() : null; }); } };
   /* 上の帯をタイトルバーと一体にする（titlebar.js）。サイトのプロジェクトに移るボタンを置く */
   document.addEventListener('DOMContentLoaded', function () {

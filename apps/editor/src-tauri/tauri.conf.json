@@ -116,11 +116,22 @@
         "description": "Matsuko Editor のプロジェクト（素材入り）",
         "role": "Editor",
         "mimeType": "application/x-matsuko-project"
+      },
+      {
+        "ext": [
+          "swdx"
+        ],
+        "name": "Scenario Writer Project",
+        "description": "Scenario Writer のプロジェクト",
+        "role": "Editor",
+        "mimeType": "application/vnd.yahibo.swdx"
       }
     ],
     "resources": {
       "icons/document.ico": "document.ico",
       "icons/document.icns": "document.icns",
+      "icons/scenario/document.ico": "scenario-document.ico",
+      "icons/scenario/document.icns": "scenario-document.icns",
       "icons/scenario/icon.ico": "icons/scenario.ico",
       "icons/portal/icon.ico": "icons/portal.ico",
       "icons/media/icon.ico": "icons/media.ico"

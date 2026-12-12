@@ -133,13 +133,21 @@ pub fn at_start() -> Kind {
         .iter()
         .any(|a| a.to_string_lossy().starts_with("--app"))
     {
+        if args
+            .iter()
+            .any(|a| crate::swsite::is_swdx(std::path::Path::new(a)))
+        {
+            k = Kind::Scenario;
+        }
         if let Some(e) = exe_kind() {
             k = e;
         }
     }
     let bare = !args.iter().any(|a| {
         let s = a.to_string_lossy();
-        s.starts_with("--app") || crate::package::is_package(std::path::Path::new(a))
+        s.starts_with("--app")
+            || crate::package::is_package(std::path::Path::new(a))
+            || crate::swsite::is_swdx(std::path::Path::new(a))
     });
     if k == Kind::Editor
         && bare
@@ -247,7 +255,7 @@ fn editor_exe_in(d: &std::path::Path) -> Option<PathBuf> {
 }
 
 /// 別々のアプリを起動する（動いていれば、そちらが自分の窓を前に出す）
-fn launch(kind: Kind, args: &[String]) -> Result<(), String> {
+pub(crate) fn launch(kind: Kind, args: &[String]) -> Result<(), String> {
     let p = exe_of(kind).ok_or_else(|| format!("{} が見つかりません", kind.title()))?;
     std::process::Command::new(p)
         .args(args)
@@ -303,6 +311,9 @@ pub fn start(app: &AppHandle, kind: Kind) -> Result<(), String> {
     }
     if let Some(g) = gd_arg(&args) {
         *PENDING_GD.lock().unwrap() = Some(g);
+    }
+    if let Some(p) = crate::swsite::swdx_arg(&args) {
+        crate::swsite::set_pending_file(p);
     }
     open(app, kind)
 }
@@ -481,6 +492,10 @@ pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
 /// 2 回目の起動：開くアプリの窓を前に出す。.matsuko が渡されたら Matsuko Editor で開く
 pub fn second_launch(app: &AppHandle, args: Vec<String>) {
     let kind = from_args(args.iter().skip(1));
+    if let Some(p) = crate::swsite::swdx_arg(&args[1.min(args.len())..]) {
+        crate::swsite::open_file(app, p);
+        return;
+    }
     if let Some(p) = args
         .iter()
         .skip(1)
